@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Release Smoke Feed</title>
+    <link>https://fixtures.test/</link>
+    <description>Deterministic local fixture for the release smoke harness.</description>
+    <item>
+      <title>Release smoke 1 — winter row notes</title>
+      <link>https://fixtures.test/post/1</link>
+      <guid isPermaLink="false">release-smoke-1</guid>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
+      <category>Notice</category>
+      <description><![CDATA[<p>The row opens at six. Bring your own stall plate.</p><p>Questions go to the notice board.</p>]]></description>
+      <content:encoded><![CDATA[<p>The row opens at six. Bring your own stall plate.</p><p>Questions go to the notice board.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 2 — tram line update</title>
+      <link>https://fixtures.test/post/2</link>
+      <guid isPermaLink="false">release-smoke-2</guid>
+      <pubDate>Sun, 29 Nov 2026 11:00:00 +0000</pubDate>
+      <category>Info</category>
+      <description><![CDATA[<p>Signal work near the old depot means ten-minute gaps until the weekend.</p>]]></description>
+      <content:encoded><![CDATA[<p>Signal work near the old depot means ten-minute gaps until the weekend.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 3 — repair co-op bench</title>
+      <link>https://fixtures.test/post/3</link>
+      <guid isPermaLink="false">release-smoke-3</guid>
+      <pubDate>Sun, 29 Nov 2026 10:00:00 +0000</pubDate>
+      <category>Help</category>
+      <description><![CDATA[<p>We have the tools and the parts. We do not have a second workbench.</p>]]></description>
+      <content:encoded><![CDATA[<p>We have the tools and the parts. We do not have a second workbench.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 4 — low visibility bulletin</title>
+      <link>https://fixtures.test/post/4</link>
+      <guid isPermaLink="false">release-smoke-4</guid>
+      <pubDate>Sun, 29 Nov 2026 09:00:00 +0000</pubDate>
+      <category>Important</category>
+      <description><![CDATA[<p>The eastern edge is hazy through the afternoon. Keep your lamp charged.</p>]]></description>
+      <content:encoded><![CDATA[<p>The eastern edge is hazy through the afternoon. Keep your lamp charged.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 5 — mural vote finalists</title>
+      <link>https://fixtures.test/post/5</link>
+      <guid isPermaLink="false">release-smoke-5</guid>
+      <pubDate>Sun, 29 Nov 2026 08:00:00 +0000</pubDate>
+      <category>Post</category>
+      <description><![CDATA[<p>The wall by the noodle shop is the site. Voting runs through Sunday.</p>]]></description>
+      <content:encoded><![CDATA[<p>The wall by the noodle shop is the site. Voting runs through Sunday.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 6 — lost wind-up radio</title>
+      <link>https://fixtures.test/post/6</link>
+      <guid isPermaLink="false">release-smoke-6</guid>
+      <pubDate>Sun, 29 Nov 2026 07:00:00 +0000</pubDate>
+      <category>Notice</category>
+      <description><![CDATA[<p>Last seen near the east stair. It plays three notes when wound.</p>]]></description>
+      <content:encoded><![CDATA[<p>Last seen near the east stair. It plays three notes when wound.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 7 — stall assignment list</title>
+      <link>https://fixtures.test/post/7</link>
+      <guid isPermaLink="false">release-smoke-7</guid>
+      <pubDate>Sun, 29 Nov 2026 06:00:00 +0000</pubDate>
+      <category>Intel</category>
+      <description><![CDATA[<p>Corner stalls are claimed. The north lane is still open.</p>]]></description>
+      <content:encoded><![CDATA[<p>Corner stalls are claimed. The north lane is still open.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Release smoke 8 — closing bell</title>
+      <link>https://fixtures.test/post/8</link>
+      <guid isPermaLink="false">release-smoke-8</guid>
+      <pubDate>Sun, 29 Nov 2026 05:00:00 +0000</pubDate>
+      <category>Release</category>
+      <description><![CDATA[<p>The row closes at ten. Leave the lanes clear for the morning crew.</p>]]></description>
+      <content:encoded><![CDATA[<p>The row closes at ten. Leave the lanes clear for the morning crew.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

@@ -7,3 +7,9 @@ bun-error.log
 
 # Local design references and personal exports. Never published.
 reference/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
