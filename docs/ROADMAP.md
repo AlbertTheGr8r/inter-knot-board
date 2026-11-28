@@ -57,8 +57,14 @@ Shipped in this repository.
 - Private per-post Journal notes stored locally, with add and delete.
 - `Journal` filter plus an info point for the dedicated Journal tab in design.
 - Scrollable long post images with sharp fades and up/down arrows.
+- Collapsed posts fit a single page, with an inline `Expand` and `Collapse` control.
 - Restyled post window, backdrop, header, image card, content card, and rail.
-- Comments rail ready for read-only comment sources such as Lemmy.
+- Comments rail with a `– No more comments –` end row and a compact
+  `Write more entries` action; ready for read-only sources such as Lemmy.
+- Right-aligned tabs on the reference's layered frame, with a yellow hover label.
+- Profile pill rebuilt around the mindful meter, red at five minutes or less.
+- Board cards and the All Feeds filter use the `#F1D80A` accent.
+- The Board tab no longer carries the red warning triangle.
 
 ## v0.2.2 — daily-use polish
 

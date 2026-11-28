@@ -31,7 +31,9 @@ The post view now has a two-column reading layout by default and a three-column
 layout when comments or private journal notes are present. Long informational
 images scroll inside their card instead of being cropped, and the Journal filter
 collects posts with private field notes. The dedicated Journal tab is still in
-design.
+design. The top navigation now sits on the right in the reference's layered
+frame, and the profile pill shows the mindful meter as `remaining / cap`,
+turning red in the last five minutes.
 
 Direct fetch is the only transport in this release. A static site cannot bypass
 CORS, so feeds that do not send `Access-Control-Allow-Origin` will show a clear
