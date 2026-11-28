@@ -33,6 +33,7 @@ export class IkBoard extends IkElement {
   private readFlush = 0;
   private interacted = false;
   private frame = 0;
+  private cardWidth = 0;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -87,11 +88,19 @@ export class IkBoard extends IkElement {
         ${this.columns.map(
           (column) => html`
             <div class="ik-board__col" role="presentation">
-              ${column.map(
-                (article) => html`
-                  <ik-card role="listitem" .article=${article}></ik-card>
-                `,
-              )}
+              ${column.map((article) => {
+                const estimate = Math.max(
+                  1,
+                  Math.round(this.estimate(article, this.cardWidth || 320)),
+                );
+                return html`
+                  <ik-card
+                    role="listitem"
+                    .article=${article}
+                    style=${`--ik-card-size:${estimate}px`}
+                  ></ik-card>
+                `;
+              })}
             </div>
           `,
         )}
@@ -165,6 +174,7 @@ export class IkBoard extends IkElement {
 
     const count = columnCountForWidth(width, gap);
     const cardWidth = (width - (count - 1) * gap) / count;
+    this.cardWidth = cardWidth;
     const columns = Array.from({ length: count }, (): Article[] => []);
     const heights = new Array<number>(count).fill(0);
 
