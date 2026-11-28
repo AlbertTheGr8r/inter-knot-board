@@ -55,6 +55,21 @@ describe("applyReadingState", () => {
     expect(next[0]).toBe(articles[0]);
     expect(next[1]).toBe(articles[1]);
   });
+
+  it("only replaces the article whose flags changed on a later read", () => {
+    const articles = [article("a", "2025-01-01"), article("b", "2025-01-02")];
+    const afterA = applyReadingState(articles, {
+      ...emptyReadingState(),
+      readIds: ["a"],
+    });
+    const afterAB = applyReadingState(afterA, {
+      ...emptyReadingState(),
+      readIds: ["a", "b"],
+    });
+
+    expect(afterAB[0]).toBe(afterA[0]);
+    expect(afterAB[1]).not.toBe(afterA[1]);
+  });
 });
 
 describe("mergeArticles", () => {

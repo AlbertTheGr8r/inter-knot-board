@@ -819,7 +819,7 @@ export class IkApp extends IkElement {
     if (starred) starredIds.add(id);
     else starredIds.delete(id);
     this.reading = { ...this.reading, starredIds: [...starredIds] };
-    this.syncArticlesFromState();
+    this.syncArticlesFromState(this.articles);
     this.persistReading();
   };
 
@@ -827,7 +827,7 @@ export class IkApp extends IkElement {
     const readIds = new Set(this.reading.readIds);
     for (const id of event.detail) readIds.add(id);
     this.reading = { ...this.reading, readIds: [...readIds] };
-    this.syncArticlesFromState();
+    this.syncArticlesFromState(this.articles);
     this.persistReading();
   };
 
@@ -842,7 +842,7 @@ export class IkApp extends IkElement {
     const openedAt = { ...this.reading.openedAt, [article.id]: Date.now() };
     this.reading = { ...this.reading, readIds: [...readIds], openedAt };
     this.openedAt = new Map(Object.entries(openedAt));
-    this.syncArticlesFromState();
+    this.syncArticlesFromState(this.articles);
     this.persistReading();
   }
 
@@ -853,8 +853,15 @@ export class IkApp extends IkElement {
       .catch(() => undefined);
   }
 
-  private syncArticlesFromState(): void {
-    this.articles = applyReadingState(flattenCache(this.cache), this.reading);
+  /**
+   * Project reading state onto articles. Read, star, and open changes pass the
+   * current derived list so unchanged cards keep their object references. A
+   * cache-changing caller keeps the default so refreshed content is picked up.
+   */
+  private syncArticlesFromState(
+    base: Article[] = flattenCache(this.cache),
+  ): void {
+    this.articles = applyReadingState(base, this.reading);
   }
 
   private retainedIds(): Set<string> {
