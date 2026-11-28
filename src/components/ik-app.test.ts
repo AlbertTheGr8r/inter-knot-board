@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import type { Article } from "../data/types";
+import type { Scope } from "../lib/article-filter";
 import type { ArticleCache, ReadingState } from "../lib/feed/store";
 import {
   applyReadingState,
@@ -9,16 +10,44 @@ import {
 } from "../lib/feed/store";
 import { IkApp } from "./ik-app";
 
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: () =>
+    ({
+      matches: false,
+      media: "",
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList,
+});
+
+Object.defineProperty(window, "scrollTo", {
+  writable: true,
+  value: () => {},
+});
+
 interface TestApp {
   cache: ArticleCache;
   reading: ReadingState;
   articles: Article[];
+  graceId: string | null;
+  scope: Scope;
+  sourceFilter: string | null;
+  visible: Article[];
+  savedArticles: Article[];
   persistReading: () => void;
   pauseMindful: () => void;
   onMarkRead: (event: CustomEvent<string[]>) => void;
   onToggleSave: (event: CustomEvent<{ id: string; starred: boolean }>) => void;
   markOpened: (article: Article) => void;
   syncArticlesFromState: (base?: Article[]) => void;
+  setScope: (scope: Scope) => void;
+  setSource: (source: string | null) => void;
+  onSectionChange: (event: Event) => void;
 }
 
 const article = (
@@ -124,5 +153,86 @@ describe("reading-state reconciliation", () => {
     app.syncArticlesFromState();
 
     expect(app.articles.map((item) => item.id)).toEqual(["a"]);
+  });
+});
+
+describe("grace card", () => {
+  it("keeps an opened read card visible in Unread", () => {
+    const app = makeApp();
+    app.scope = "unread";
+    app.graceId = "a";
+
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
+
+    const visible = app.visible;
+    expect(visible.map((item) => item.id)).toContain("a");
+    expect(byId(visible, "a").unread).toBe(false);
+  });
+
+  it("replaces the grace card without accumulating", () => {
+    const app = makeApp();
+    app.scope = "unread";
+    app.graceId = "a";
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
+
+    app.graceId = "b";
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["b"] }));
+
+    expect(app.visible.map((item) => item.id)).toEqual(["b"]);
+  });
+
+  it("applies the grace card in Saved with Unread", () => {
+    const app = makeApp();
+    app.onToggleSave(
+      new CustomEvent("ik-toggle-save", {
+        detail: { id: "a", starred: true },
+      }),
+    );
+    app.scope = "unread";
+    app.graceId = "a";
+
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
+
+    const saved = app.savedArticles;
+    expect(saved.map((item) => item.id)).toEqual(["a"]);
+    expect(byId(saved, "a").unread).toBe(false);
+  });
+
+  it("clears on a scope change", () => {
+    const app = makeApp();
+    app.graceId = "a";
+
+    app.setScope("read");
+
+    expect(app.graceId).toBeNull();
+  });
+
+  it("clears on a source change", () => {
+    const app = makeApp();
+    app.graceId = "a";
+
+    app.setSource("feed");
+
+    expect(app.graceId).toBeNull();
+  });
+
+  it("clears on a section change", () => {
+    const app = makeApp();
+    app.graceId = "a";
+
+    app.onSectionChange(
+      new CustomEvent("valuechange", { detail: { value: "saved" } }),
+    );
+
+    expect(app.graceId).toBeNull();
+  });
+
+  it("clears on a cache rebuild", () => {
+    const app = makeApp();
+    app.graceId = "a";
+
+    app.syncArticlesFromState();
+
+    expect(app.graceId).toBeNull();
   });
 });

@@ -18,10 +18,11 @@ export function filterArticles(
   scope: Scope,
   sourceId: string | null,
   journalIds?: ReadonlySet<string>,
+  graceId?: string | null,
 ): Article[] {
   return articles.filter((article) => {
-    if (!matchesScope(article, scope, journalIds)) return false;
     if (sourceId && article.feedId !== sourceId) return false;
-    return true;
+    if (graceId && article.id === graceId) return true;
+    return matchesScope(article, scope, journalIds);
   });
 }

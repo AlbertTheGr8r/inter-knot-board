@@ -57,4 +57,20 @@ describe("filterArticles", () => {
       ),
     ).toEqual(["a"]);
   });
+
+  it("keeps a grace article that no longer matches the scope", () => {
+    expect(
+      filterArticles(articles, "unread", null, undefined, "b").map(
+        (item) => item.id,
+      ),
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  it("still excludes a grace article from another source", () => {
+    expect(
+      filterArticles(articles, "unread", "one", undefined, "c").map(
+        (item) => item.id,
+      ),
+    ).toEqual(["a"]);
+  });
 });

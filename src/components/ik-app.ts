@@ -150,6 +150,8 @@ export class IkApp extends IkElement {
   private hiddenAt = 0;
   private postOpen = false;
   private proxyOpen = false;
+  /** The last opened article stays in the list until the next filter change. */
+  private graceId: string | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -548,6 +550,7 @@ export class IkApp extends IkElement {
       this.scope,
       this.sourceFilter,
       this.journalIds,
+      this.graceId,
     );
   }
 
@@ -565,6 +568,7 @@ export class IkApp extends IkElement {
       this.scope,
       this.sourceFilter,
       this.journalIds,
+      this.graceId,
     );
   }
 
@@ -678,6 +682,7 @@ export class IkApp extends IkElement {
   private onSectionChange = (event: Event): void => {
     const detail = (event as CustomEvent<{ value: Section }>).detail;
     if (!detail?.value) return;
+    this.graceId = null;
 
     if (this.section === "board" && detail.value !== "board") {
       this.pauseMindful();
@@ -689,6 +694,7 @@ export class IkApp extends IkElement {
 
   private goToSources = (): void => {
     this.section = "sources";
+    this.graceId = null;
     this.pauseMindful();
     this.closeFilter();
     void this.updateComplete.then(() => {
@@ -708,6 +714,7 @@ export class IkApp extends IkElement {
 
     const article = event.detail;
     this.postOpen = true;
+    this.graceId = article.id;
     this.pauseMindful();
     this.markOpened(article);
     const updated =
@@ -858,10 +865,12 @@ export class IkApp extends IkElement {
    * current derived list so unchanged cards keep their object references. A
    * cache-changing caller keeps the default so refreshed content is picked up.
    */
-  private syncArticlesFromState(
-    base: Article[] = flattenCache(this.cache),
-  ): void {
-    this.articles = applyReadingState(base, this.reading);
+  private syncArticlesFromState(base?: Article[]): void {
+    if (!base) this.graceId = null;
+    this.articles = applyReadingState(
+      base ?? flattenCache(this.cache),
+      this.reading,
+    );
   }
 
   private retainedIds(): Set<string> {
@@ -1208,6 +1217,7 @@ export class IkApp extends IkElement {
   };
 
   private resetPagination(): void {
+    this.graceId = null;
     this.limit = 0;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
