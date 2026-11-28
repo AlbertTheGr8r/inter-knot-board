@@ -231,10 +231,7 @@ export class IkApp extends IkElement {
           </ui-tabs-panel>
 
           <ui-tabs-panel value="history">
-            <ik-history
-              .entries=${this.historyEntries}
-              @ik-open-post=${this.onOpenPost}
-            ></ik-history>
+            <ik-history .entries=${this.historyEntries}></ik-history>
           </ui-tabs-panel>
         </main>
 
@@ -707,6 +704,8 @@ export class IkApp extends IkElement {
   };
 
   private onOpenPost = (event: CustomEvent<Article>): void => {
+    if (this.postOpen) return;
+
     const article = event.detail;
     this.postOpen = true;
     this.pauseMindful();
