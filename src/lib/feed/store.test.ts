@@ -36,6 +36,25 @@ describe("applyReadingState", () => {
       ["b", true, true],
     ]);
   });
+
+  it("keeps unchanged articles by reference", () => {
+    const articles = [article("a", "2025-01-01"), article("b", "2025-01-02")];
+    const state = { ...emptyReadingState(), readIds: ["a"] };
+
+    const next = applyReadingState(articles, state);
+
+    expect(next[0]).not.toBe(articles[0]);
+    expect(next[1]).toBe(articles[1]);
+  });
+
+  it("keeps every reference when the state changes nothing", () => {
+    const articles = [article("a", "2025-01-01"), article("b", "2025-01-02")];
+
+    const next = applyReadingState(articles, emptyReadingState());
+
+    expect(next[0]).toBe(articles[0]);
+    expect(next[1]).toBe(articles[1]);
+  });
 });
 
 describe("mergeArticles", () => {

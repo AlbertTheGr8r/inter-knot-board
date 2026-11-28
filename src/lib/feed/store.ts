@@ -28,11 +28,16 @@ export function applyReadingState(
   const read = new Set(state.readIds);
   const starred = new Set(state.starredIds);
 
-  return articles.map((article) => ({
-    ...article,
-    unread: read.has(article.id) ? false : article.unread,
-    starred: starred.has(article.id),
-  }));
+  return articles.map((article) => {
+    const unread = read.has(article.id) ? false : article.unread;
+    const isStarred = starred.has(article.id);
+
+    // Keep the original object when nothing about this article changed. The
+    // board compares article references to decide which cards need an update.
+    return unread === article.unread && isStarred === article.starred
+      ? article
+      : { ...article, unread, starred: isStarred };
+  });
 }
 
 export function mergeArticles(
