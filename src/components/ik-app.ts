@@ -118,6 +118,7 @@ export class IkApp extends IkElement {
     readOnScroll: { state: true },
     pageSize: { state: true },
     limit: { state: true },
+    graceId: { state: true },
   };
 
   feeds: Feed[] = [];
@@ -152,6 +153,8 @@ export class IkApp extends IkElement {
   private proxyOpen = false;
   /** The last opened article stays in the list until the next filter change. */
   private graceId: string | null = null;
+  /** Clear the grace card after the dialog finishes closing, not mid-close. */
+  private graceClearPending = false;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -242,6 +245,7 @@ export class IkApp extends IkElement {
         <ik-post-dialog
           .journalEntries=${this.journalEntries}
           @ik-post-closed=${this.onPostClosed}
+          @ik-post-closed-complete=${this.onPostClosedComplete}
           @ik-toggle-save=${this.onToggleSave}
           @ik-journal-add=${this.onJournalAdd}
           @ik-journal-delete=${this.onJournalDelete}
@@ -683,6 +687,7 @@ export class IkApp extends IkElement {
     const detail = (event as CustomEvent<{ value: Section }>).detail;
     if (!detail?.value) return;
     this.graceId = null;
+    this.graceClearPending = false;
 
     if (this.section === "board" && detail.value !== "board") {
       this.pauseMindful();
@@ -695,6 +700,7 @@ export class IkApp extends IkElement {
   private goToSources = (): void => {
     this.section = "sources";
     this.graceId = null;
+    this.graceClearPending = false;
     this.pauseMindful();
     this.closeFilter();
     void this.updateComplete.then(() => {
@@ -715,6 +721,7 @@ export class IkApp extends IkElement {
     const article = event.detail;
     this.postOpen = true;
     this.graceId = article.id;
+    this.graceClearPending = false;
     this.pauseMindful();
     this.markOpened(article);
     const updated =
@@ -727,6 +734,18 @@ export class IkApp extends IkElement {
     this.postOpen = false;
     this.lastInteraction = Date.now();
     this.pauseMindful();
+  };
+
+  private onPostClosedComplete = (): void => {
+    if (!this.graceClearPending) return;
+
+    this.graceClearPending = false;
+    const fallback =
+      this.querySelector<HTMLElement>(".ik-filter__button") ??
+      this.querySelector<HTMLElement>(".ik-refresh");
+    fallback?.focus();
+    this.graceId = null;
+    this.syncArticlesFromState();
   };
 
   private onOpenProxy = (): void => {
@@ -866,11 +885,48 @@ export class IkApp extends IkElement {
    * cache-changing caller keeps the default so refreshed content is picked up.
    */
   private syncArticlesFromState(base?: Article[]): void {
-    if (!base) this.graceId = null;
-    this.articles = applyReadingState(
+    const fromCache = base === undefined;
+
+    if (fromCache) {
+      if (this.postOpen) this.graceClearPending = true;
+      else if (!this.graceClearPending) {
+        this.graceId = null;
+        this.graceClearPending = false;
+      }
+    }
+
+    const previous = this.articles;
+    const next = applyReadingState(
       base ?? flattenCache(this.cache),
       this.reading,
     );
+    this.articles = fromCache ? this.retainGraceArticle(next, previous) : next;
+  }
+
+  /**
+   * Keep the opened article in the rebuilt projection when a refresh drops it.
+   * A same-id article in the rebuild is used as-is so its content still updates.
+   */
+  private retainGraceArticle(next: Article[], previous: Article[]): Article[] {
+    if (!this.graceId) return next;
+    if (next.some((article) => article.id === this.graceId)) return next;
+
+    const grace = previous.find((article) => article.id === this.graceId);
+    if (!grace) return next;
+
+    const previousIndex = previous.indexOf(grace);
+    let insertAt = next.length;
+    for (let index = previousIndex + 1; index < previous.length; index += 1) {
+      const survivor = next.findIndex(
+        (article) => article.id === previous[index]!.id,
+      );
+      if (survivor >= 0) {
+        insertAt = survivor;
+        break;
+      }
+    }
+
+    return [...next.slice(0, insertAt), grace, ...next.slice(insertAt)];
   }
 
   private retainedIds(): Set<string> {
@@ -1218,6 +1274,7 @@ export class IkApp extends IkElement {
 
   private resetPagination(): void {
     this.graceId = null;
+    this.graceClearPending = false;
     this.limit = 0;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",

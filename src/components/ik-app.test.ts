@@ -35,6 +35,8 @@ interface TestApp {
   reading: ReadingState;
   articles: Article[];
   graceId: string | null;
+  graceClearPending: boolean;
+  postOpen: boolean;
   scope: Scope;
   sourceFilter: string | null;
   visible: Article[];
@@ -44,6 +46,8 @@ interface TestApp {
   onMarkRead: (event: CustomEvent<string[]>) => void;
   onToggleSave: (event: CustomEvent<{ id: string; starred: boolean }>) => void;
   markOpened: (article: Article) => void;
+  onPostClosed: () => void;
+  onPostClosedComplete: () => void;
   syncArticlesFromState: (base?: Article[]) => void;
   setScope: (scope: Scope) => void;
   setSource: (source: string | null) => void;
@@ -234,5 +238,64 @@ describe("grace card", () => {
     app.syncArticlesFromState();
 
     expect(app.graceId).toBeNull();
+  });
+});
+
+describe("grace card during a refresh", () => {
+  it("retains the opened article when a cache rebuild drops it", () => {
+    const app = makeApp();
+    app.scope = "unread";
+    app.postOpen = true;
+    app.graceId = "a";
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
+    const before = byId(app.articles, "a");
+
+    app.cache = { feed: [article("b", "2025-01-02")] };
+    app.syncArticlesFromState();
+
+    expect(app.graceId).toBe("a");
+    expect(app.graceClearPending).toBe(true);
+    expect(byId(app.articles, "a")).toBe(before);
+    expect(app.visible.map((item) => item.id)).toContain("a");
+  });
+
+  it("uses same-id refreshed content while the dialog is open", () => {
+    const app = makeApp();
+    app.scope = "unread";
+    app.postOpen = true;
+    app.graceId = "a";
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
+
+    app.cache = {
+      feed: [
+        article("a", "2025-01-01", { title: "Updated" }),
+        article("b", "2025-01-02"),
+      ],
+    };
+    app.syncArticlesFromState();
+
+    expect(byId(app.articles, "a").title).toBe("Updated");
+    expect(app.graceClearPending).toBe(true);
+  });
+
+  it("keeps the grace card on close start and clears it on completion", () => {
+    const app = makeApp();
+    app.scope = "unread";
+    app.postOpen = true;
+    app.graceId = "a";
+    app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
+    app.cache = { feed: [article("b", "2025-01-02")] };
+    app.syncArticlesFromState();
+
+    app.onPostClosed();
+
+    expect(app.graceId).toBe("a");
+    expect(app.graceClearPending).toBe(true);
+
+    app.onPostClosedComplete();
+
+    expect(app.graceId).toBeNull();
+    expect(app.graceClearPending).toBe(false);
+    expect(app.articles.map((item) => item.id)).toEqual(["b"]);
   });
 });

@@ -84,6 +84,10 @@ export class IkPostDialog extends IkElement {
     if (this.clampFrame) cancelAnimationFrame(this.clampFrame);
     this.clampFrame = 0;
     this.dialogEl?.removeEventListener("openchange", this.onDialogChange);
+    this.dialogEl?.removeEventListener(
+      "openchangecomplete",
+      this.onDialogComplete,
+    );
     super.disconnectedCallback();
   }
 
@@ -91,6 +95,10 @@ export class IkPostDialog extends IkElement {
     await customElements.whenDefined("ui-dialog");
     this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
     this.dialogEl?.addEventListener("openchange", this.onDialogChange);
+    this.dialogEl?.addEventListener(
+      "openchangecomplete",
+      this.onDialogComplete,
+    );
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -806,6 +814,18 @@ export class IkPostDialog extends IkElement {
     if (detail?.value === false) {
       this.dispatchEvent(
         new CustomEvent("ik-post-closed", {
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+  };
+
+  private onDialogComplete = (event: Event): void => {
+    const detail = (event as CustomEvent<{ value: boolean }>).detail;
+    if (detail?.value === false) {
+      this.dispatchEvent(
+        new CustomEvent("ik-post-closed-complete", {
           bubbles: true,
           composed: true,
         }),
