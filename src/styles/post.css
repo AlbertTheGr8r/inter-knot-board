@@ -1,8 +1,7 @@
 [data-slot="dialog-backdrop"] {
   position: fixed;
   inset: 0;
-  background: rgba(4, 4, 5, 0.3);
-  backdrop-filter: blur(3px) saturate(0.82);
+  background: rgba(4, 4, 5, 0.62);
 }
 
 [data-slot="dialog-backdrop"]::before,
