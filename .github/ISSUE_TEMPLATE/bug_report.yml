@@ -1,7 +1,7 @@
 name: Bug report
 description: Something on the board or in the post view is broken.
-title: "[bug] "
-labels: ["bug", "needs triage"]
+type: Bug
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      placeholder: v0.1.0 or a commit SHA
+      placeholder: v0.2.1 or a commit SHA
     validations:
       required: true
   - type: dropdown
@@ -56,6 +56,22 @@ body:
       label: Expected behavior
     validations:
       required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment (optional)
+      description: Browser version, OS, display scale; for the local proxy, Bun version and how it runs.
+      placeholder: |
+        Firefox 141 on Fedora 42, Wayland, 125% scale
+        Bun 1.4.4, bare `bun run tools/local-api/index.ts`
+    validations:
+      required: false
   - type: textarea
     id: logs
     attributes:
