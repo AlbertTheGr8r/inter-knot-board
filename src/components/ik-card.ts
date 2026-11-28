@@ -15,7 +15,15 @@ export class IkCard extends IkElement {
   imageFailed = false;
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("article")) this.imageFailed = false;
+    if (!changed.has("article")) return;
+
+    const previous = changed.get("article") as Article | null | undefined;
+    if (
+      previous?.id !== this.article?.id ||
+      previous?.image !== this.article?.image
+    ) {
+      this.imageFailed = false;
+    }
   }
 
   render(): TemplateResult | typeof nothing {
