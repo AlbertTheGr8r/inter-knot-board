@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import type { Article } from "../data/types";
-import { columnCountForWidth } from "../lib/board-layout";
+import { columnCountForWidth, sameArticleLayout } from "../lib/board-layout";
 import {
   computeBatchSize,
   DEFAULT_SCREENS,
@@ -187,7 +187,7 @@ export class IkBoard extends IkElement {
       heights[target]! += this.estimate(article, cardWidth);
     }
 
-    if (this.sameLayout(columns)) return;
+    if (sameArticleLayout(this.columns, columns)) return;
     this.columns = columns;
   }
 
@@ -199,18 +199,6 @@ export class IkBoard extends IkElement {
     const excerptHeight = cardWidth * 0.068;
     const bodyPadding = cardWidth * 0.064;
     return mediaHeight + infoHeight + titleHeight + excerptHeight + bodyPadding;
-  }
-
-  private sameLayout(next: Article[][]): boolean {
-    if (this.columns.length !== next.length) return false;
-
-    return this.columns.every((column, index) => {
-      const other = next[index]!;
-      return (
-        column.length === other.length &&
-        column.every((article, item) => article.id === other[item]!.id)
-      );
-    });
   }
 
   private onUserActivity = (): void => {

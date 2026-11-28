@@ -1,3 +1,5 @@
+import type { Article } from "../data/types";
+
 /**
  * Column count from the available card area, matching the board reference:
  * target a ~310px card, never let a column exceed ~370px or fall below
@@ -41,4 +43,24 @@ export function columnCountForWidth(
   }
 
   return columns;
+}
+
+/**
+ * Whether two column assignments put the same article objects in the same
+ * positions. Compare references, not IDs: a changed unread or starred flag
+ * replaces the article object and the board must pick up the new one.
+ */
+export function sameArticleLayout(
+  previous: Article[][],
+  next: Article[][],
+): boolean {
+  if (previous.length !== next.length) return false;
+
+  return previous.every((column, index) => {
+    const other = next[index]!;
+    return (
+      column.length === other.length &&
+      column.every((article, item) => article === other[item])
+    );
+  });
 }

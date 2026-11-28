@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { columnCountForWidth } from "./board-layout";
+import type { Article } from "../data/types";
+import { columnCountForWidth, sameArticleLayout } from "./board-layout";
 
 describe("columnCountForWidth", () => {
   it("uses five columns at a 1920px board with the tuned gap", () => {
@@ -36,5 +37,38 @@ describe("columnCountForWidth", () => {
 
   it("never returns zero columns", () => {
     expect(columnCountForWidth(0, 28)).toBe(1);
+  });
+});
+
+describe("sameArticleLayout", () => {
+  const article = (id: string): Article => ({ id }) as Article;
+
+  it("is true when the same objects sit in the same positions", () => {
+    const a = article("a");
+    const b = article("b");
+    const c = article("c");
+
+    expect(sameArticleLayout([[a, b], [c]], [[a, b], [c]])).toBe(true);
+  });
+
+  it("is false when an article is replaced but keeps the same id", () => {
+    const a = article("a");
+    const b = article("b");
+    const changedB = { ...b, unread: false };
+
+    expect(sameArticleLayout([[a, b]], [[a, changedB]])).toBe(false);
+  });
+
+  it("is false when a column length changes", () => {
+    const a = article("a");
+    const b = article("b");
+
+    expect(sameArticleLayout([[a, b]], [[a]])).toBe(false);
+  });
+
+  it("is false when the column count changes", () => {
+    const a = article("a");
+
+    expect(sameArticleLayout([[a]], [[a], []])).toBe(false);
   });
 });
