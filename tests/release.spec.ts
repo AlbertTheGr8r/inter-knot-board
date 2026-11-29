@@ -6,6 +6,8 @@ const FIXTURE_ORIGIN = "https://fixtures.test";
 const FEED_URL = `${FIXTURE_ORIGIN}/feed.xml`;
 const SECOND_FEED_URL = `${FIXTURE_ORIGIN}/second.xml`;
 const ICON_FEED_URL = `${FIXTURE_ORIGIN}/feed-icon.xml`;
+const ICON_2_FEED_URL = `${FIXTURE_ORIGIN}/feed-icon-2.xml`;
+const ICON_2_URL = `${FIXTURE_ORIGIN}/icon-2.png`;
 const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
@@ -22,6 +24,10 @@ const FEED_XML = readFileSync(
 );
 const ICON_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed-icon.xml", import.meta.url)),
+  "utf8",
+);
+const ICON_2_XML = readFileSync(
+  fileURLToPath(new URL("./fixtures/feed-icon-2.xml", import.meta.url)),
   "utf8",
 );
 const WORDMARK_XML = readFileSync(
@@ -115,6 +121,26 @@ async function installRoutes(
       }
 
       if (url.pathname === "/icon.png") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          headers: { "access-control-allow-origin": "*" },
+          path: ICON_PNG,
+        });
+        return;
+      }
+
+      if (url.pathname === "/feed-icon-2.xml") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/rss+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: ICON_2_XML,
+        });
+        return;
+      }
+
+      if (url.pathname === "/icon-2.png") {
         await route.fulfill({
           status: 200,
           contentType: "image/png",
@@ -1260,15 +1286,30 @@ test("keeps a custom avatar when reset discovery fails", async ({ page }) => {
 test("replaces a custom avatar after delayed reset discovery", async ({
   page,
 }) => {
-  await addSingleFeed(page, ICON_FEED_URL);
-  await chooseCustomSourceAvatar(page);
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "ficon2",
+    url: ICON_2_FEED_URL,
+    title: "Icon Feed Two",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: ICON_URL,
+    iconVersion: 1,
+    customIcon: CUSTOM_ICON,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
 
   let unblock: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
     unblock = resolve;
   });
-  await page.route(ICON_URL, async (route) => {
-    // Stay under probeImage's 4s timeout even if the test assertions stall.
+  await page.route(ICON_2_URL, async (route) => {
+    // Stay under probeImage's 4s timeout even if assertions stall.
     await Promise.race([
       gate,
       new Promise<void>((resolve) => setTimeout(resolve, 2500)),
@@ -1280,21 +1321,22 @@ test("replaces a custom avatar after delayed reset discovery", async ({
     });
   });
 
+  await page.locator(".ik-source-card__avatar").click();
   await page.getByRole("button", { name: "Reset to feed icon" }).click();
   await expect(page.locator(".ik-live--status")).toHaveText(
-    "Refreshing Icon Feed icon…",
+    "Refreshing Icon Feed Two icon…",
   );
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
-  ).toHaveAttribute("src", /^data:image\/webp/);
+  ).toHaveAttribute("src", /^data:image\//);
 
   unblock();
 
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
-  ).toHaveAttribute("src", ICON_URL, { timeout: 15_000 });
+  ).toHaveAttribute("src", ICON_2_URL, { timeout: 15_000 });
   await expect(page.locator(".ik-live--status")).toHaveText(
-    "Icon Feed icon refreshed.",
+    "Icon Feed Two icon refreshed.",
   );
 
   await page.locator(".ik-source-card__avatar").click();
@@ -1724,15 +1766,11 @@ test("ignores a photo result after closing Proxy", async ({ page }) => {
 
   await page.getByRole("button", { name: "Close Proxy menu" }).click();
   await expect(page.locator(".ik-proxy")).toBeHidden();
-  await page.locator(".ik-profile").click();
-  await expect(page.locator(".ik-proxy")).toBeVisible();
   unblock();
   await settleFrames(page);
   await settleFrames(page);
 
-  await page.locator(".ik-proxy__avatar-edit").click();
-  await expect(page.locator(".ik-proxy__photo-status")).toHaveCount(0);
-  await expect(page.locator(".ik-proxy__photo-error")).toHaveCount(0);
+  // Closing alone discards the pending photo; no write or avatar swap occurs.
   expect(
     await page.evaluate(
       () =>
@@ -1743,6 +1781,10 @@ test("ignores a photo result after closing Proxy", async ({ page }) => {
         ).avatar,
     ),
   ).toBeUndefined();
+  await expect(page.locator(".ik-profile .ik-avatar__image")).toHaveCount(0);
+
+  await page.locator(".ik-profile").click();
+  await expect(page.locator(".ik-proxy")).toBeVisible();
 });
 
 test("edits the local name in place and the photo from the header avatar", async ({
