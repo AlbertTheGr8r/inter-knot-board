@@ -66,14 +66,20 @@ Shipped in this repository.
 - Board cards and the All Feeds filter use the `#F1D80A` accent.
 - The Board tab no longer carries the red warning triangle.
 
-## v0.2.2 — daily-use polish
+## v0.2.2 — stability patch
 
-- Dedicated Journal section in the top navigation.
-- Add-feed discovery from an HTML page (`<link rel="alternate">`).
-- OPML export.
-- Search across titles and article text.
-- Keyboard navigation: `J`/`K`, `Enter`, `S`, `U`, `/`, `Esc`.
-- Mark all read and refresh on open.
+Shipped in this repository.
+
+- Unread keeps the opened card mounted through a refresh; the deferred clear
+  runs after close and moves focus to the filter.
+- History opens one post, and reading-state updates reconcile against the
+  current article projection.
+- Post dialog open/close restores focus; post and Proxy keep their dialog state.
+- The board drops the viewport-wide grain and renders offscreen cards from a
+  per-card estimate, with a visible keyboard ring and host-based batch sizing.
+- The Proxy menu shows the build version and a repository link.
+- A browser release smoke runs against the production preview in CI, with
+  deterministic fixtures and an isolated network.
 
 ## v0.3.0 — local proxy
 
@@ -91,11 +97,25 @@ Shipped in this repository.
 - Backend selection in settings; no secrets in the static bundle.
 - Clear separation: the app is the board UI; the backend owns fetching and sync.
 
-## v0.5.0 — Lemmy and daily polish
+## v0.5.0 — daily-use polish
+
+- Dedicated Journal section in the top navigation.
+- Add-feed discovery from an HTML page (`<link rel="alternate">`).
+- OPML export.
+- Search across titles and article text.
+- Keyboard navigation: `J`/`K`, `Enter`, `S`, `U`, `/`, `Esc`.
+- Mark all read and refresh on open.
+
+## v0.6.0 — mobile design
+
+- Deeper mobile layout across the board, post reader, and dialogs.
+- Offline/PWA pass.
+- Accessibility audit.
+
+## v0.7.0 — Lemmy and scale
 
 - Lemmy community/user feeds via the generic RSS pipeline.
 - Optional read-only comment fetching through the public API.
-- Offline/PWA pass, accessibility audit, deeper mobile layout.
 - Performance: article pruning, image loading, larger-cache behavior.
 
 ## Non-goals

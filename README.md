@@ -22,10 +22,14 @@ timer, and a post view that opens over a blurred board.
 It is a static site. There are no accounts, no backend, no analytics, and no
 tracking. Your feed list, reading state, and timer live in your browser.
 
-**Status: v0.2.1 — post reader.** Add a feed URL or import a FreshRSS/OPML
+**Status: v0.2.2 — stability patch.** Add a feed URL or import a FreshRSS/OPML
 export. The board parses RSS 2.0, Atom, RDF, and JSON Feed in the browser,
 caches posts in IndexedDB, and feeds the sections, filters, mindful timer, and
 poster fallback.
+
+v0.2.2 hardens reading state, dialog focus, and board scrolling, and adds a
+browser release smoke to CI. The Proxy menu shows the running build version and
+links the repository.
 
 The post view now has a two-column reading layout by default and a three-column
 layout when comments or private journal notes are present. Long informational
