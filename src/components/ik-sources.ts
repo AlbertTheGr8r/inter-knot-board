@@ -1,12 +1,14 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Feed } from "../data/types";
+import { normalizeAvatarUrl, resizeAvatarFile } from "../lib/avatar-image";
 import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
 import { parseOpml, type OpmlResult } from "../lib/feed/opml";
 import { feedHost } from "../lib/feed/url";
 import { relativeTime } from "../lib/format";
+import { probeImage } from "../lib/image";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { refreshIcon } from "../ui/icons";
+import { imageIcon, refreshIcon } from "../ui/icons";
 
 export interface SourceSummary {
   id: string;
@@ -32,6 +34,11 @@ export class IkSources extends IkElement {
     fileError: { state: true },
     pendingRemoveId: { state: true },
     pendingRemoveFailed: { state: true },
+    avatarEditId: { state: true },
+    avatarUrl: { state: true },
+    avatarStatus: { state: true },
+    avatarError: { state: true },
+    avatarBusy: { state: true },
     corsProbe: { state: true },
   };
 
@@ -45,6 +52,11 @@ export class IkSources extends IkElement {
   fileError = "";
   pendingRemoveId: string | null = null;
   pendingRemoveFailed = false;
+  avatarEditId: string | null = null;
+  avatarUrl = "";
+  avatarStatus = "";
+  avatarError = "";
+  avatarBusy = false;
   corsProbe: CorsProbe = "unknown";
 
   render(): TemplateResult {
@@ -346,6 +358,19 @@ export class IkSources extends IkElement {
                 `
               : html`
                   <button
+                    class="ik-source-card__action"
+                    type="button"
+                    aria-label=${`Change avatar for ${feed.title}`}
+                    title="Change avatar"
+                    aria-expanded=${
+                      this.avatarEditId === feed.id ? "true" : "false"
+                    }
+                    data-set-avatar=${feed.id}
+                    @click=${() => this.toggleAvatar(feed.id)}
+                  >
+                    ${imageIcon}
+                  </button>
+                  <button
                     class=${`ik-source-card__action${busy ? " is-busy" : ""}`}
                     type="button"
                     aria-label=${`Refresh ${feed.title}`}
@@ -369,8 +394,221 @@ export class IkSources extends IkElement {
                 `
           }
         </span>
+        ${
+          this.avatarEditId === feed.id
+            ? this.renderAvatarEditor(feed)
+            : nothing
+        }
       </li>
     `;
+  }
+
+  private renderAvatarEditor(feed: Feed): TemplateResult {
+    const sourceIcon = feed.customIcon ?? feed.icon;
+    const fileId = `ik-avatar-file-${feed.id}`;
+    const urlId = `ik-avatar-url-${feed.id}`;
+
+    return html`
+      <div
+        class="ik-source-avatar"
+        role="group"
+        aria-label=${`Avatar for ${feed.title}`}
+      >
+        <div class="ik-source-avatar__preview">
+          ${avatar({
+            name: feed.title,
+            color: feed.color,
+            src: sourceIcon,
+            className: "ik-avatar--lg",
+            loading: "eager",
+          })}
+          <span class="ik-source-avatar__label">
+            <strong>Source avatar</strong>
+            <small>
+              ${
+                feed.customIcon
+                  ? "Custom"
+                  : feed.icon
+                    ? "From the feed"
+                    : "Initials"
+              }
+            </small>
+          </span>
+        </div>
+
+        <div class="ik-source-avatar__actions">
+          <input
+            id=${fileId}
+            class="ik-sr-only"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+            @change=${(event: Event) => this.onAvatarFile(event, feed)}
+          />
+          <label class="ik-source-avatar__button" for=${fileId}>
+            Choose image
+          </label>
+          <button
+            class="ik-source-avatar__button"
+            type="button"
+            ?disabled=${!feed.customIcon || this.avatarBusy}
+            @click=${() => this.resetAvatar(feed)}
+          >
+            Reset to feed icon
+          </button>
+          <button
+            class="ik-source-avatar__button"
+            type="button"
+            @click=${this.closeAvatarEditor}
+          >
+            Close
+          </button>
+        </div>
+
+        <div class="ik-source-avatar__url">
+          <label class="ik-sr-only" for=${urlId}>Image URL</label>
+          <input
+            id=${urlId}
+            type="url"
+            placeholder="https://…/avatar.png"
+            .value=${this.avatarUrl}
+            @input=${this.onAvatarUrlInput}
+          />
+          <button
+            class="ik-source-avatar__button"
+            type="button"
+            ?disabled=${!this.avatarUrl.trim() || this.avatarBusy}
+            @click=${() => this.applyAvatarUrl(feed)}
+          >
+            Use URL
+          </button>
+        </div>
+
+        ${
+          this.avatarError
+            ? html`<p class="ik-source-avatar__error" role="alert">
+                ${this.avatarError}
+              </p>`
+            : nothing
+        }
+        ${
+          this.avatarStatus
+            ? html`<p class="ik-source-avatar__status" role="status">
+                ${this.avatarStatus}
+              </p>`
+            : nothing
+        }
+
+        <p class="ik-source-avatar__hint">
+          Uploaded images stay on this device. An image URL loads from its site.
+        </p>
+      </div>
+    `;
+  }
+
+  private toggleAvatar(id: string): void {
+    if (this.avatarEditId === id) {
+      this.closeAvatarEditor();
+      return;
+    }
+
+    this.avatarEditId = id;
+    this.avatarUrl = "";
+    this.avatarStatus = "";
+    this.avatarError = "";
+    this.avatarBusy = false;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLInputElement>(`#ik-avatar-file-${id}`)?.focus();
+    });
+  }
+
+  private closeAvatarEditor = (): void => {
+    const id = this.avatarEditId;
+    this.avatarEditId = null;
+    this.avatarUrl = "";
+    this.avatarStatus = "";
+    this.avatarError = "";
+    this.avatarBusy = false;
+
+    if (!id) return;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        `[data-set-avatar="${id}"]`,
+      )?.focus();
+    });
+  };
+
+  private onAvatarUrlInput = (event: Event): void => {
+    this.avatarUrl = (event.target as HTMLInputElement).value;
+    this.avatarError = "";
+    this.avatarStatus = "";
+  };
+
+  private async onAvatarFile(event: Event, feed: Feed): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    this.avatarBusy = true;
+    this.avatarError = "";
+    this.avatarStatus = "";
+    try {
+      const dataUrl = await resizeAvatarFile(file, 128);
+      this.applyAvatar(feed, dataUrl);
+      this.avatarStatus = "Custom avatar saved.";
+    } catch (error) {
+      this.avatarError =
+        error instanceof Error ? error.message : "The image could not be read.";
+    } finally {
+      this.avatarBusy = false;
+    }
+  }
+
+  private async applyAvatarUrl(feed: Feed): Promise<void> {
+    const url = normalizeAvatarUrl(this.avatarUrl);
+    if (!url) {
+      this.avatarError = "Enter a valid image URL.";
+      return;
+    }
+
+    this.avatarBusy = true;
+    this.avatarError = "";
+    this.avatarStatus = "";
+    try {
+      const size = await probeImage(url);
+      if (!size) {
+        this.avatarError = "That image could not be loaded.";
+        return;
+      }
+
+      this.applyAvatar(feed, url);
+      this.avatarUrl = "";
+      this.avatarStatus =
+        size.width >= 32 && size.height >= 32
+          ? "Custom avatar saved."
+          : "Custom avatar saved. The image is small and may look soft.";
+    } finally {
+      this.avatarBusy = false;
+    }
+  }
+
+  private resetAvatar(feed: Feed): void {
+    this.avatarError = "";
+    this.applyAvatar(feed, null);
+    this.avatarStatus = "Using the feed's own icon.";
+  }
+
+  private applyAvatar(feed: Feed, avatar: string | null): void {
+    this.dispatchEvent(
+      new CustomEvent<{ id: string; avatar: string | null }>(
+        "ik-set-feed-avatar",
+        {
+          detail: { id: feed.id, avatar },
+          bubbles: true,
+          composed: true,
+        },
+      ),
+    );
   }
 
   private onFeedUrlInput = (event: Event): void => {

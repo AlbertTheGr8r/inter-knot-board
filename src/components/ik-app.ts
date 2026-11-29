@@ -295,6 +295,7 @@ export class IkApp extends IkElement {
               @ik-retry-failed=${this.onRetryFailed}
               @ik-remove-failed=${this.onRemoveFailed}
               @ik-open-source=${this.onOpenSource}
+              @ik-set-feed-avatar=${this.onSetFeedAvatar}
               @ik-announce=${this.onAnnounce}
             ></ik-sources>
           </ui-tabs-panel>
@@ -1432,6 +1433,30 @@ export class IkApp extends IkElement {
       this.iconJobs.delete(feedId);
     }
   }
+
+  private onSetFeedAvatar = (
+    event: CustomEvent<{ id: string; avatar: string | null }>,
+  ): void => {
+    const detail = event.detail;
+    if (!detail?.id) return;
+
+    let changed = false;
+    this.feeds = this.feeds.map((feed) => {
+      if (feed.id !== detail.id) return feed;
+      changed = true;
+      const next = { ...feed };
+      if (detail.avatar) next.customIcon = detail.avatar;
+      else delete next.customIcon;
+      return next;
+    });
+
+    if (!changed) return;
+    this.persistState();
+    this.announce(
+      "status",
+      detail.avatar ? "Source avatar updated." : "Source avatar reset.",
+    );
+  };
 
   private removeFeed(id: string): void {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
