@@ -1364,8 +1364,10 @@ export class IkApp extends IkElement {
         throw new FeedError("empty", "The feed returned no readable posts.");
       }
 
-      // The feed may have been removed while the request was in flight.
-      if (!this.feeds.some((item) => item.id === feed.id)) return { feed };
+      // The feed may have been removed or edited while the request was in
+      // flight; merge into the current record so a newer avatar choice wins.
+      const live = this.feeds.find((item) => item.id === feed.id);
+      if (!live) return { feed };
 
       this.cache = {
         ...this.cache,
@@ -1377,12 +1379,12 @@ export class IkApp extends IkElement {
       };
 
       const nextFeed: Feed = {
-        ...feed,
+        ...live,
         title:
           parsed.title && parsed.title !== "Untitled feed"
             ? parsed.title
-            : feed.title,
-        siteUrl: parsed.siteUrl ?? feed.siteUrl,
+            : live.title,
+        siteUrl: parsed.siteUrl ?? live.siteUrl,
         lastFetchedAt: response.fetchedAt,
         lastCheckedAt: response.fetchedAt,
         lastError: undefined,
@@ -1526,6 +1528,7 @@ export class IkApp extends IkElement {
     const feed = this.feeds.find((item) => item.id === id);
     if (!feed) return;
 
+    const expectedAvatar = feed.customIcon;
     this.announce("status", `Refreshing ${feed.title} icon…`);
 
     const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
@@ -1546,7 +1549,18 @@ export class IkApp extends IkElement {
 
     // The feed may have been removed or edited while discovery was running.
     const current = this.feeds.find((item) => item.id === id);
-    if (!current) return;
+    if (!current) {
+      this.announce("status", `${feed.title} icon refresh cancelled.`);
+      return;
+    }
+
+    if (current.customIcon !== expectedAvatar) {
+      this.announce(
+        "status",
+        `${feed.title} icon reset was skipped because the avatar changed.`,
+      );
+      return;
+    }
 
     if (!discoveredIcon) {
       this.announce(

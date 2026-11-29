@@ -79,7 +79,7 @@ export interface IconDiscoveryOptions {
  * so a bad feed update never wipes a previously good icon.
  *
  * A refresh trusts an existing icon without another request. An explicit reset
- * sets `reprobe` so that icon has to pass the same quality gate again.
+ * sets `reprobe` so the stored icon is measured again instead of trusted.
  *
  * Favicons are allowed down to 16px because some platforms expose nothing
  * larger. Declared artwork keeps the 32px floor.
