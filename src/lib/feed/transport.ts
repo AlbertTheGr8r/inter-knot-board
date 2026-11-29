@@ -56,7 +56,7 @@ export async function fetchFeed(
 
   const controller = new AbortController();
   let timedOut = false;
-  let timer = 0;
+  let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
   const onAbort = (): void => controller.abort();
   options.signal?.addEventListener("abort", onAbort, { once: true });
 
