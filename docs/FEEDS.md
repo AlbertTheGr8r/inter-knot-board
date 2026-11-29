@@ -114,8 +114,9 @@ replaces the current avatar only when discovery returns a usable icon. That is
 how older feeds pick up the YouTube override and the 16px favicon floor without
 a special case in the display layer. A failed fetch or a probe that finds
 nothing keeps the current avatar, shows the exact error or outcome, and leaves
-Reset available. A normal refresh that finds no usable icon leaves the stored
-rules version alone, so Reset can still retry after the site adds artwork. An
+Reset available. A normal refresh that leaves the feed with no icon at all
+leaves the stored rules version alone, so Reset can still retry after the site
+adds artwork. An
 avatar chosen while the reset is running wins over the reset. Success is
 announced after discovery finishes, not when the feed body parses.
 
