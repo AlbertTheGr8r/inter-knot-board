@@ -9,6 +9,8 @@ const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
 const REMOTE_AVATAR_URL = "https://remote.test/avatar.png";
+const CUSTOM_ICON =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const YOUTUBE_FEED_URL =
   "https://www.youtube.com/feeds/videos.xml?channel_id=UCtest";
 const YOUTUBE_ICON_URL =
@@ -1010,6 +1012,17 @@ async function addSingleFeed(page: Page, url: string): Promise<void> {
   });
 }
 
+async function chooseCustomSourceAvatar(page: Page): Promise<void> {
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+}
+
 test("uses a declared feed icon for sources, cards, and the post", async ({
   page,
 }) => {
@@ -1161,21 +1174,111 @@ test("sets, persists, and resets a custom source avatar", async ({ page }) => {
 
   await page.locator(".ik-source-card__avatar").click();
   await page.getByRole("button", { name: "Reset to feed icon" }).click();
+
+  // The fixture has no usable icon, so the custom avatar must survive.
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
-  ).toHaveCount(0);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (
-            document.querySelector("ik-app") as unknown as {
-              feeds?: Array<{ iconVersion?: number }>;
-            } | null
-          )?.feeds?.[0]?.iconVersion,
-      ),
-    )
-    .toBe(1);
+  ).toHaveAttribute("src", /^data:image\/webp/);
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Release Smoke Feed has no usable feed icon; the current avatar was kept.",
+  );
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+});
+
+test("keeps a custom avatar when the reset fetch fails", async ({ page }) => {
+  await addSingleFeed(page, ICON_FEED_URL);
+  await chooseCustomSourceAvatar(page);
+
+  await page.route(ICON_FEED_URL, (route) =>
+    route.fulfill({ status: 500, body: "" }),
+  );
+
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-live--alert")).toContainText(
+    "Icon Feed icon could not refresh",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+});
+
+test("keeps a custom avatar when reset discovery fails", async ({ page }) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "fmissing",
+    url: FEED_URL,
+    title: "Release Smoke Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: `${FIXTURE_ORIGIN}/missing.png`,
+    iconVersion: 1,
+    customIcon: CUSTOM_ICON,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+  await page.locator(".ik-source-card__avatar").click();
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Release Smoke Feed has no usable feed icon; the current avatar was kept.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\//);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+});
+
+test("replaces a custom avatar after delayed reset discovery", async ({
+  page,
+}) => {
+  await addSingleFeed(page, ICON_FEED_URL);
+  await chooseCustomSourceAvatar(page);
+
+  let unblock: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route(ICON_URL, async (route) => {
+    await gate;
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      path: ICON_PNG,
+    });
+  });
+
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Refreshing Icon Feed icon…",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+
+  unblock();
+
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL, { timeout: 15_000 });
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Icon Feed icon refreshed.",
+  );
 
   await page.locator(".ik-source-card__avatar").click();
   await expect(
