@@ -25,10 +25,10 @@ Therefore:
 | Mode         | What it does                                                                     | Setup                                                   | Status |
 | ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------- | ------ |
 | `direct`     | `fetch(feedUrl, { mode: "cors" })` in the browser.                               | None.                                                   | v0.2.0 |
-| `localProxy` | Sends the feed URL to a loopback HTTP service, which fetches it server-side.     | Run `tools/local-api` and paste its URL in settings.    | v0.3.0 |
+| `localProxy` | Sends the feed URL to a loopback HTTP service, which fetches it server-side.     | Run `tools/local-api` and paste its URL in settings.    | v0.3.1 |
 | `freshrss`   | Uses FreshRSS's Google Reader API for subscriptions, articles, and read state.   | FreshRSS with API access enabled; API password.         | v0.4.0 |
 | `miniflux`   | Uses the Miniflux REST API.                                                      | Miniflux instance and API token; CORS or reverse proxy. | v0.4.0 |
-| `lemmy`      | Uses Lemmy's native community/user RSS feeds through the direct/proxy transport. | None beyond the feed URL.                               | v0.5.0 |
+| `lemmy`      | Uses Lemmy's native community/user RSS feeds through the direct/proxy transport. | None beyond the feed URL.                               | v0.7.0 |
 
 Transport selection is explicit. If a direct fetch fails, the app explains the
 failure and the Sources row keeps the exact error; it never silently reroutes a
@@ -75,7 +75,26 @@ Add-feed discovery from an HTML page (`<link rel="alternate">`) is deferred to
 v0.2.2. A URL that returns HTML is stored as a failed feed so the user can see
 what happened and remove it.
 
-## Local proxy contract (planned, v0.3.0)
+## CORS unblockers (optional)
+
+Some feeds, including YouTube's own Atom feeds, never send
+`Access-Control-Allow-Origin`, so a browser page cannot read them. A per-site
+CORS unblocker — a browser extension that rewrites the response headers for one
+site at a time — makes those feeds readable without a server. The app probes once
+per session and points at one when the probe is blocked.
+
+- Scope: approve this site only. Other sites keep the browser's normal rules.
+- Trust: the extension can read cross-origin responses for the sites you enable.
+  Treat it like any extension with page access.
+- Limits: it changes what this origin may read, not what the server allows, and
+  it does not help on mobile browsers.
+- Optional: feeds that send CORS headers keep working without it.
+- One current open-source option: [CORS Unblocker by
+  HomieLab](https://github.com/homielab/browser-extension-cors-unblocker) (MIT).
+  The app has no dependency on it; if it disappears, the guidance still reads
+  correctly and direct feeds are unaffected.
+
+## Local proxy contract (planned, v0.3.1)
 
 A single-file Bun server under `tools/local-api/`. It is an example for one
 trusted user on the same machine, not a hosted service.

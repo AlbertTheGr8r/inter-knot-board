@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Feed } from "../data/types";
+import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
 import { parseOpml, type OpmlResult } from "../lib/feed/opml";
 import { feedHost } from "../lib/feed/url";
 import { initials, relativeTime } from "../lib/format";
@@ -30,6 +31,7 @@ export class IkSources extends IkElement {
     fileError: { state: true },
     pendingRemoveId: { state: true },
     pendingRemoveFailed: { state: true },
+    corsProbe: { state: true },
   };
 
   feeds: Feed[] = [];
@@ -42,6 +44,7 @@ export class IkSources extends IkElement {
   fileError = "";
   pendingRemoveId: string | null = null;
   pendingRemoveFailed = false;
+  corsProbe: CorsProbe | "unknown" = "unknown";
 
   render(): TemplateResult {
     const failed = this.feeds.filter((feed) => feed.lastError);
@@ -54,8 +57,9 @@ export class IkSources extends IkElement {
             <span class="ik-view__mark">[ NETWORK ]</span>
             <h2 id="ik-sources-title">Sources</h2>
             <p>
-              Direct feeds, fetched by your browser. Only feeds that allow
-              cross-origin reads will load until the local proxy lands.
+              Direct feeds, fetched by your browser. Feeds that block
+              cross-origin reads need a per-site CORS unblocker or the planned
+              local bridge.
             </p>
           </div>
           <button
@@ -119,6 +123,23 @@ export class IkSources extends IkElement {
           </div>
         </div>
 
+        ${
+          this.corsProbe === "blocked"
+            ? html`
+                <p class="ik-source-cors">
+                  Sites like YouTube block browser reads. A per-site CORS
+                  unblocker such as
+                  <a
+                    href="https://github.com/homielab/browser-extension-cors-unblocker"
+                    target="_blank"
+                    rel="noreferrer"
+                    >CORS Unblocker by HomieLab</a
+                  >
+                  can make them work; enable it for this site.
+                </p>
+              `
+            : nothing
+        }
         ${
           this.addError
             ? html`<p class="ik-source-message is-error">${this.addError}</p>`
@@ -206,6 +227,12 @@ export class IkSources extends IkElement {
     `;
   }
 
+  protected firstUpdated(): void {
+    void probeCorsOverride().then((value) => {
+      this.corsProbe = value;
+    });
+  }
+
   focusAdd(select = false): void {
     const input = this.querySelector<HTMLInputElement>("#ik-feed-url");
     input?.focus();
@@ -270,8 +297,16 @@ export class IkSources extends IkElement {
             ${
               error
                 ? html`<span class="ik-source-card__error">
-                    <b>${error.code}</b> ${error.message}
-                  </span>`
+                      <b>${error.code}</b> ${error.message}
+                    </span>
+                    ${
+                      error.code === "cors"
+                        ? html`<span class="ik-source-card__cors">
+                            Blocks browser reads. A per-site CORS unblocker can
+                            help.
+                          </span>`
+                        : nothing
+                    }`
                 : nothing
             }
           </span>

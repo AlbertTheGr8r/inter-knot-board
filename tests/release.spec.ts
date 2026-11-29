@@ -13,6 +13,9 @@ const COVER_PNG = fileURLToPath(
   new URL("./fixtures/cover.png", import.meta.url),
 );
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const PROBE_URL = "https://example.com/";
+// Requests the app expects to fail: the CORS probe and the blocked fixture.
+const EXPECTED_BLOCKED = new Set([PROBE_URL, `${FIXTURE_ORIGIN}/blocked.xml`]);
 
 interface Harness {
   blocked: string[];
@@ -54,6 +57,12 @@ const test = base.extend<Harness>({
             });
             return;
           }
+        }
+
+        // Playwright fulfills bypass CORS, so abort what should be blocked.
+        if (EXPECTED_BLOCKED.has(url.href)) {
+          await route.abort("failed");
+          return;
         }
 
         blocked.push(url.href);
@@ -371,4 +380,23 @@ test("read state updates immediately", async ({ page }) => {
   await expect(
     page.locator(`.ik-card[data-article-id="${id}"]`),
   ).toHaveAttribute("data-read", "true");
+});
+
+test("guides a blocked feed with a per-site unblocker", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+
+  await expect(page.locator(".ik-source-cors")).toContainText(
+    "Sites like YouTube",
+  );
+
+  await page.fill("#ik-feed-url", "https://fixtures.test/blocked.xml");
+  await page.getByRole("button", { name: "Add feed" }).click();
+
+  await expect(page.locator(".ik-source-card__error").last()).toContainText(
+    "cors",
+  );
+  await expect(page.locator(".ik-source-card__cors").last()).toContainText(
+    "CORS unblocker",
+  );
 });
