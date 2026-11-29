@@ -688,4 +688,52 @@ describe("feed avatar persistence", () => {
     expect(app.feeds[0].customIcon).toBeUndefined();
     expect(results).toEqual([{ ok: false, error: "quota exceeded" }]);
   });
+
+  it("does not let a stale failed write revert a newer avatar", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+
+    let rejectFirst: ((error: Error) => void) | undefined;
+    let resolveSecond: (() => void) | undefined;
+    vi.mocked(saveFeeds)
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    const first: Array<{ ok: boolean; error?: string }> = [];
+    const second: Array<{ ok: boolean; error?: string }> = [];
+    const one = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,one",
+      settle: (result) => first.push(result),
+    });
+    const two = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,two",
+      settle: (result) => second.push(result),
+    });
+
+    expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,two");
+    await vi.waitFor(() => expect(rejectFirst).toBeDefined());
+    rejectFirst?.(new Error("quota exceeded"));
+    await one;
+    expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,two");
+
+    await vi.waitFor(() => expect(resolveSecond).toBeDefined());
+    resolveSecond?.();
+    await two;
+
+    expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,two");
+    expect(first).toEqual([{ ok: false, error: "quota exceeded" }]);
+    expect(second).toEqual([{ ok: true }]);
+  });
 });
