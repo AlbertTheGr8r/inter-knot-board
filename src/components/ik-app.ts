@@ -8,7 +8,7 @@ import {
   statusOf,
 } from "../lib/feed/errors";
 import { normalizeFeed } from "../lib/feed/normalize";
-import { discoverFeedIcon } from "../lib/feed/icon";
+import { ICON_RULES_VERSION, discoverFeedIcon } from "../lib/feed/icon";
 import type { OpmlResult } from "../lib/feed/opml";
 import { parseFeed } from "../lib/feed/parse";
 import type { ParsedFeed } from "../lib/feed/parse-types";
@@ -296,6 +296,7 @@ export class IkApp extends IkElement {
               @ik-remove-failed=${this.onRemoveFailed}
               @ik-open-source=${this.onOpenSource}
               @ik-set-feed-avatar=${this.onSetFeedAvatar}
+              @ik-reset-feed-icon=${this.onResetFeedIcon}
               @ik-announce=${this.onAnnounce}
             ></ik-sources>
           </ui-tabs-panel>
@@ -1419,14 +1420,23 @@ export class IkApp extends IkElement {
 
     try {
       const icon = await discoverFeedIcon(parsed, feed);
-      if (!icon || icon === feed.icon) return;
 
       // The feed may have been removed while the icon probe was in flight.
       const current = this.feeds.find((item) => item.id === feedId);
       if (!current) return;
 
+      const nextIcon = icon ?? current.icon;
+      if (
+        current.icon === nextIcon &&
+        current.iconVersion === ICON_RULES_VERSION
+      ) {
+        return;
+      }
+
       this.feeds = this.feeds.map((item) =>
-        item.id === feedId ? { ...item, icon } : item,
+        item.id === feedId
+          ? { ...item, icon: nextIcon, iconVersion: ICON_RULES_VERSION }
+          : item,
       );
       this.persistState();
     } finally {
@@ -1456,6 +1466,31 @@ export class IkApp extends IkElement {
       "status",
       detail.avatar ? "Source avatar updated." : "Source avatar reset.",
     );
+  };
+
+  private onResetFeedIcon = (event: CustomEvent<string>): void => {
+    const id = event.detail;
+    if (!id || this.busyIds.includes(id)) return;
+
+    const feed = this.feeds.find((item) => item.id === id);
+    if (!feed) return;
+
+    const next = { ...feed };
+    delete next.customIcon;
+    this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
+    this.persistState();
+    this.announce("status", `Refreshing ${feed.title} icon…`);
+
+    void this.refreshFeed(next).then((updated) => {
+      if (updated.lastError) {
+        this.announce(
+          "alert",
+          `${feed.title} icon could not refresh: ${updated.lastError.message}`,
+        );
+      } else {
+        this.announce("status", `${feed.title} icon refreshed.`);
+      }
+    });
   };
 
   private removeFeed(id: string): void {

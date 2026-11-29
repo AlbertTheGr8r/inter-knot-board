@@ -7,6 +7,7 @@ import {
 } from "../lib/avatar-image";
 import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
 import { parseOpml, type OpmlResult } from "../lib/feed/opml";
+import { needsIconRefresh } from "../lib/feed/icon";
 import { feedHost } from "../lib/feed/url";
 import { relativeTime } from "../lib/format";
 import { probeImage } from "../lib/image";
@@ -410,6 +411,7 @@ export class IkSources extends IkElement {
 
   private renderAvatarEditor(feed: Feed): TemplateResult {
     const sourceIcon = feed.customIcon ?? feed.icon;
+    const busy = this.busyIds.includes(feed.id);
     const fileId = `ik-avatar-file-${feed.id}`;
     const urlId = `ik-avatar-url-${feed.id}`;
 
@@ -456,7 +458,7 @@ export class IkSources extends IkElement {
           <button
             class="ik-source-avatar__button"
             type="button"
-            ?disabled=${!feed.customIcon || this.avatarBusy}
+            ?disabled=${!needsIconRefresh(feed) || this.avatarBusy || busy}
             @click=${() => this.resetAvatar(feed)}
           >
             Reset to feed icon
@@ -602,8 +604,14 @@ export class IkSources extends IkElement {
 
   private resetAvatar(feed: Feed): void {
     this.avatarError = "";
-    this.applyAvatar(feed, null);
-    this.avatarStatus = "Using the feed's own icon.";
+    this.dispatchEvent(
+      new CustomEvent<string>("ik-reset-feed-icon", {
+        detail: feed.id,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    this.closeAvatarEditor();
   }
 
   private applyAvatar(feed: Feed, avatar: string | null): void {

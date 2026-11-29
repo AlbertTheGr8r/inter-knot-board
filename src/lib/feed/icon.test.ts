@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Feed } from "../../data/types";
 import {
+  ICON_RULES_VERSION,
   MIN_FAVICON_SIZE,
   YOUTUBE_ICON_URL,
   discoverFeedIcon,
   faviconCandidate,
   isUsableFeedIcon,
   isYouTubeFeed,
+  needsIconRefresh,
 } from "./icon";
 import type { ParsedFeed } from "./parse-types";
 
@@ -59,6 +61,23 @@ describe("feed icons", () => {
     expect(isYouTubeFeed("https://m.youtube.com/feeds/videos.xml")).toBe(true);
     expect(isYouTubeFeed("https://www.youtube.com/channel/UCtest")).toBe(false);
     expect(isYouTubeFeed("https://example.com/feeds/videos.xml")).toBe(false);
+  });
+
+  it("offers reset for custom or stale icons", () => {
+    expect(needsIconRefresh(feed)).toBe(true);
+    expect(
+      needsIconRefresh({ ...feed, iconVersion: ICON_RULES_VERSION - 1 }),
+    ).toBe(true);
+    expect(needsIconRefresh({ ...feed, iconVersion: ICON_RULES_VERSION })).toBe(
+      false,
+    );
+    expect(
+      needsIconRefresh({
+        ...feed,
+        iconVersion: ICON_RULES_VERSION,
+        customIcon: "data:image/webp;base64,abc",
+      }),
+    ).toBe(true);
   });
 
   it("derives the root favicon from the site URL", () => {

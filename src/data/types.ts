@@ -83,6 +83,8 @@ export interface Feed {
   color: string;
   /** Validated icon discovered from the feed or its site. */
   icon?: string;
+  /** Rules version that produced the stored icon. */
+  iconVersion?: number;
   /** Local override chosen by the reader; wins over the discovered icon. */
   customIcon?: string;
   /** Preserved from OPML imports; folders are not shown yet. */

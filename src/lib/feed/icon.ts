@@ -7,6 +7,9 @@ export const MIN_FAVICON_SIZE = 16;
 export const MIN_FEED_ICON_ASPECT = 0.8;
 export const MAX_FEED_ICON_ASPECT = 1.25;
 
+/** Bump when icon discovery rules change so old feeds offer a reset. */
+export const ICON_RULES_VERSION = 1;
+
 /**
  * YouTube's feeds carry no channel avatar. This is the stable 144px platform
  * icon from YouTube's manifest (gstatic), not the hashed /s/desktop path.
@@ -28,6 +31,11 @@ export function isYouTubeFeed(feedUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** True when the stored icon is a custom choice or predates current rules. */
+export function needsIconRefresh(feed: Feed): boolean {
+  return Boolean(feed.customIcon) || feed.iconVersion !== ICON_RULES_VERSION;
 }
 
 export function isUsableFeedIcon(
