@@ -105,11 +105,14 @@ mark, so every YouTube feed shares it; the channel avatar is not in the feed.
 Use a custom source avatar or the v0.3.2 bridge for the real channel image.
 
 Icon rules are versioned. A feed whose stored icon predates the current rules,
-or that has a custom image, offers **Reset to feed icon**. Reset clears the
-custom choice, refetches that feed, and stores the icon with the current rules
-version. That is how older feeds pick up the YouTube override and the 16px
-favicon floor without a special case in the display layer. If the refetch fails,
-the Sources row shows the exact error and reset stays available.
+or that has a custom image, offers **Reset to feed icon**. Reset is
+transactional: it refetches the feed and re-probes the stored icon, then
+replaces the current avatar only when discovery returns a usable icon. That is
+how older feeds pick up the YouTube override and the 16px favicon floor without
+a special case in the display layer. A failed fetch or a probe that finds
+nothing keeps the current avatar, shows the exact error or outcome, and leaves
+Reset available. Success is announced after discovery finishes, not when the
+feed body parses.
 
 This is not full favicon discovery. A static page cannot read the site's HTML
 cross-origin, so it cannot honour `<link rel="icon">` or `apple-touch-icon`. The

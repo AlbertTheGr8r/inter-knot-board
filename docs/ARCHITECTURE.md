@@ -26,10 +26,12 @@ allowed down to 16px. YouTube feeds get a stable 144px platform icon from
 gstatic because their feeds carry no channel avatar. The effective icon is
 shared through a `feedAvatars` map so an avatar is not copied into every cached
 article. Stored icons carry `Feed.iconVersion`; a mismatch (or a custom image)
-makes Reset active, and reset clears the custom choice, refetches the feed, and
-re-runs discovery under the current rules. Readers can override a source with
-an upload or image URL; uploads are center-cropped to 128px WebP and stored on
-the feed, and CORS-enabled links are compressed the same way. A local profile
+makes Reset active. Reset refetches the feed, re-probes the stored icon, and
+replaces the current avatar only when discovery returns a usable icon; a failed
+fetch or empty discovery keeps the avatar and leaves Reset available. Readers
+can override a source with an upload or image URL; uploads are center-cropped
+to 128px WebP and stored on the feed, and CORS-enabled links are compressed the
+same way. A local profile
 name and photo (uploaded data URL or validated remote URL) live in
 `localStorage`, and the same profile appears in the topbar, Proxy header, and
 Journal notes.
