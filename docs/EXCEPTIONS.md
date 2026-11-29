@@ -155,8 +155,6 @@ condition is met.
 These are tracked gaps, not intentional exceptions. The branch issue pack is
 kept locally under `issues/feat-profiles-and-feed-icons/`, outside the repository.
 
-- `101-iconless-refresh-disables-reset.md`: a normal refresh that finds no icon
-  still marks the icon rules current.
 - `006-branch-rendering-and-image-cost.md`: branch-added avatar rendering and
   probe cost is not yet measured.
 - `008-branch-regression-coverage.md`: the full avatar state matrix and failure
