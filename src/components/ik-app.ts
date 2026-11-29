@@ -165,7 +165,7 @@ export class IkApp extends IkElement {
   private importToken = 0;
   private announceQueue: Promise<void> = Promise.resolve();
   private timerId = 0;
-  private iconJobs = new Set<string>();
+  private iconJobs = new Map<string, Promise<string | undefined>>();
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -1327,7 +1327,15 @@ export class IkApp extends IkElement {
   }
 
   private async refreshFeed(feed: Feed): Promise<Feed> {
-    if (this.busyIds.includes(feed.id)) return feed;
+    const result = await this.refreshFeedWithResult(feed);
+    return result.feed;
+  }
+
+  private async refreshFeedWithResult(
+    feed: Feed,
+    options: { awaitIcon?: boolean; reprobeIcon?: boolean } = {},
+  ): Promise<{ feed: Feed; discoveredIcon?: string }> {
+    if (this.busyIds.includes(feed.id)) return { feed };
 
     this.busyIds = [...this.busyIds, feed.id];
 
@@ -1357,7 +1365,7 @@ export class IkApp extends IkElement {
       }
 
       // The feed may have been removed while the request was in flight.
-      if (!this.feeds.some((item) => item.id === feed.id)) return feed;
+      if (!this.feeds.some((item) => item.id === feed.id)) return { feed };
 
       this.cache = {
         ...this.cache,
@@ -1384,10 +1392,21 @@ export class IkApp extends IkElement {
       );
       this.syncArticlesFromState();
       this.persistState();
-      void this.resolveFeedIcon(feed.id, parsed, nextFeed).catch(
-        () => undefined,
-      );
-      return nextFeed;
+
+      if (options.awaitIcon) {
+        const discoveredIcon = await this.resolveFeedIcon(
+          feed.id,
+          parsed,
+          nextFeed,
+          { reprobe: options.reprobeIcon, apply: false },
+        );
+        return { feed: nextFeed, discoveredIcon };
+      }
+
+      void this.resolveFeedIcon(feed.id, parsed, nextFeed, {
+        reprobe: options.reprobeIcon,
+      }).catch(() => undefined);
+      return { feed: nextFeed };
     } catch (error) {
       const checkedAt = new Date().toISOString();
       const nextFeed: Feed = {
@@ -1404,44 +1423,68 @@ export class IkApp extends IkElement {
         item.id === feed.id ? nextFeed : item,
       );
       this.persistState();
-      return nextFeed;
+      return { feed: nextFeed };
     } finally {
       this.busyIds = this.busyIds.filter((id) => id !== feed.id);
     }
+  }
+
+  private discoverIcon(
+    feedId: string,
+    parsed: ParsedFeed,
+    feed: Feed,
+    options: { reprobe?: boolean } = {},
+  ): Promise<string | undefined> {
+    const existing = this.iconJobs.get(feedId);
+    if (existing && !options.reprobe) return existing;
+
+    const job = (async () => {
+      // A reset must not reuse an in-flight trusted result.
+      if (existing) await existing.catch(() => undefined);
+      return discoverFeedIcon(parsed, feed, undefined, {
+        reprobe: options.reprobe,
+      }).catch(() => undefined);
+    })();
+
+    this.iconJobs.set(feedId, job);
+    const release = () => {
+      if (this.iconJobs.get(feedId) === job) this.iconJobs.delete(feedId);
+    };
+    void job.then(release, release);
+    return job;
   }
 
   private async resolveFeedIcon(
     feedId: string,
     parsed: ParsedFeed,
     feed: Feed,
-  ): Promise<void> {
-    if (this.iconJobs.has(feedId)) return;
-    this.iconJobs.add(feedId);
+    options: { reprobe?: boolean; apply?: boolean } = {},
+  ): Promise<string | undefined> {
+    const icon = await this.discoverIcon(feedId, parsed, feed, {
+      reprobe: options.reprobe,
+    });
 
-    try {
-      const icon = await discoverFeedIcon(parsed, feed);
+    if (options.apply === false) return icon;
 
-      // The feed may have been removed while the icon probe was in flight.
-      const current = this.feeds.find((item) => item.id === feedId);
-      if (!current) return;
+    // The feed may have been removed while the icon probe was in flight.
+    const current = this.feeds.find((item) => item.id === feedId);
+    if (!current) return icon;
 
-      const nextIcon = icon ?? current.icon;
-      if (
-        current.icon === nextIcon &&
-        current.iconVersion === ICON_RULES_VERSION
-      ) {
-        return;
-      }
-
-      this.feeds = this.feeds.map((item) =>
-        item.id === feedId
-          ? { ...item, icon: nextIcon, iconVersion: ICON_RULES_VERSION }
-          : item,
-      );
-      this.persistState();
-    } finally {
-      this.iconJobs.delete(feedId);
+    const nextIcon = icon ?? current.icon;
+    if (
+      current.icon === nextIcon &&
+      current.iconVersion === ICON_RULES_VERSION
+    ) {
+      return icon;
     }
+
+    this.feeds = this.feeds.map((item) =>
+      item.id === feedId
+        ? { ...item, icon: nextIcon, iconVersion: ICON_RULES_VERSION }
+        : item,
+    );
+    this.persistState();
+    return icon;
   }
 
   private onSetFeedAvatar = (
@@ -1469,29 +1512,60 @@ export class IkApp extends IkElement {
   };
 
   private onResetFeedIcon = (event: CustomEvent<string>): void => {
-    const id = event.detail;
+    void this.resetFeedIcon(event.detail);
+  };
+
+  /**
+   * Reset is transactional: the current avatar survives until the refetch
+   * finishes and discovery returns a usable icon. A failed fetch or probe
+   * leaves the stored icon and version alone, so Reset stays available.
+   */
+  private async resetFeedIcon(id: string): Promise<void> {
     if (!id || this.busyIds.includes(id)) return;
 
     const feed = this.feeds.find((item) => item.id === id);
     if (!feed) return;
 
-    const next = { ...feed };
+    this.announce("status", `Refreshing ${feed.title} icon…`);
+
+    const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
+      feed,
+      {
+        awaitIcon: true,
+        reprobeIcon: true,
+      },
+    );
+
+    if (updated.lastError) {
+      this.announce(
+        "alert",
+        `${feed.title} icon could not refresh: ${updated.lastError.message}`,
+      );
+      return;
+    }
+
+    // The feed may have been removed or edited while discovery was running.
+    const current = this.feeds.find((item) => item.id === id);
+    if (!current) return;
+
+    if (!discoveredIcon) {
+      this.announce(
+        "status",
+        `${feed.title} has no usable feed icon; the current avatar was kept.`,
+      );
+      return;
+    }
+
+    const next: Feed = {
+      ...current,
+      icon: discoveredIcon,
+      iconVersion: ICON_RULES_VERSION,
+    };
     delete next.customIcon;
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
     this.persistState();
-    this.announce("status", `Refreshing ${feed.title} icon…`);
-
-    void this.refreshFeed(next).then((updated) => {
-      if (updated.lastError) {
-        this.announce(
-          "alert",
-          `${feed.title} icon could not refresh: ${updated.lastError.message}`,
-        );
-      } else {
-        this.announce("status", `${feed.title} icon refreshed.`);
-      }
-    });
-  };
+    this.announce("status", `${feed.title} icon refreshed.`);
+  }
 
   private removeFeed(id: string): void {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
