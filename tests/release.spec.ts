@@ -1438,11 +1438,116 @@ test("keeps an avatar chosen while a failing reset is running", async ({
       )?.feeds?.[0]?.customIcon,
   );
   expect(saved).toMatch(/^data:image\/webp/);
+  const pending = await page.evaluate(() => {
+    const app = document.querySelector("ik-app") as unknown as {
+      busyIds?: string[];
+      feeds?: Array<{ lastError?: unknown }>;
+    } | null;
+    return {
+      busy: app?.busyIds?.includes("ficon") ?? false,
+      failed: Boolean(app?.feeds?.[0]?.lastError),
+    };
+  });
+  expect(pending).toEqual({ busy: true, failed: false });
 
   unblock();
 
   await expect(page.locator(".ik-live--alert")).toContainText(
     "Icon Feed icon could not refresh",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ customIcon?: string }>;
+            } | null
+          )?.feeds?.[0]?.customIcon,
+      ),
+    )
+    .toBe(saved);
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+});
+
+test("keeps an avatar chosen while a reset fetch succeeds", async ({
+  page,
+}) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "ficon",
+    url: ICON_FEED_URL,
+    title: "Icon Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: ICON_URL,
+    iconVersion: 1,
+    customIcon: CUSTOM_ICON,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+
+  let unblock: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route(ICON_FEED_URL, async (route) => {
+    await Promise.race([
+      gate,
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/rss+xml",
+      headers: { "access-control-allow-origin": "*" },
+      body: ICON_XML,
+    });
+  });
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Refreshing Icon Feed icon…",
+  );
+
+  // Replace the avatar during the refetch, before success is written.
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  const saved = await page.evaluate(
+    () =>
+      (
+        document.querySelector("ik-app") as unknown as {
+          feeds?: Array<{ customIcon?: string }>;
+        } | null
+      )?.feeds?.[0]?.customIcon,
+  );
+  expect(saved).toMatch(/^data:image\/webp/);
+  expect(
+    await page.evaluate(() =>
+      (
+        document.querySelector("ik-app") as unknown as {
+          busyIds?: string[];
+        } | null
+      )?.busyIds?.includes("ficon"),
+    ),
+  ).toBe(true);
+
+  unblock();
+
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Icon Feed icon reset was skipped because the avatar changed.",
   );
   await expect
     .poll(() =>
