@@ -1446,6 +1446,11 @@ export class IkApp extends IkElement {
       this.syncArticlesFromState();
       this.persistState();
 
+      // A custom avatar owns the displayed value; Reset re-discovers on demand.
+      if (!options.awaitIcon && nextFeed.customIcon) {
+        return { feed: nextFeed };
+      }
+
       if (options.awaitIcon) {
         const discoveredIcon = await this.resolveFeedIcon(
           feed.id,
