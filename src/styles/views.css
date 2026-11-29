@@ -654,7 +654,7 @@
   background: #161618;
   color: var(--ik-text);
   font: inherit;
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .ik-source-avatar__url input:focus-visible,
@@ -706,6 +706,25 @@
 .ik-source-avatar__status {
   color: var(--ik-cyan);
   font-weight: 700;
+}
+@media (pointer: coarse) {
+  .ik-source-card__avatar-pencil {
+    opacity: 1;
+    transform: none;
+  }
+
+  .ik-source-card__avatar {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ik-source-avatar__button {
+    min-height: 44px;
+  }
+
+  .ik-source-avatar__url input {
+    min-height: 44px;
+  }
 }
 
 .ik-source-avatar__hint {

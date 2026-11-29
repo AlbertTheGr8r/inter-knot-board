@@ -444,7 +444,7 @@
   background: #161618;
   color: var(--ik-text);
   font: inherit;
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .ik-proxy__photo-url input:focus-visible {
@@ -509,5 +509,24 @@
     width: 100vw;
     height: 100dvh;
     border-radius: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .ik-proxy__name-edit {
+    opacity: 1;
+  }
+
+  .ik-proxy__avatar-edit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ik-proxy__text-button {
+    min-height: 44px;
+  }
+
+  .ik-proxy__photo-url input {
+    min-height: 44px;
   }
 }
