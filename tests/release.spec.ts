@@ -14,6 +14,7 @@ const COVER_PNG = fileURLToPath(
 );
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const PROBE_URL = "https://example.com/";
+const SECOND_PROBE_URL = "https://example.org/";
 const CONTROL_URL = "https://api.github.com/zen";
 const SLOW_URL = `${FIXTURE_ORIGIN}/slow.xml`;
 // Requests the app expects to fail: the CORS probe and the blocked fixture.
@@ -80,7 +81,11 @@ async function installRoutes(
       }
     }
 
-    if (url.href === PROBE_URL || url.href === CONTROL_URL) {
+    if (
+      url.href === PROBE_URL ||
+      url.href === SECOND_PROBE_URL ||
+      url.href === CONTROL_URL
+    ) {
       probes.push(url.href);
       if (url.href === CONTROL_URL) {
         await route.fulfill({
@@ -748,6 +753,9 @@ test("probes only when Sources opens", async ({ page, probes }) => {
 
   await page.locator('ui-tabs-tab[value="sources"] button').click();
   await expect.poll(() => probes.length).toBeGreaterThan(0);
+  expect(probes.filter((href) => href === PROBE_URL)).toHaveLength(1);
+  expect(probes.filter((href) => href === SECOND_PROBE_URL)).toHaveLength(1);
+  expect(probes.filter((href) => href === CONTROL_URL)).toHaveLength(1);
   const count = probes.length;
 
   await page.locator('ui-tabs-tab[value="board"] button').click();
