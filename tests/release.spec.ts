@@ -1146,7 +1146,9 @@ test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
   ).toHaveText("WF");
 });
 
-test("sets, persists, and resets a custom source avatar", async ({ page }) => {
+test("sets and persists a custom source avatar without a feed icon", async ({
+  page,
+}) => {
   await addSingleFeed(page, FEED_URL);
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
@@ -1209,6 +1211,16 @@ test("keeps a custom avatar when the reset fetch fails", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Reset to feed icon" }),
   ).toBeEnabled();
+
+  await page.reload();
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
 });
 
 test("keeps a custom avatar when reset discovery fails", async ({ page }) => {
@@ -1255,7 +1267,11 @@ test("replaces a custom avatar after delayed reset discovery", async ({
     unblock = resolve;
   });
   await page.route(ICON_URL, async (route) => {
-    await gate;
+    // Stay under probeImage's 4s timeout even if the test assertions stall.
+    await Promise.race([
+      gate,
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]);
     await route.fulfill({
       status: 200,
       contentType: "image/png",
@@ -1284,6 +1300,88 @@ test("replaces a custom avatar after delayed reset discovery", async ({
   await expect(
     page.getByRole("button", { name: "Reset to feed icon" }),
   ).toBeDisabled();
+});
+
+test("keeps an avatar chosen while a reset is running", async ({ page }) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "ficon",
+    url: ICON_FEED_URL,
+    title: "Icon Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: ICON_URL,
+    iconVersion: 1,
+    customIcon: CUSTOM_ICON,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+
+  let unblock: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route(ICON_URL, async (route) => {
+    await Promise.race([
+      gate,
+      new Promise<void>((resolve) => setTimeout(resolve, 3500)),
+    ]);
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      path: ICON_PNG,
+    });
+  });
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Refreshing Icon Feed icon…",
+  );
+
+  // Replace the avatar while discovery is still pending.
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  const saved = await page.evaluate(
+    () =>
+      (
+        document.querySelector("ik-app") as unknown as {
+          feeds?: Array<{ customIcon?: string }>;
+        } | null
+      )?.feeds?.[0]?.customIcon,
+  );
+  expect(saved).toMatch(/^data:image\/webp/);
+
+  unblock();
+
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Icon Feed icon reset was skipped because the avatar changed.",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ customIcon?: string }>;
+            } | null
+          )?.feeds?.[0]?.customIcon,
+      ),
+    )
+    .toBe(saved);
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
 });
 
 test("compresses a CORS-enabled custom source avatar URL", async ({ page }) => {
