@@ -329,7 +329,6 @@
   background: transparent;
   color: var(--ik-muted);
   opacity: 0;
-  pointer-events: none;
   cursor: pointer;
   transition:
     opacity 0.15s ease,
