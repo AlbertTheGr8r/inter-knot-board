@@ -12,6 +12,7 @@ const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
 const REMOTE_AVATAR_URL = "https://remote.test/avatar.png";
+const CORS_AVATAR_URL = `${FIXTURE_ORIGIN}/cors-avatar.png`;
 const CUSTOM_ICON =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const YOUTUBE_FEED_URL =
@@ -141,6 +142,16 @@ async function installRoutes(
       }
 
       if (url.pathname === "/icon-2.png") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          headers: { "access-control-allow-origin": "*" },
+          path: ICON_PNG,
+        });
+        return;
+      }
+
+      if (url.pathname === "/cors-avatar.png") {
         await route.fulfill({
           status: 200,
           contentType: "image/png",
@@ -1062,6 +1073,9 @@ test("uses a declared feed icon for sources, cards, and the post", async ({
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveAttribute("src", ICON_URL);
+  await expect(
+    page.locator(".ik-source-card__avatar ui-avatar-fallback"),
+  ).toBeHidden();
 
   await page.locator('ui-tabs-tab[value="board"] button').click();
   await expect(page.locator("ik-card")).toHaveCount(1);
@@ -1175,6 +1189,9 @@ test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__initials"),
   ).toHaveText("WF");
+  await expect(
+    page.locator(".ik-source-card__avatar ui-avatar-fallback"),
+  ).toBeVisible();
 });
 
 test("sets and persists a custom source avatar without a feed icon", async ({
@@ -1629,6 +1646,26 @@ test("compresses a CORS-enabled custom source avatar URL", async ({ page }) => {
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveAttribute("src", /^data:image\/webp/);
+});
+
+test("fetches a CORS-enabled avatar once", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url() === CORS_AVATAR_URL) requests.push(request.url());
+  });
+
+  await addSingleFeed(page, FEED_URL);
+  await page.locator(".ik-source-card__avatar").click();
+  await page.fill('input[id^="ik-avatar-url-"]', CORS_AVATAR_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved locally.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+  expect(requests).toHaveLength(1);
 });
 
 test("keeps a source avatar URL when compression fails", async ({ page }) => {
