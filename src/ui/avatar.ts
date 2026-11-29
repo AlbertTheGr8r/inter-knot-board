@@ -15,6 +15,10 @@ function hideBrokenImage(event: Event): void {
   (event.currentTarget as HTMLImageElement).hidden = true;
 }
 
+function revealLoadedImage(event: Event): void {
+  (event.currentTarget as HTMLImageElement).hidden = false;
+}
+
 /**
  * Render an avatar with an initials fallback. The image sits above the
  * initials; an error hides it and reveals them without a broken-image icon.
@@ -43,6 +47,7 @@ export function avatar({
                 loading=${loading}
                 decoding="async"
                 referrerpolicy="no-referrer"
+                @load=${revealLoadedImage}
                 @error=${hideBrokenImage}
               />
             `
