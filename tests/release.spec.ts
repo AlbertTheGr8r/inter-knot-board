@@ -1763,6 +1763,89 @@ test("reverts a source avatar when the feed write fails and retries", async ({
   ).toHaveAttribute("src", /^data:image\/webp/);
 });
 
+test("exposes avatar editor relationships without duplicate live regions", async ({
+  page,
+}) => {
+  await addSingleFeed(page, FEED_URL);
+  const trigger = page.locator(".ik-source-card__avatar");
+  const feedId = await trigger.getAttribute("data-set-avatar");
+  await expect(trigger).not.toHaveAttribute("aria-controls", /.+/);
+
+  await trigger.click();
+  await expect(trigger).toHaveAttribute(
+    "aria-controls",
+    `ik-source-avatar-${feedId}`,
+  );
+  await expect(page.locator(".ik-source-avatar")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+
+  await page.fill('input[id^="ik-avatar-url-"]', "not a url");
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  const error = page.locator(".ik-source-avatar__error");
+  await expect(error).toHaveText("Enter a valid image URL.");
+  await expect(error).not.toHaveAttribute("role");
+  await expect(page.locator(".ik-live--alert")).toHaveText(
+    "Enter a valid image URL.",
+  );
+  await expect(page.locator('input[id^="ik-avatar-url-"]')).toHaveAttribute(
+    "aria-describedby",
+    `ik-avatar-error-${feedId}`,
+  );
+});
+
+test.describe("coarse pointer avatar controls", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
+
+  test("keeps source avatar targets and inputs usable", async ({ page }) => {
+    await addSingleFeed(page, FEED_URL);
+    await expect(page.locator(".ik-source-card__avatar-pencil")).toHaveCSS(
+      "opacity",
+      "1",
+    );
+
+    const trigger = page.locator(".ik-source-card__avatar");
+    expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+
+    await trigger.click();
+    const urlInput = page.locator('input[id^="ik-avatar-url-"]');
+    await expect(urlInput).toHaveCSS("font-size", "16px");
+    expect((await urlInput.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+    expect(
+      (await page.locator(".ik-source-avatar__button").first().boundingBox())
+        ?.height ?? 0,
+    ).toBeGreaterThanOrEqual(44);
+  });
+
+  test("keeps profile avatar targets and inputs usable", async ({ page }) => {
+    await page.goto("/");
+    await page.locator(".ik-profile").click();
+
+    await expect(page.locator(".ik-proxy__name-edit")).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    const avatarButton = page.locator(".ik-proxy__avatar-edit");
+    // Wait out the dialog's opening scale before measuring targets.
+    await expect
+      .poll(async () => (await avatarButton.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
+
+    await avatarButton.click();
+    const urlInput = page.locator("#ik-profile-photo-url");
+    await expect(urlInput).toHaveCSS("font-size", "16px");
+    await expect
+      .poll(async () => (await urlInput.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
+  });
+});
+
 test("ignores a source avatar result after switching editors", async ({
   page,
 }) => {
@@ -1789,6 +1872,10 @@ test("ignores a source avatar result after switching editors", async ({
   await page.locator(".ik-source-card__avatar").nth(0).click();
   await page.fill('input[id^="ik-avatar-url-"]', REMOTE_AVATAR_URL);
   await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-source-avatar")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
 
   // Switch editors before the first probe resolves.
   await page.locator(".ik-source-card__avatar").nth(1).click();
@@ -2048,6 +2135,10 @@ test("blocks dismissal while a photo is still being prepared", async ({
 
   await page.locator("#ik-profile-photo").setInputFiles(ICON_PNG);
   await expect(page.locator("#ik-profile-photo")).toBeDisabled();
+  await expect(page.locator(".ik-proxy__photo")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
 
   await page.keyboard.press("Escape");
   await expect(page.locator(".ik-proxy")).toBeVisible();
@@ -2079,12 +2170,22 @@ test("blocks dismissal while a photo is still being prepared", async ({
 test("validates a profile photo URL", async ({ page }) => {
   await page.goto("/");
   await page.locator(".ik-profile").click();
-  await page.locator(".ik-proxy__avatar-edit").click();
+  const trigger = page.locator(".ik-proxy__avatar-edit");
+  await expect(trigger).not.toHaveAttribute("aria-controls", /.+/);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute(
+    "aria-controls",
+    "ik-profile-photo-editor",
+  );
 
   await page.fill("#ik-profile-photo-url", "not a url");
   await page.getByRole("button", { name: "Use URL" }).click();
   await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
     "Enter a valid image URL.",
+  );
+  await expect(page.locator("#ik-profile-photo-url")).toHaveAttribute(
+    "aria-describedby",
+    "ik-profile-photo-error",
   );
 
   await page.fill("#ik-profile-photo-url", `${FIXTURE_ORIGIN}/missing.png`);
