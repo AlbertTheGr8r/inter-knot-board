@@ -25,6 +25,7 @@ import {
 import "./ik-poster";
 
 interface DialogElement extends HTMLElement {
+  open?: boolean;
   api?: { open: (options?: unknown) => Promise<unknown> };
 }
 
@@ -48,6 +49,7 @@ export class IkPostDialog extends IkElement {
     journalDraft: { state: true },
     journalComposerOpen: { state: true },
     pendingDeleteId: { state: true },
+    discardConfirm: { state: true },
     mediaCanScrollUp: { state: true },
     mediaCanScrollDown: { state: true },
     contentOverflow: { state: true },
@@ -62,6 +64,7 @@ export class IkPostDialog extends IkElement {
   journalDraft = "";
   journalComposerOpen = false;
   pendingDeleteId: string | null = null;
+  discardConfirm = false;
   mediaCanScrollUp = false;
   mediaCanScrollDown = false;
   /** null until the clamped content has been measured. */
@@ -133,6 +136,7 @@ export class IkPostDialog extends IkElement {
     this.journalDraft = "";
     this.journalComposerOpen = false;
     this.pendingDeleteId = null;
+    this.discardConfirm = false;
     this.mediaCanScrollUp = false;
     this.mediaCanScrollDown = false;
     this.contentOverflow = null;
@@ -155,7 +159,10 @@ export class IkPostDialog extends IkElement {
 
   render(): TemplateResult {
     return html`
-      <ui-dialog>
+      <ui-dialog
+        dismissible=${this.journalDirty ? "false" : nothing}
+        @dismissattempt=${this.onDismissAttempt}
+      >
         <ui-dialog-backdrop hidden></ui-dialog-backdrop>
         <ui-dialog-content hidden initial-focus="content">
           ${this.article ? this.renderPost(this.article) : nothing}
@@ -240,15 +247,14 @@ export class IkPostDialog extends IkElement {
             ${starIcon}
             <span>${this.saved ? "Saved" : "Save"}</span>
           </button>
-          <ui-dialog-close>
-            <button
-              class="ik-post__close"
-              type="button"
-              aria-label="Close post"
-            >
-              ${closeIcon}
-            </button>
-          </ui-dialog-close>
+          <button
+            class="ik-post__close"
+            type="button"
+            aria-label="Close post"
+            @click=${this.requestClose}
+          >
+            ${closeIcon}
+          </button>
         </div>
       </div>
     `;
@@ -662,6 +668,32 @@ export class IkPostDialog extends IkElement {
           .value=${this.journalDraft}
           @input=${this.onJournalInput}
         ></textarea>
+        ${
+          this.discardConfirm
+            ? html`
+                <div class="ik-post__discard" role="alert">
+                  <p>Discard this draft?</p>
+                  <div class="ik-post__discard-actions">
+                    <button
+                      class="ik-post__composer-cancel"
+                      type="button"
+                      data-keep-editing
+                      @click=${this.keepEditing}
+                    >
+                      Keep editing
+                    </button>
+                    <button
+                      class="ik-post__discard-button"
+                      type="button"
+                      @click=${this.discardDraft}
+                    >
+                      Discard
+                    </button>
+                  </div>
+                </div>
+              `
+            : nothing
+        }
         <div class="ik-post__composer-actions">
           <span>Only stored on this device.</span>
           <button
@@ -870,9 +902,56 @@ export class IkPostDialog extends IkElement {
     });
   }
 
+  private get journalDirty(): boolean {
+    return this.journalComposerOpen && this.journalDraft.trim().length > 0;
+  }
+
+  private onDismissAttempt = (): void => {
+    if (!this.journalDirty) return;
+    this.askDiscard();
+  };
+
+  private requestClose = (): void => {
+    if (this.journalDirty) {
+      this.askDiscard();
+      return;
+    }
+    this.closeDialog();
+  };
+
+  private askDiscard = (): void => {
+    this.discardConfirm = true;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>("[data-keep-editing]")?.focus();
+    });
+  };
+
+  private keepEditing = (): void => {
+    this.discardConfirm = false;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLTextAreaElement>(
+        ".ik-post__composer-input",
+      )?.focus();
+    });
+  };
+
+  private discardDraft = (): void => {
+    this.discardConfirm = false;
+    this.journalDraft = "";
+    this.journalComposerOpen = false;
+    this.closeDialog();
+  };
+
+  private closeDialog(): void {
+    if (this.dialogEl) this.dialogEl.open = false;
+  }
+
   private onDialogChange = (event: Event): void => {
     const detail = (event as CustomEvent<{ value: boolean }>).detail;
     if (detail?.value === false) {
+      this.discardConfirm = false;
+      this.journalDraft = "";
+      this.journalComposerOpen = false;
       this.dispatchEvent(
         new CustomEvent("ik-post-closed", {
           bubbles: true,

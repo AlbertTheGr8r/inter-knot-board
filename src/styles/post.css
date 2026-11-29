@@ -1363,3 +1363,36 @@ ui-dialog-close {
   border-color: rgba(255, 74, 43, 0.34);
   color: var(--ik-red-bright);
 }
+
+.ik-post__discard {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 74, 43, 0.34);
+  border-radius: 8px;
+  background: rgba(255, 74, 43, 0.06);
+  color: #f0cfc7;
+  font-size: 12px;
+}
+
+.ik-post__discard p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ik-post__discard-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ik-post__discard-button {
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 74, 43, 0.34);
+  border-radius: 7px;
+  background: rgba(255, 74, 43, 0.12);
+  color: var(--ik-red-bright);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}

@@ -64,3 +64,54 @@ describe("IkPostDialog journal deletion", () => {
     dialog.remove();
   });
 });
+
+describe("IkPostDialog dirty draft", () => {
+  it("guards a dirty draft against dismissal", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.rail = "journal";
+    dialog.journalComposerOpen = true;
+    dialog.journalDraft = "half-written";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    const ui = dialog.querySelector("ui-dialog");
+    expect(ui?.getAttribute("dismissible")).toBe("false");
+
+    ui?.dispatchEvent(new Event("dismissattempt"));
+    await dialog.updateComplete;
+    expect(dialog.querySelector("[data-keep-editing]")).not.toBeNull();
+    expect(dialog.journalDraft).toBe("half-written");
+
+    dialog.querySelector<HTMLButtonElement>("[data-keep-editing]")?.click();
+    await dialog.updateComplete;
+    expect(dialog.querySelector("[data-keep-editing]")).toBeNull();
+    expect(dialog.journalDraft).toBe("half-written");
+
+    ui?.dispatchEvent(new Event("dismissattempt"));
+    await dialog.updateComplete;
+    dialog
+      .querySelector<HTMLButtonElement>(".ik-post__discard-button")
+      ?.click();
+    await dialog.updateComplete;
+
+    expect(dialog.journalDraft).toBe("");
+    expect(dialog.journalComposerOpen).toBe(false);
+    dialog.remove();
+  });
+
+  it("keeps a clean composer dismissible", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.rail = "journal";
+    dialog.journalComposerOpen = true;
+    dialog.journalDraft = "   ";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    expect(dialog.querySelector("ui-dialog")?.hasAttribute("dismissible")).toBe(
+      false,
+    );
+    dialog.remove();
+  });
+});
