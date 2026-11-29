@@ -3,7 +3,8 @@ import type { Feed } from "../data/types";
 import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
 import { parseOpml, type OpmlResult } from "../lib/feed/opml";
 import { feedHost } from "../lib/feed/url";
-import { initials, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
+import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import { refreshIcon } from "../ui/icons";
 
@@ -276,11 +277,12 @@ export class IkSources extends IkElement {
           aria-label=${`Open the board filtered to ${feed.title}`}
           @click=${() => this.openSource(feed.id)}
         >
-          <span
-            class="ik-avatar ik-avatar--source"
-            style=${`--ik-avatar:${feed.color}`}
-            >${initials(feed.title)}</span
-          >
+          ${avatar({
+            name: feed.title,
+            color: feed.color,
+            src: feed.customIcon ?? feed.icon,
+            className: "ik-avatar--source",
+          })}
           <span class="ik-source-card__body">
             <strong>${feed.title}</strong>
             <span class="ik-source-card__url"

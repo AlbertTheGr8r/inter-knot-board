@@ -8,8 +8,10 @@ import {
   statusOf,
 } from "../lib/feed/errors";
 import { normalizeFeed } from "../lib/feed/normalize";
+import { discoverFeedIcon } from "../lib/feed/icon";
 import type { OpmlResult } from "../lib/feed/opml";
 import { parseFeed } from "../lib/feed/parse";
+import type { ParsedFeed } from "../lib/feed/parse-types";
 import {
   isFeedStale,
   mapWithConcurrency,
@@ -103,6 +105,7 @@ type WriteKind = "reading" | "state" | "journal";
 export class IkApp extends IkElement {
   static properties = {
     feeds: { state: true },
+    feedAvatars: { state: true },
     articles: { state: true },
     journalEntries: { state: true },
     journalInfoOpen: { state: true },
@@ -127,6 +130,7 @@ export class IkApp extends IkElement {
   };
 
   feeds: Feed[] = [];
+  feedAvatars: Record<string, string> = {};
   articles: Article[] = [];
   journalEntries: JournalEntry[] = [];
   journalInfoOpen = false;
@@ -158,6 +162,7 @@ export class IkApp extends IkElement {
   private importToken = 0;
   private announceQueue: Promise<void> = Promise.resolve();
   private timerId = 0;
+  private iconJobs = new Set<string>();
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -187,9 +192,31 @@ export class IkApp extends IkElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("feeds")) {
+      this.syncFeedAvatars();
+    }
     if (changed.has("section") && this.section === "sources") {
       this.querySelector<IkSources>("ik-sources")?.probeCors();
     }
+  }
+
+  private syncFeedAvatars(): void {
+    const next: Record<string, string> = {};
+    for (const feed of this.feeds) {
+      const icon = feed.customIcon ?? feed.icon;
+      if (icon) next[feed.id] = icon;
+    }
+
+    const current = this.feedAvatars;
+    const keys = Object.keys(next);
+    if (
+      keys.length === Object.keys(current).length &&
+      keys.every((key) => current[key] === next[key])
+    ) {
+      return;
+    }
+
+    this.feedAvatars = next;
   }
 
   disconnectedCallback(): void {
@@ -269,7 +296,10 @@ export class IkApp extends IkElement {
           </ui-tabs-panel>
 
           <ui-tabs-panel value="history">
-            <ik-history .entries=${this.historyEntries}></ik-history>
+            <ik-history
+              .entries=${this.historyEntries}
+              .feedAvatars=${this.feedAvatars}
+            ></ik-history>
           </ui-tabs-panel>
         </main>
 
@@ -277,6 +307,7 @@ export class IkApp extends IkElement {
 
         <ik-post-dialog
           .journalEntries=${this.journalEntries}
+          .feedAvatars=${this.feedAvatars}
           @ik-post-closed=${this.onPostClosed}
           @ik-post-closed-complete=${this.onPostClosedComplete}
           @ik-toggle-save=${this.onToggleSave}
@@ -379,6 +410,7 @@ export class IkApp extends IkElement {
     return html`
       <ik-board
         .articles=${this.pagedVisible}
+        .feedAvatars=${this.feedAvatars}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
@@ -404,6 +436,7 @@ export class IkApp extends IkElement {
     return html`
       <ik-board
         .articles=${this.savedArticles}
+        .feedAvatars=${this.feedAvatars}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
@@ -1338,6 +1371,9 @@ export class IkApp extends IkElement {
       );
       this.syncArticlesFromState();
       this.persistState();
+      void this.resolveFeedIcon(feed.id, parsed, nextFeed).catch(
+        () => undefined,
+      );
       return nextFeed;
     } catch (error) {
       const checkedAt = new Date().toISOString();
@@ -1358,6 +1394,31 @@ export class IkApp extends IkElement {
       return nextFeed;
     } finally {
       this.busyIds = this.busyIds.filter((id) => id !== feed.id);
+    }
+  }
+
+  private async resolveFeedIcon(
+    feedId: string,
+    parsed: ParsedFeed,
+    feed: Feed,
+  ): Promise<void> {
+    if (this.iconJobs.has(feedId)) return;
+    this.iconJobs.add(feedId);
+
+    try {
+      const icon = await discoverFeedIcon(parsed, feed);
+      if (!icon || icon === feed.icon) return;
+
+      // The feed may have been removed while the icon probe was in flight.
+      const current = this.feeds.find((item) => item.id === feedId);
+      if (!current) return;
+
+      this.feeds = this.feeds.map((item) =>
+        item.id === feedId ? { ...item, icon } : item,
+      );
+      this.persistState();
+    } finally {
+      this.iconJobs.delete(feedId);
     }
   }
 

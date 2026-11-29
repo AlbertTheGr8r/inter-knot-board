@@ -171,6 +171,7 @@ svg {
 
 .ik-avatar {
   --ik-avatar: var(--ik-accent);
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -191,6 +192,19 @@ svg {
   width: 38px;
   height: 38px;
   font-size: 12px;
+}
+
+.ik-avatar__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.ik-avatar__image:not([hidden]) + .ik-avatar__initials {
+  visibility: hidden;
 }
 
 .ik-avatar--profile {

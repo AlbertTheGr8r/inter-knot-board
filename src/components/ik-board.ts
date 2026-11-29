@@ -17,11 +17,13 @@ import "./ik-card";
 export class IkBoard extends IkElement {
   static properties = {
     articles: { attribute: false },
+    feedAvatars: { attribute: false },
     readOnScroll: { type: Boolean },
     columns: { state: true },
   };
 
   articles: Article[] = [];
+  feedAvatars: Record<string, string> = {};
   readOnScroll = false;
   columns: Article[][] = [];
 
@@ -97,6 +99,7 @@ export class IkBoard extends IkElement {
                   <ik-card
                     role="listitem"
                     .article=${article}
+                    .feedAvatar=${this.feedAvatars[article.feedId]}
                     style=${`--ik-card-size:${estimate}px`}
                   ></ik-card>
                 `;
