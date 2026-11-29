@@ -583,7 +583,7 @@ export class IkProxy extends IkElement {
             ? "Photo saved."
             : "Photo saved. The image is small and may look soft.",
       );
-      if (ok && this.photoUrl === url) this.photoUrl = "";
+      if (ok && normalizeAvatarUrl(this.photoUrl) === url) this.photoUrl = "";
     } catch (error) {
       if (opId !== this.photoOp) return;
       this.photoError =

@@ -612,7 +612,7 @@ export class IkSources extends IkElement {
             : "Custom avatar saved. The image is small and may look soft.",
         opId,
         () => {
-          if (this.avatarUrl === url) this.avatarUrl = "";
+          if (normalizeAvatarUrl(this.avatarUrl) === url) this.avatarUrl = "";
         },
       );
     } catch (error) {
