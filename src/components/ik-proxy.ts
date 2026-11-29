@@ -1,5 +1,9 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { normalizeAvatarUrl, resizeAvatarFile } from "../lib/avatar-image";
+import {
+  compressRemoteAvatar,
+  normalizeAvatarUrl,
+  resizeAvatarFile,
+} from "../lib/avatar-image";
 import { BUILD_LABEL, REPO_URL } from "../lib/build-info";
 import {
   MINDFUL_CAP_MINUTES,
@@ -547,12 +551,15 @@ export class IkProxy extends IkElement {
         return;
       }
 
+      const local = await compressRemoteAvatar(url, 256);
       this.photoUrl = "";
       this.applyPhoto(
-        url,
-        size.width >= 32 && size.height >= 32
-          ? "Photo saved."
-          : "Photo saved. The image is small and may look soft.",
+        local ?? url,
+        local
+          ? "Photo saved locally."
+          : size.width >= 32 && size.height >= 32
+            ? "Photo saved."
+            : "Photo saved. The image is small and may look soft.",
       );
     } finally {
       this.photoBusy = false;

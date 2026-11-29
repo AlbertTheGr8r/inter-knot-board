@@ -1,6 +1,10 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Feed } from "../data/types";
-import { normalizeAvatarUrl, resizeAvatarFile } from "../lib/avatar-image";
+import {
+  compressRemoteAvatar,
+  normalizeAvatarUrl,
+  resizeAvatarFile,
+} from "../lib/avatar-image";
 import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
 import { parseOpml, type OpmlResult } from "../lib/feed/opml";
 import { feedHost } from "../lib/feed/url";
@@ -583,10 +587,12 @@ export class IkSources extends IkElement {
         return;
       }
 
-      this.applyAvatar(feed, url);
+      const local = await compressRemoteAvatar(url, 128);
+      this.applyAvatar(feed, local ?? url);
       this.avatarUrl = "";
-      this.avatarStatus =
-        size.width >= 32 && size.height >= 32
+      this.avatarStatus = local
+        ? "Custom avatar saved locally."
+        : size.width >= 32 && size.height >= 32
           ? "Custom avatar saved."
           : "Custom avatar saved. The image is small and may look soft.";
     } finally {

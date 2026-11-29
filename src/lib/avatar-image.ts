@@ -1,5 +1,6 @@
 export const AVATAR_MAX_INPUT_BYTES = 8 * 1024 * 1024;
 export const AVATAR_MAX_DATA_URL_BYTES = 320 * 1024;
+export const AVATAR_FETCH_TIMEOUT_MS = 8000;
 
 const SUPPORTED_TYPES = new Set([
   "image/png",
@@ -136,5 +137,46 @@ export function normalizeAvatarUrl(raw: string): string | null {
     return url.href;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Best-effort compression for an image link. CORS-enabled hosts are fetched and
+ * re-encoded locally; hosts that block CORS return null and the caller keeps the
+ * validated URL instead.
+ */
+export async function compressRemoteAvatar(
+  url: string,
+  size = 256,
+): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AVATAR_FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      mode: "cors",
+      credentials: "omit",
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+
+    const blob = await response.blob();
+    if (
+      blob.size <= 0 ||
+      blob.size > AVATAR_MAX_INPUT_BYTES ||
+      !blob.type.startsWith("image/") ||
+      !SUPPORTED_TYPES.has(blob.type)
+    ) {
+      return null;
+    }
+
+    return await resizeAvatarFile(
+      new File([blob], "avatar", { type: blob.type }),
+      size,
+    );
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -8,6 +8,7 @@ const ICON_FEED_URL = `${FIXTURE_ORIGIN}/feed-icon.xml`;
 const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
+const REMOTE_AVATAR_URL = "https://remote.test/avatar.png";
 const FEED_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed.xml", import.meta.url)),
   "utf8",
@@ -147,6 +148,28 @@ async function installRoutes(
         await route.fulfill({ status: 404, body: "" });
         return;
       }
+    }
+
+    // The probe is an image request; the compression fetch is not. Fail the
+    // fetch so the URL fallback is exercised without relying on CORS headers.
+    if (
+      url.origin === "https://remote.test" &&
+      url.pathname === "/avatar.png"
+    ) {
+      const headers = route.request().headers();
+      const isImage =
+        headers["sec-fetch-dest"] === "image" ||
+        (headers.accept ?? "").startsWith("image/");
+      if (isImage) {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          path: ICON_PNG,
+        });
+      } else {
+        await route.fulfill({ status: 500, body: "" });
+      }
+      return;
     }
 
     if (
@@ -1024,16 +1047,34 @@ test("sets, persists, and resets a custom source avatar", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("accepts a custom source avatar URL", async ({ page }) => {
+test("compresses a CORS-enabled custom source avatar URL", async ({ page }) => {
   await addSingleFeed(page, FEED_URL);
 
   await page.locator(".ik-source-card__avatar").click();
   await page.fill('input[id^="ik-avatar-url-"]', ICON_URL);
   await page.getByRole("button", { name: "Use URL" }).click();
 
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved locally.",
+  );
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
-  ).toHaveAttribute("src", ICON_URL);
+  ).toHaveAttribute("src", /^data:image\/webp/);
+});
+
+test("keeps a source avatar URL when compression fails", async ({ page }) => {
+  await addSingleFeed(page, FEED_URL);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.fill('input[id^="ik-avatar-url-"]', REMOTE_AVATAR_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", REMOTE_AVATAR_URL);
 });
 
 test("edits the local name in place and the photo from the header avatar", async ({
@@ -1118,4 +1159,13 @@ test("validates a profile photo URL", async ({ page }) => {
   await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
     "That image could not be loaded.",
   );
+
+  await page.fill("#ik-profile-photo-url", ICON_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
+    "Photo saved locally.",
+  );
+  await expect(
+    page.locator(".ik-proxy__head .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
 });
