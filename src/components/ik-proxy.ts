@@ -489,10 +489,18 @@ export class IkProxy extends IkElement {
       return;
     }
     if (this.photoOpen) {
-      this.photoError =
-        this.photoBusy && this.photoUrl.trim() === ""
-          ? "The photo is still saving. Use Close to discard it."
-          : "Save or clear the photo URL before closing.";
+      if (this.photoBusy) {
+        this.photoError =
+          this.photoUrl.trim() === ""
+            ? "The photo is still saving. Use Close to discard it."
+            : "The photo is still saving. Wait for it to finish, or use Close to discard it.";
+        void this.updateComplete.then(() =>
+          this.querySelector<HTMLButtonElement>(".ik-proxy__close")?.focus(),
+        );
+        return;
+      }
+
+      this.photoError = "Save or clear the photo URL before closing.";
       void this.updateComplete.then(() =>
         this.querySelector<HTMLInputElement>("#ik-profile-photo-url")?.focus(),
       );
@@ -551,6 +559,7 @@ export class IkProxy extends IkElement {
   };
 
   private saveName = (): void => {
+    this.nameGuard = "";
     const next = normalizeProfile({ ...this.profile, name: this.draftName });
     try {
       saveProfile(next);

@@ -1991,11 +1991,25 @@ test("blocks dismissal while a photo is still being prepared", async ({
     "The photo is still saving. Use Close to discard it.",
   );
 
+  await page.getByRole("button", { name: "Close Proxy menu" }).click();
+  await expect(page.locator(".ik-proxy")).toBeHidden();
+
+  // Releasing the discarded upload must not write an avatar afterwards.
   await page.evaluate(() => {
     (window as unknown as { __releaseBitmap?: () => void }).__releaseBitmap?.();
   });
-  await page.getByRole("button", { name: "Close Proxy menu" }).click();
-  await expect(page.locator(".ik-proxy")).toBeHidden();
+  await settleFrames(page);
+  await settleFrames(page);
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          JSON.parse(localStorage.getItem("ik.profile.v1") ?? "{}") as {
+            avatar?: string;
+          }
+        ).avatar,
+    ),
+  ).toBeUndefined();
 });
 
 test("validates a profile photo URL", async ({ page }) => {

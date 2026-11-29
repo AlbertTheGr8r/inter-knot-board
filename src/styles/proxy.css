@@ -321,6 +321,7 @@
 
 .ik-proxy__name-edit {
   display: grid;
+  flex: 0 0 20px;
   place-items: center;
   width: 20px;
   height: 20px;
