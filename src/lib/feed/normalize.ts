@@ -101,6 +101,7 @@ function normalizeItem(
     feedColor: feed.color,
     author,
     authorColor: authorColorForName(author),
+    authorAvatar: item.authorAvatar,
     title,
     excerpt,
     content: content.length > 0 ? content : [excerpt],

@@ -26,6 +26,62 @@ interface ImageCandidate {
 }
 
 const IMAGE_EXTENSION = /\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i;
+const RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+function pushIcon(
+  icons: string[],
+  value: string | null | undefined,
+  base: string,
+): void {
+  const url = resolveUrl(value, base);
+  if (url && !icons.includes(url)) icons.push(url);
+}
+
+/**
+ * Feed-level icons, most avatar-like first. RSS 2.0 channel images are often
+ * wordmarks, and Atom logos are specified as 2:1, so both come last.
+ */
+function rssIcons(channel: Element, base: string): string[] {
+  const icons: string[] = [];
+
+  // webfeeds:icon, atom:icon, and plain <icon> elements.
+  for (const child of childElements(channel, "icon")) {
+    pushIcon(icons, child.textContent, base);
+  }
+  // iTunes and similar artwork use href; usually large and square.
+  for (const child of childElements(channel, "image")) {
+    pushIcon(icons, attribute(child, "href"), base);
+  }
+  // RSS 2.0 channel image.
+  for (const child of childElements(channel, "image")) {
+    pushIcon(icons, childText(child, "url"), base);
+  }
+  for (const child of childElements(channel, "logo")) {
+    pushIcon(icons, child.textContent, base);
+  }
+
+  return icons;
+}
+
+function rdfIcons(root: Element, base: string): string[] {
+  const icons: string[] = [];
+  for (const image of childElements(root, "image")) {
+    pushIcon(icons, childText(image, "url"), base);
+    pushIcon(icons, image.getAttributeNS(RDF_NS, "resource"), base);
+  }
+  return icons;
+}
+
+function atomIcons(root: Element, base: string): string[] {
+  const icons: string[] = [];
+  for (const child of childElements(root, "icon")) {
+    pushIcon(icons, child.textContent, base);
+  }
+  for (const child of childElements(root, "logo")) {
+    pushIcon(icons, child.textContent, base);
+  }
+  return icons;
+}
 
 function imageCandidate(
   element: Element | undefined,
@@ -231,6 +287,10 @@ function parseRss(
     siteUrl,
     description: plainText(childText(channel, "description")),
     format,
+    icons:
+      format === "rdf"
+        ? [...rdfIcons(root, base), ...rssIcons(channel, base)]
+        : rssIcons(channel, base),
     items,
   };
 }
@@ -252,6 +312,7 @@ function parseAtom(document: Document, base: string): ParsedFeed {
     siteUrl,
     description: plainText(childText(root, "subtitle")),
     format: "atom",
+    icons: atomIcons(root, base),
     items,
   };
 }
@@ -305,6 +366,13 @@ function parseJsonFeed(body: string, base: string): ParsedFeed {
             ? item.banner_image
             : undefined;
       const image = resolveUrl(imageValue, link ?? base) ?? undefined;
+      const authorAvatar =
+        resolveUrl(
+          typeof authorObject?.avatar === "string"
+            ? authorObject.avatar
+            : undefined,
+          link ?? base,
+        ) ?? undefined;
       const publishedAt = firstValidDate([
         typeof item.date_published === "string"
           ? item.date_published
@@ -329,6 +397,7 @@ function parseJsonFeed(body: string, base: string): ParsedFeed {
           typeof authorObject?.name === "string"
             ? cleanAuthor(authorObject.name)
             : undefined,
+        authorAvatar,
         html,
         text,
         image,
@@ -336,6 +405,14 @@ function parseJsonFeed(body: string, base: string): ParsedFeed {
       };
     })
     .filter((item) => item.title || item.html || item.text || item.link);
+
+  const icons: string[] = [];
+  pushIcon(icons, typeof feed.icon === "string" ? feed.icon : undefined, base);
+  pushIcon(
+    icons,
+    typeof feed.favicon === "string" ? feed.favicon : undefined,
+    base,
+  );
 
   return {
     title:
@@ -350,6 +427,7 @@ function parseJsonFeed(body: string, base: string): ParsedFeed {
         ? plainText(feed.description)
         : undefined,
     format: "json",
+    icons,
     items,
   };
 }

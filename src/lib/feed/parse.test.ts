@@ -159,6 +159,96 @@ describe("parseFeed", () => {
     expect(feed.items[0]?.image).toBe("https://example.com/image.jpg");
   });
 
+  it("collects feed icons from RSS extensions, artwork, and the channel image", () => {
+    const feed = parseFeed(
+      `<?xml version="1.0"?>
+      <rss version="2.0" xmlns:webfeeds="https://webfeeds.org/rss/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+        <channel>
+          <title>Signal</title>
+          <link>https://example.com/</link>
+          <webfeeds:icon>/avatar.png</webfeeds:icon>
+          <itunes:image href="https://cdn.example.com/artwork.jpg" />
+          <image><url>https://example.com/banner.png</url></image>
+          <item><title>One</title><link>https://example.com/one</link></item>
+        </channel>
+      </rss>`,
+      { feedUrl: "https://example.com/rss.xml" },
+    );
+
+    expect(feed.icons).toEqual([
+      "https://example.com/avatar.png",
+      "https://cdn.example.com/artwork.jpg",
+      "https://example.com/banner.png",
+    ]);
+  });
+
+  it("prefers an Atom icon over a logo", () => {
+    const feed = parseFeed(
+      `<?xml version="1.0"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <title>Atom Board</title>
+        <logo>https://example.com/logo.png</logo>
+        <icon>https://example.com/icon.png</icon>
+        <entry><title>One</title><id>one</id><updated>2026-01-01T00:00:00Z</updated></entry>
+      </feed>`,
+      { feedUrl: "https://example.com/atom.xml" },
+    );
+
+    expect(feed.icons).toEqual([
+      "https://example.com/icon.png",
+      "https://example.com/logo.png",
+    ]);
+  });
+
+  it("reads JSON Feed icons and explicit author avatars", () => {
+    const feed = parseFeed(
+      JSON.stringify({
+        version: "https://jsonfeed.org/version/1.1",
+        title: "JSON Board",
+        home_page_url: "https://example.com/",
+        icon: "/icon.png",
+        favicon: "/favicon.png",
+        items: [
+          {
+            id: "1",
+            title: "Hello",
+            content_text: "Hello.",
+            authors: [{ name: "Ada", avatar: "https://example.com/ada.png" }],
+          },
+        ],
+      }),
+      { feedUrl: "https://example.com/feed.json" },
+    );
+
+    expect(feed.icons).toEqual([
+      "https://example.com/icon.png",
+      "https://example.com/favicon.png",
+    ]);
+    expect(feed.items[0]?.authorAvatar).toBe("https://example.com/ada.png");
+  });
+
+  it("reads an RDF image resource", () => {
+    const feed = parseFeed(
+      `<?xml version="1.0"?>
+      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+        <channel rdf:about="https://example.com/">
+          <title>Old Feed</title>
+          <link>https://example.com/</link>
+        </channel>
+        <image rdf:about="https://example.com/logo.png">
+          <url>https://example.com/logo.png</url>
+        </image>
+        <item rdf:about="https://example.com/one">
+          <title>One</title>
+          <link>https://example.com/one</link>
+        </item>
+      </rdf:RDF>`,
+      { feedUrl: "https://example.com/rdf.xml" },
+    );
+
+    expect(feed.icons).toEqual(["https://example.com/logo.png"]);
+  });
+
   it("rejects malformed XML", () => {
     expect(() =>
       parseFeed("<rss><channel>", { feedUrl: "https://example.com/rss" }),
