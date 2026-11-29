@@ -82,6 +82,16 @@ generated and what you verified. Do not submit unreviewed generated code,
 invented benchmarks, or assets with unclear licensing. The maintainer may ask
 for a smaller change or a test before merging.
 
+## Exceptions registry
+
+Some behavior is intentionally specific to one source, platform, or browser.
+Record it in [`docs/EXCEPTIONS.md`](docs/EXCEPTIONS.md) with the match rule,
+behavior and precedence, rationale, failure fallback, tests, review trigger, and
+removal condition. Link to the detailed contract instead of copying it.
+
+Keep temporary heuristics under **Known debt**, not under intentional
+exceptions. Retire an entry when its removal condition is met.
+
 ## Design and asset policy
 
 - The UI is an original recreation. Do not add ripped game textures, logos,

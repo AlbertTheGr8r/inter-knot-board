@@ -77,6 +77,9 @@ what happened and remove it.
 
 ## Icons and avatars
 
+Deliberate source- and platform-specific behavior is indexed in
+[EXCEPTIONS.md](EXCEPTIONS.md).
+
 Feed icons are best-effort. The app reads the formats that publish one, probes
 the image, and keeps a quality gate rather than trusting the URL:
 

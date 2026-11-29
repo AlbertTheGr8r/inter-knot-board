@@ -40,6 +40,9 @@ when its editor closes or switches. A local profile name and photo (uploaded dat
 validated remote URL) live in `localStorage`, and the same profile appears in
 the topbar, Proxy header, and Journal notes.
 
+Source-specific exceptions and their removal conditions are indexed in
+[EXCEPTIONS.md](EXCEPTIONS.md).
+
 The post dialog chooses two columns by default and a three-column layout when
 comments or journal notes exist. Comments are not populated by RSS yet; the rail
 is ready for read-only comment sources. The desktop bridge and reader backends
