@@ -90,7 +90,8 @@ behavior and precedence, rationale, failure fallback, tests, review trigger, and
 removal condition. Link to the detailed contract instead of copying it.
 
 Keep temporary heuristics under **Known debt**, not under intentional
-exceptions. Retire an entry when its removal condition is met.
+exceptions. Point each debt entry at its local branch issue file or a GitHub
+issue. Retire an entry when its removal condition is met.
 
 ## Design and asset policy
 
