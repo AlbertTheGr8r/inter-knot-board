@@ -381,45 +381,46 @@ describe("IkPostDialog pending operations", () => {
       ?.click();
     await dialog.updateComplete;
 
-    console.error(
-      "DBG",
-      JSON.stringify({
-        operationId,
-        pending: (
-          dialog as unknown as { pendingDeleteOperation: string | null }
-        ).pendingDeleteOperation,
-        close: Boolean(dialog.querySelector(".ik-post__close")),
-        hidden: dialog
-          .querySelector("ui-dialog-content")
-          ?.hasAttribute("hidden"),
-      }),
-    );
     dialog.journalEntries = [];
     await dialog.updateComplete;
     dialog.notifyJournalDeleteSaved(operationId);
-    await dialog.updateComplete;
-    const dbgClose = dialog.querySelector<HTMLButtonElement>(".ik-post__close");
-    console.error(
-      "DBG2",
-      JSON.stringify({
-        pending: (
-          dialog as unknown as { pendingDeleteOperation: string | null }
-        ).pendingDeleteOperation,
-        close: Boolean(dbgClose),
-        disabled: dbgClose?.disabled,
-        hidden: dialog
-          .querySelector("ui-dialog-content")
-          ?.hasAttribute("hidden"),
-      }),
-    );
-    dbgClose?.focus();
-    console.error("DBG3", document.activeElement === dbgClose);
 
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(
         dialog.querySelector(".ik-post__close"),
       );
     });
+    dialog.remove();
+  });
+
+  it("stays non-dismissible while a delete is pending", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
+    await dialog.updateComplete;
+    dialog
+      .querySelector<HTMLButtonElement>('[data-confirm-delete="e1"]')
+      ?.click();
+    await dialog.updateComplete;
+
+    expect(dialog.querySelector("ui-dialog")?.getAttribute("dismissible")).toBe(
+      "false",
+    );
+
+    dialog
+      .querySelector("ui-dialog")
+      ?.dispatchEvent(new Event("dismissattempt"));
+    await dialog.updateComplete;
+
+    expect(dialog.discardConfirm).toBe(false);
+    expect(dialog.querySelector("ui-dialog")?.getAttribute("dismissible")).toBe(
+      "false",
+    );
     dialog.remove();
   });
 });

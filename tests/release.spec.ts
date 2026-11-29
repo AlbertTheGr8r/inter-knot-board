@@ -726,3 +726,42 @@ test("probes only when Sources opens", async ({ page, probes }) => {
   await page.waitForTimeout(300);
   expect(probes.length).toBe(count);
 });
+
+test("keeps a pending Journal delete non-dismissible", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.locator("#ik-journal-entry").fill("delete pending");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator(".ik-post__rail-item")).toHaveCount(1);
+
+  await page.evaluate(() => {
+    const app = document.querySelector("ik-app") as unknown as {
+      requestJournalWrite: () => Promise<void>;
+    };
+    const original = app.requestJournalWrite.bind(app);
+    let release: (() => void) | undefined;
+    app.requestJournalWrite = () =>
+      new Promise<void>((resolve) => {
+        release = () => resolve(original());
+      });
+    (
+      window as unknown as { __releaseJournalWrite?: () => void }
+    ).__releaseJournalWrite = () => release?.();
+  });
+
+  await page.locator("[data-ask-delete]").click();
+  await page.locator("[data-confirm-delete]").click();
+
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep editing" })).toBeHidden();
+
+  await page.evaluate(() =>
+    (
+      window as unknown as { __releaseJournalWrite?: () => void }
+    ).__releaseJournalWrite?.(),
+  );
+  await expect(page.locator(".ik-post__rail-item")).toHaveCount(0);
+});

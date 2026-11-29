@@ -188,7 +188,7 @@ export class IkPostDialog extends IkElement {
   render(): TemplateResult {
     return html`
       <ui-dialog
-        dismissible=${this.journalDirty ? "false" : nothing}
+        dismissible=${this.journalDirty || this.journalBusy ? "false" : nothing}
         @dismissattempt=${this.onDismissAttempt}
       >
         <ui-dialog-backdrop hidden></ui-dialog-backdrop>
@@ -1097,6 +1097,9 @@ export class IkPostDialog extends IkElement {
       this.journalSaving = false;
       this.journalError = "";
       this.pendingSubmissionId = null;
+      this.pendingDeleteOperation = null;
+      this.journalDeletingId = null;
+      this.journalDeleteError = null;
       this.dispatchEvent(
         new CustomEvent("ik-post-closed", {
           bubbles: true,
