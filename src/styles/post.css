@@ -42,7 +42,7 @@
   padding: 6px;
   overflow: hidden;
   border: 6px solid rgba(50, 50, 50, 0.56);
-  border-radius: 22px;
+  border-radius: 22px 0 22px 22px;
   background: #000;
   background-clip: padding-box;
   color: var(--ik-text);
@@ -82,7 +82,7 @@ ui-dialog-close {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 16px 0 16px 16px;
   background: linear-gradient(135deg, #232322 0%, #000 100%);
 }
 
