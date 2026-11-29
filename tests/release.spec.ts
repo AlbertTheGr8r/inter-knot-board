@@ -1189,6 +1189,60 @@ test("resets a stale YouTube source icon to the 144px mark", async ({
   ).toBeDisabled();
 });
 
+test("keeps Reset available when a refresh finds no icon", async ({ page }) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "fnoicon",
+    url: FEED_URL,
+    title: "Release Smoke Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    iconVersion: 0,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "Refresh feeds" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              busyIds?: string[];
+            } | null
+          )?.busyIds?.length ?? 0,
+      ),
+    )
+    .toBe(0);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ iconVersion?: number }>;
+            } | null
+          )?.feeds?.[0]?.iconVersion,
+      ),
+    )
+    .toBe(0);
+});
+
 test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
   const wordmarkProbe = page.waitForRequest("https://wordmark.test/cover.png");
   await addSingleFeed(page, WORDMARK_FEED_URL);
