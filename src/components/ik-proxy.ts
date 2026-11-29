@@ -575,8 +575,7 @@ export class IkProxy extends IkElement {
 
       const local = await compressRemoteAvatar(url, 256);
       if (opId !== this.photoOp) return;
-      this.photoUrl = "";
-      this.applyPhoto(
+      const ok = this.applyPhoto(
         local ?? url,
         local
           ? "Photo saved locally."
@@ -584,6 +583,13 @@ export class IkProxy extends IkElement {
             ? "Photo saved."
             : "Photo saved. The image is small and may look soft.",
       );
+      if (ok && this.photoUrl === url) this.photoUrl = "";
+    } catch (error) {
+      if (opId !== this.photoOp) return;
+      this.photoError =
+        error instanceof Error
+          ? error.message
+          : "The photo could not be saved.";
     } finally {
       if (opId === this.photoOp) this.photoBusy = false;
     }
@@ -594,19 +600,21 @@ export class IkProxy extends IkElement {
     this.applyPhoto(undefined, "Photo removed.");
   };
 
-  private applyPhoto(avatar: string | undefined, status: string): void {
+  private applyPhoto(avatar: string | undefined, status: string): boolean {
     const next = normalizeProfile({ ...this.profile, avatar });
     try {
       saveProfile(next);
       this.photoError = "";
       this.photoStatus = status;
       this.emitProfile(next);
+      return true;
     } catch (error) {
       this.photoStatus = "";
       this.photoError =
         error instanceof Error
           ? error.message
           : "The profile could not be saved in this browser.";
+      return false;
     }
   }
 
@@ -674,6 +682,7 @@ export class IkProxy extends IkElement {
   private onDialogChange = (event: Event): void => {
     const detail = (event as CustomEvent<{ value: boolean }>).detail;
     if (detail?.value === false) {
+      this.resetEditors();
       this.dispatchEvent(
         new CustomEvent("ik-proxy-closed", {
           bubbles: true,
