@@ -22,14 +22,16 @@ timer, and a post view that opens over a blurred board.
 It is a static site. There are no accounts, no backend, no analytics, and no
 tracking. Your feed list, reading state, and timer live in your browser.
 
-**Status: v0.2.2 — stability patch.** Add a feed URL or import a FreshRSS/OPML
-export. The board parses RSS 2.0, Atom, RDF, and JSON Feed in the browser,
-caches posts in IndexedDB, and feeds the sections, filters, mindful timer, and
-poster fallback.
+**Status: v0.3.0 — hardening and CORS guidance.** Add a feed URL or import a
+FreshRSS/OPML export. The board parses RSS 2.0, Atom, RDF, and JSON Feed in the
+browser, caches posts in IndexedDB, and feeds the sections, filters, mindful
+timer, and poster fallback.
 
-v0.2.2 hardens reading state, dialog focus, and board scrolling, and adds a
-browser release smoke to CI. The Proxy menu shows the running build version and
-links the repository.
+v0.3.0 hardens reading state, dialog focus, and board scrolling; failures are
+visible and retryable, Journal drafts and deletions are protected, status
+announcements are persistent, and Sources detects a CORS override and points
+blocked feeds at a per-site unblocker. The Proxy menu shows the running build
+version and links the repository.
 
 The post view now has a two-column reading layout by default and a three-column
 layout when comments or private journal notes are present. Long informational
@@ -39,10 +41,11 @@ design. The top navigation now sits on the right in the reference's layered
 frame, and the profile pill shows the mindful meter as `remaining / cap`,
 turning red in the last five minutes.
 
-Direct fetch is the only transport in this release. A static site cannot bypass
-CORS, so feeds that do not send `Access-Control-Allow-Origin` will show a clear
-error in **Sources** until the local proxy lands. The board starts empty: there
-is no demo content and no bundled starter list.
+Direct fetch is the only built-in transport. A static site cannot bypass CORS,
+so feeds that do not send `Access-Control-Allow-Origin` show a clear error in
+**Sources**; a per-site CORS unblocker can make them work today, and the desktop
+bridge is planned for v0.3.1. The board starts empty: there is no demo content
+and no bundled starter list.
 
 ## Mindful by default
 
@@ -123,23 +126,24 @@ bun run preview  # preview the production build
 ## How feeds work
 
 A static site cannot bypass the browser's CORS rules. Direct feeds are the
-default and only mode that works without help; feeds that do not send
-`Access-Control-Allow-Origin` need a local proxy or a reader backend.
+default; feeds that do not send `Access-Control-Allow-Origin` need a per-site
+CORS unblocker, the desktop bridge, or a reader backend.
 
 | Mode                 | Works on GitHub Pages             | Setup                                         |
 | -------------------- | --------------------------------- | --------------------------------------------- |
 | **Direct** (default) | Only CORS-enabled feeds           | None — shipped in v0.2.0                      |
-| **Local proxy**      | Yes, from `127.0.0.1`             | Run the small Bun proxy — planned v0.3.0      |
+| **Local proxy**      | Yes, from `127.0.0.1`             | Install the desktop bridge — planned v0.3.1   |
 | **FreshRSS**         | Yes                               | Your instance + API password — planned v0.4.0 |
 | **Miniflux**         | Usually; may need a reverse proxy | Your instance + API token — planned v0.4.0    |
-| **Lemmy**            | Same as direct                    | Native community/user RSS — planned v0.5.0    |
+| **Lemmy**            | Same as direct                    | Native community/user RSS — planned v0.7.0    |
 
 The Sources section is the real manager in v0.2.0. Folder management is
 deliberately deferred until the FreshRSS phase, when imported categories need a
 review flow. OPML folders are preserved on import but not shown yet.
 
-The planned daily-use setup is **GitHub Pages + local proxy + browser storage**,
-with FreshRSS or Miniflux as optional sync backends. The app will never ship a
+The planned daily-use setup is **GitHub Pages + a per-site CORS unblocker or the
+desktop bridge + browser storage**, with FreshRSS or Miniflux as optional sync
+backends. The app will never ship a
 public CORS proxy or ask you to paste feed credentials into a third-party
 service. See [docs/FEEDS.md](docs/FEEDS.md) for the contract and security
 requirements.
@@ -163,9 +167,9 @@ over.
 
 - [Architecture](docs/ARCHITECTURE.md) — components, data flow, transport
   interface.
-- [Feeds and CORS](docs/FEEDS.md) — direct fetch, local proxy, FreshRSS,
-  Miniflux.
-- [Deployment](docs/DEPLOYMENT.md) — GitHub Pages, CSP limits, local proxy.
+- [Feeds and CORS](docs/FEEDS.md) — direct fetch, CORS guidance, the local
+  bridge, FreshRSS, Miniflux.
+- [Deployment](docs/DEPLOYMENT.md) — GitHub Pages, CSP limits, the local bridge.
 - [Lemmy](docs/LEMMY.md) — native RSS, read-only scope, comments.
 - [Roadmap](docs/ROADMAP.md) — what is next, and what is deliberately out of
   scope.

@@ -58,8 +58,8 @@ form-action 'none';
 
 Why `connect-src 'self' https:`: direct feeds live on arbitrary HTTPS origins,
 so the browser must be allowed to fetch them. Feed HTML is sanitized separately;
-the CSP is not the sanitizer. The v0.3.0 local proxy will add its loopback origin
-to this list.
+the CSP is not the sanitizer. The v0.3.1 desktop bridge will add its loopback
+origin to this list.
 
 Why `style-src 'unsafe-inline'`: the poster and card components set CSS custom
 properties through `style` attributes. Tightening this requires moving those
@@ -81,19 +81,19 @@ browser console for violations.
 
 ## Daily use from Pages
 
-The public site is the UI and, in v0.2.0, fetches CORS-enabled feeds directly in
-the browser. The local proxy is planned for v0.3.0; once it exists, it runs on
-the same machine:
+The public site is the UI and fetches CORS-enabled feeds directly in the browser;
+a per-site CORS unblocker covers the rest today. The desktop bridge is planned
+for v0.3.1; once it exists, it runs on the same machine:
 
 ```bash
-# After v0.3.0:
+# After v0.3.1:
 LOCAL_API_TOKEN=... bun run tools/local-api/index.ts
 ```
 
 The page calls `http://127.0.0.1:<port>`. Browsers treat loopback as a
 potentially trustworthy origin, but this must be verified in the browsers you
 use. If a browser blocks the request from an HTTPS page, run the app locally
-(`bun run dev`) for that session instead. The proxy is never deployed to Pages.
+(`bun run dev`) for that session instead. The bridge is never deployed to Pages.
 
 ## Custom domain
 

@@ -10,7 +10,8 @@ reader backend can be added without rewriting the UI.
 
 ## Status
 
-v0.2.2 ships the direct feed core, the post reader, and the stability pass.
+v0.3.0 ships the direct feed core, the post reader, the hardening pass, and the
+CORS guidance.
 `ik-app` loads feeds, cached articles, and private journal notes from IndexedDB,
 refreshes stale feeds with the browser transport, and feeds the sections,
 Journal filter, mindful timer, and pagination. The board starts empty; there is
@@ -87,7 +88,7 @@ cap. Changing the cap starts a fresh session. `Unlimited` is explicit and is
 never the default. State is stored in `localStorage`; no network request is
 involved.
 
-## Data flow (v0.2.2)
+## Data flow (v0.3.0)
 
 ```
 feed URL / OPML file
@@ -149,7 +150,7 @@ parser and normalizer do not change.
   The snapshot keeps a note readable if the article later leaves the cache.
 - Secrets: API passwords/tokens belong in `sessionStorage` by default. Persisting
   them is an explicit opt-in with a warning; they are never written into URLs or
-  logs. v0.2.2 has no credentials to store.
+  logs. v0.3.0 has no credentials to store.
 
 ## Rendering notes
 

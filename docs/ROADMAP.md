@@ -83,6 +83,8 @@ Shipped in this repository.
 
 ## v0.3.0 — hardening and CORS guidance
 
+Shipped in this repository.
+
 - Reading, feed, and Journal writes fail loudly, can be retried, and flush when
   the page hides.
 - Feed and Journal deletions ask first; a dirty Journal draft survives a
