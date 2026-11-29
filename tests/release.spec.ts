@@ -42,6 +42,16 @@ async function installRoutes(page: Page, blocked: string[]): Promise<void> {
         return;
       }
 
+      if (url.pathname === "/second.xml") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/rss+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: FEED_XML,
+        });
+        return;
+      }
+
       if (url.pathname === "/slow.xml") {
         await new Promise((resolve) => setTimeout(resolve, 800));
         await route.fulfill({
@@ -609,4 +619,66 @@ test("recovers a failed Journal delete", async ({ page }) => {
 
   await page.locator("[data-retry-delete]").click();
   await expect(page.locator(".ik-post__rail-item")).toHaveCount(0);
+});
+
+test("announces add success from the status region", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.fill("#ik-feed-url", FEED_URL);
+  await page.getByRole("button", { name: "Add feed" }).click();
+
+  await expect(page.locator("ik-app > .ik-live--status")).toHaveText(
+    "Feed added.",
+  );
+});
+
+test("announces import results and failures", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+
+  const opml = `<?xml version="1.0" encoding="UTF-8"?>
+    <opml version="2.0"><body>
+      <outline text="Second" type="rss" xmlUrl="https://fixtures.test/second.xml" />
+    </body></opml>`;
+  await page.setInputFiles("#ik-opml-input", {
+    name: "feeds.opml",
+    mimeType: "text/xml",
+    buffer: Buffer.from(opml),
+  });
+
+  await expect(page.locator("ik-app > .ik-live--status")).toHaveText(
+    "1 imported · 1 loaded",
+  );
+
+  await page.setInputFiles("#ik-opml-input", {
+    name: "bad.opml",
+    mimeType: "text/xml",
+    buffer: Buffer.from("not opml"),
+  });
+  await expect(page.locator("ik-app > .ik-live--alert")).toContainText(
+    "The OPML file is not valid XML.",
+  );
+});
+
+test("announces refresh results from the Board", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+
+  await page.locator("ik-topbar .ik-refresh").click();
+  await expect(page.locator("ik-app > .ik-live--status")).toHaveText(
+    "Refreshed 1 feed.",
+  );
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.fill("#ik-feed-url", "https://fixtures.test/blocked.xml");
+  await page.getByRole("button", { name: "Add feed" }).click();
+  await expect(page.locator(".ik-source-card__error").last()).toContainText(
+    "cors",
+  );
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await page.locator("ik-topbar .ik-refresh").click();
+  await expect(page.locator("ik-app > .ik-live--alert")).toHaveText(
+    "Refreshed 2 feeds; 1 failed.",
+  );
 });

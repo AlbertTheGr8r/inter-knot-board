@@ -562,3 +562,38 @@ describe("feed-state writes", () => {
     expect(flushed).toBe(true);
   });
 });
+
+describe("announcements", () => {
+  it("renders each queued message between clears", async () => {
+    const app = new IkApp() as unknown as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      announce: (kind: "status" | "alert", message: string) => void;
+      announceQueue: Promise<void>;
+    };
+    document.body.append(app);
+    await app.updateComplete;
+
+    const region = app.querySelector(".ik-live--alert");
+    expect(region).not.toBeNull();
+
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      seen.push((region?.textContent ?? "").trim());
+    });
+    observer.observe(region!, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    app.announce("alert", "first");
+    app.announce("alert", "second");
+    await app.announceQueue;
+    await app.updateComplete;
+    observer.disconnect();
+
+    expect(seen).toContain("first");
+    expect(seen).toContain("second");
+    app.remove();
+  });
+});

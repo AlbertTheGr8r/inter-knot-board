@@ -1265,11 +1265,12 @@ export class IkApp extends IkElement {
     const total = this.feeds.length;
     await this.refreshMany(this.feeds);
     const failed = this.feeds.filter((feed) => feed.lastError).length;
+    const noun = `feed${total === 1 ? "" : "s"}`;
     this.announce(
       failed > 0 ? "alert" : "status",
       failed > 0
-        ? `Refreshed ${total} feeds; ${failed} failed.`
-        : `Refreshed ${total} feeds.`,
+        ? `Refreshed ${total} ${noun}; ${failed} failed.`
+        : `Refreshed ${total} ${noun}.`,
     );
   }
 
