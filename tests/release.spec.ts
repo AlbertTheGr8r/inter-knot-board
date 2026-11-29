@@ -315,6 +315,11 @@ async function openBoard(page: Page): Promise<void> {
   await boardUpdate(page);
 }
 
+async function startNameEdit(page: Page): Promise<void> {
+  await page.locator(".ik-proxy__name-line").hover();
+  await page.locator(".ik-proxy__name-edit").click();
+}
+
 async function settleFrames(page: Page): Promise<void> {
   await page.evaluate(
     () =>
@@ -1792,14 +1797,14 @@ test("edits the local name in place and the photo from the header avatar", async
 }) => {
   await page.goto("/");
   await page.locator(".ik-profile").click();
-  await page.locator(".ik-proxy__title").hover();
+  await page.locator(".ik-proxy__name-line").hover();
   await expect(page.locator(".ik-proxy__name-edit")).toHaveCSS("opacity", "1");
 
-  await page.locator(".ik-proxy__title").click();
+  await startNameEdit(page);
   await page.fill(".ik-proxy__name-input", "Albert");
   await page.keyboard.press("Enter");
   await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
-  await expect(page.locator(".ik-proxy__identity h2")).toContainText("Albert");
+  await expect(page.locator(".ik-proxy__name-text")).toHaveText("Albert");
   await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
 
   await page.locator(".ik-proxy__avatar-edit").click();
@@ -1836,14 +1841,14 @@ test("saves and cancels the inline name from the header actions", async ({
   await page.goto("/");
   await page.locator(".ik-profile").click();
 
-  await page.locator(".ik-proxy__title").click();
+  await startNameEdit(page);
   await page.fill(".ik-proxy__name-input", "Temporary");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
   await expect(page.locator(".ik-proxy__identity h2")).toContainText("Proxy");
   await expect(page.locator(".ik-profile__name")).toHaveText("Proxy");
 
-  await page.locator(".ik-proxy__title").click();
+  await startNameEdit(page);
   await page.fill(".ik-proxy__name-input", "Albert");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
@@ -1851,6 +1856,62 @@ test("saves and cancels the inline name from the header actions", async ({
 
   await page.reload();
   await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
+});
+
+test("keeps the dialog title stable and restores name-edit focus", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Proxy");
+
+  await startNameEdit(page);
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Proxy");
+  await expect(
+    page.locator("ui-dialog-title .ik-proxy__name-input"),
+  ).toHaveCount(0);
+
+  await page.fill(".ik-proxy__name-input", "Albert");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
+  await expect(page.locator(".ik-proxy__name-edit")).toBeFocused();
+
+  await startNameEdit(page);
+  await page.fill(".ik-proxy__name-input", "Temporary");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".ik-proxy__name-edit")).toBeFocused();
+  await expect(page.locator(".ik-proxy__name-text")).toHaveText("Albert");
+});
+
+test("blocks accidental dismissal of dirty profile drafts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await startNameEdit(page);
+  await page.fill(".ik-proxy__name-input", "Draft name");
+
+  await page.mouse.click(4, 4);
+  await expect(page.locator(".ik-proxy")).toBeVisible();
+  await expect(page.locator(".ik-proxy__name-error")).toHaveText(
+    "Save or cancel the name before closing.",
+  );
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".ik-proxy__name-edit")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ik-proxy")).toBeHidden();
+
+  await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__avatar-edit").click();
+  await page.fill("#ik-profile-photo-url", "https://example.com/photo.png");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ik-proxy")).toBeVisible();
+  await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
+    "Save or clear the photo URL before closing.",
+  );
+  await page.getByRole("button", { name: "Close Proxy menu" }).click();
+  await expect(page.locator(".ik-proxy")).toBeHidden();
 });
 
 test("validates a profile photo URL", async ({ page }) => {
