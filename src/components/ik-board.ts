@@ -119,6 +119,9 @@ export class IkBoard extends IkElement {
   /**
    * How many cards make roughly five screens at the current column count.
    * The app uses this for both the first page and each Load more click.
+   * Card hosts are measured instead of the inner cards: a skipped host reports
+   * its intrinsic-size estimate, while reading an inner card would force the
+   * offscreen subtree to lay out.
    */
   getBatchSize(screens = DEFAULT_SCREENS): number {
     const { width, gap } = this.contentMetrics();
@@ -128,7 +131,7 @@ export class IkBoard extends IkElement {
       360,
       (window.visualViewport?.height ?? window.innerHeight) - 110,
     );
-    const cards = [...this.querySelectorAll<HTMLElement>(".ik-card")];
+    const cards = [...this.querySelectorAll<HTMLElement>("ik-card")];
     const heights = cards
       .map((card) => card.getBoundingClientRect().height)
       .filter((height) => height > 0);
