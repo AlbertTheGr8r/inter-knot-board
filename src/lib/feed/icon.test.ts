@@ -188,4 +188,31 @@ describe("feed icons", () => {
     expect(icon).toBe("https://example.com/icon.png");
     expect(probes).toBe(0);
   });
+
+  it("re-probes a stored icon during an explicit reset", async () => {
+    const previous = "https://example.com/old-icon.png";
+    const probes: string[] = [];
+
+    const rejected = await discoverFeedIcon(
+      parsed([]),
+      { ...feed, icon: previous },
+      async (url) => {
+        probes.push(url);
+        return null;
+      },
+      { reprobe: true },
+    );
+
+    expect(rejected).toBeUndefined();
+    expect(probes).toContain(previous);
+
+    const accepted = await discoverFeedIcon(
+      parsed([]),
+      { ...feed, icon: previous },
+      async (url) => (url === previous ? { width: 64, height: 64 } : null),
+      { reprobe: true },
+    );
+
+    expect(accepted).toBe(previous);
+  });
 });
