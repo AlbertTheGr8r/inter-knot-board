@@ -61,3 +61,13 @@ jobs:
 
       - name: Release smoke
         run: bun run test:browser
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
