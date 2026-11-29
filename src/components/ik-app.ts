@@ -152,7 +152,8 @@ export class IkApp extends IkElement {
   private reading: ReadingState = emptyReadingState();
   private persistChain: Promise<void> = Promise.resolve();
   private readingChain: Promise<void> = Promise.resolve();
-  private journalChain: Promise<void> = Promise.resolve();
+  private journalWrite: Promise<void> | null = null;
+  private journalDirty = false;
   private statusToken = 0;
   private timerId = 0;
   private lastInteraction = Date.now();
@@ -857,7 +858,7 @@ export class IkApp extends IkElement {
   private flushWrites(): Promise<void> {
     return Promise.allSettled([
       this.readingChain,
-      this.journalChain,
+      this.journalWrite ?? Promise.resolve(),
       this.persistChain,
     ]).then(() => undefined);
   }
@@ -1061,7 +1062,7 @@ export class IkApp extends IkElement {
     if (!kind) return;
     if (kind === "reading") this.persistReading();
     else if (kind === "state") this.persistState();
-    else this.persistJournal(this.journalEntries);
+    else void this.requestJournalWrite().catch(() => undefined);
   };
 
   private onAddFeed = (event: CustomEvent<string>): void => {
@@ -1375,7 +1376,11 @@ export class IkApp extends IkElement {
   };
 
   private onJournalAdd = (
-    event: CustomEvent<{ articleId: string; body: string }>,
+    event: CustomEvent<{
+      articleId: string;
+      body: string;
+      submissionId: string;
+    }>,
   ): void => {
     void this.addJournalFromDialog(event.detail);
   };
@@ -1383,10 +1388,13 @@ export class IkApp extends IkElement {
   private async addJournalFromDialog(detail: {
     articleId: string;
     body: string;
+    submissionId: string;
   }): Promise<boolean> {
+    const dialog = this.querySelector<IkPostDialog>("ik-post-dialog");
     const article = this.articles.find((item) => item.id === detail.articleId);
     if (!article) {
-      this.querySelector<IkPostDialog>("ik-post-dialog")?.notifyJournalFailed(
+      dialog?.notifyJournalFailed(
+        detail.submissionId,
         "This post is no longer available.",
       );
       return false;
@@ -1407,12 +1415,9 @@ export class IkApp extends IkElement {
     );
     this.journalEntries = next;
 
-    const write = this.journalChain.then(() => saveJournal(next));
-    this.journalChain = write.catch(() => undefined);
     try {
-      await write;
-      this.clearWriteError("journal");
-      this.querySelector<IkPostDialog>("ik-post-dialog")?.notifyJournalSaved();
+      await this.requestJournalWrite();
+      dialog?.notifyJournalSaved(detail.submissionId);
       return true;
     } catch {
       if (added) {
@@ -1424,9 +1429,8 @@ export class IkApp extends IkElement {
         "alert",
         "Journal note could not be saved. Your draft is still in the composer.",
       );
-      this.querySelector<IkPostDialog>("ik-post-dialog")?.notifyJournalFailed(
-        "Not saved. Try again.",
-      );
+      dialog?.notifyJournalFailed(detail.submissionId, "Not saved. Try again.");
+      void this.requestJournalWrite().catch(() => undefined);
       return false;
     }
   }
@@ -1435,16 +1439,29 @@ export class IkApp extends IkElement {
     const next = removeJournalEntry(this.journalEntries, event.detail);
     if (next === this.journalEntries) return;
     this.journalEntries = next;
-    this.persistJournal(next);
+    void this.requestJournalWrite().catch(() => undefined);
   };
 
-  private persistJournal(entries: JournalEntry[]): void {
-    const write = this.journalChain.then(() => saveJournal(entries));
-    this.journalChain = write.catch(() => undefined);
-    void write.then(
-      () => this.clearWriteError("journal"),
-      () => this.failWrite("journal", "Journal changes could not be saved."),
-    );
+  /**
+   * Coalesce Journal writes: each pass saves the current entries, so a later
+   * mutation can never persist a snapshot that was already rolled back.
+   */
+  private requestJournalWrite(): Promise<void> {
+    this.journalDirty = true;
+    if (!this.journalWrite) {
+      this.journalWrite = this.flushJournalWrites().finally(() => {
+        this.journalWrite = null;
+      });
+    }
+    return this.journalWrite;
+  }
+
+  private async flushJournalWrites(): Promise<void> {
+    while (this.journalDirty) {
+      this.journalDirty = false;
+      await saveJournal(this.journalEntries);
+    }
+    this.clearWriteError("journal");
   }
 
   private loadMore = (): void => {

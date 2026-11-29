@@ -11,9 +11,6 @@ export async function readStored<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function writeStored<T>(key: string, value: T): Promise<void> {
-  try {
-    await set(key, value, store);
-  } catch {
-    // Storage can be unavailable or full. The session still works.
-  }
+  // Failures must reach the caller so the UI can report and retry.
+  await set(key, value, store);
 }

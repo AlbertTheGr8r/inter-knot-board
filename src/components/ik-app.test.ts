@@ -68,6 +68,7 @@ interface TestApp {
   addJournalFromDialog: (detail: {
     articleId: string;
     body: string;
+    submissionId: string;
   }) => Promise<boolean>;
   retryWrite: () => void;
   flushWrites: () => Promise<void>;
@@ -330,6 +331,7 @@ describe("write failures", () => {
     const saved = await app.addJournalFromDialog({
       articleId: "a",
       body: "note",
+      submissionId: "s1",
     });
 
     expect(saved).toBe(false);
@@ -340,6 +342,7 @@ describe("write failures", () => {
     const retried = await app.addJournalFromDialog({
       articleId: "a",
       body: "note",
+      submissionId: "s2",
     });
 
     expect(retried).toBe(true);

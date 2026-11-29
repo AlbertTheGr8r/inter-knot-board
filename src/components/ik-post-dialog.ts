@@ -34,6 +34,9 @@ interface DialogElement extends HTMLElement {
 
 type Rail = "comments" | "journal";
 
+let operationSeq = 0;
+const nextOperationId = (): string => `journal-${++operationSeq}`;
+
 function relativeLabel(iso: string): string {
   const relative = relativeTime(iso);
   if (relative === "now") return "just now";
@@ -55,6 +58,7 @@ export class IkPostDialog extends IkElement {
     discardConfirm: { state: true },
     journalSaving: { state: true },
     journalError: { state: true },
+    pendingSubmissionId: { state: true },
     mediaCanScrollUp: { state: true },
     mediaCanScrollDown: { state: true },
     contentOverflow: { state: true },
@@ -72,6 +76,7 @@ export class IkPostDialog extends IkElement {
   discardConfirm = false;
   journalSaving = false;
   journalError = "";
+  pendingSubmissionId: string | null = null;
   mediaCanScrollUp = false;
   mediaCanScrollDown = false;
   /** null until the clamped content has been measured. */
@@ -146,6 +151,7 @@ export class IkPostDialog extends IkElement {
     this.discardConfirm = false;
     this.journalSaving = false;
     this.journalError = "";
+    this.pendingSubmissionId = null;
     this.mediaCanScrollUp = false;
     this.mediaCanScrollDown = false;
     this.contentOverflow = null;
@@ -753,8 +759,10 @@ export class IkPostDialog extends IkElement {
     this.journalError = "";
   };
 
-  /** The app persisted the draft; close the composer. */
-  notifyJournalSaved(): void {
+  /** The app persisted this submission; close the composer. */
+  notifyJournalSaved(submissionId: string): void {
+    if (submissionId !== this.pendingSubmissionId) return;
+    this.pendingSubmissionId = null;
     this.journalSaving = false;
     this.journalError = "";
     this.journalDraft = "";
@@ -765,8 +773,10 @@ export class IkPostDialog extends IkElement {
     });
   }
 
-  /** The app rejected the write; keep the draft for another try. */
-  notifyJournalFailed(message: string): void {
+  /** The app rejected this submission; keep its draft for another try. */
+  notifyJournalFailed(submissionId: string, message: string): void {
+    if (submissionId !== this.pendingSubmissionId) return;
+    this.pendingSubmissionId = null;
     this.journalSaving = false;
     this.journalError = message;
   }
@@ -779,9 +789,14 @@ export class IkPostDialog extends IkElement {
 
     this.journalError = "";
     this.journalSaving = true;
+    this.pendingSubmissionId = nextOperationId();
     this.dispatchEvent(
       new CustomEvent("ik-journal-add", {
-        detail: { articleId: this.article.id, body },
+        detail: {
+          articleId: this.article.id,
+          body,
+          submissionId: this.pendingSubmissionId,
+        },
         bubbles: true,
         composed: true,
       }),
@@ -793,6 +808,7 @@ export class IkPostDialog extends IkElement {
     this.journalComposerOpen = false;
     this.journalSaving = false;
     this.journalError = "";
+    this.pendingSubmissionId = null;
   };
 
   private askDeleteJournal = (id: string): void => {
@@ -976,6 +992,7 @@ export class IkPostDialog extends IkElement {
     this.discardConfirm = false;
     this.journalDraft = "";
     this.journalComposerOpen = false;
+    this.pendingSubmissionId = null;
     this.closeDialog();
   };
 
@@ -991,6 +1008,7 @@ export class IkPostDialog extends IkElement {
       this.journalComposerOpen = false;
       this.journalSaving = false;
       this.journalError = "";
+      this.pendingSubmissionId = null;
       this.dispatchEvent(
         new CustomEvent("ik-post-closed", {
           bubbles: true,

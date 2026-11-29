@@ -115,3 +115,38 @@ describe("IkPostDialog dirty draft", () => {
     dialog.remove();
   });
 });
+
+describe("IkPostDialog submission identity", () => {
+  it("ignores a result for another submission", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.rail = "journal";
+    dialog.journalComposerOpen = true;
+    dialog.journalDraft = "half-written";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    let submissionId = "";
+    dialog.addEventListener("ik-journal-add", (event) => {
+      submissionId = (event as CustomEvent<{ submissionId: string }>).detail
+        .submissionId;
+    });
+
+    dialog
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await dialog.updateComplete;
+
+    expect(dialog.journalSaving).toBe(true);
+    expect(submissionId).toBeTruthy();
+
+    dialog.notifyJournalSaved("another-submission");
+    expect(dialog.journalDraft).toBe("half-written");
+    expect(dialog.journalSaving).toBe(true);
+
+    dialog.notifyJournalSaved(submissionId);
+    expect(dialog.journalDraft).toBe("");
+    expect(dialog.journalSaving).toBe(false);
+    dialog.remove();
+  });
+});
