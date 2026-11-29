@@ -450,3 +450,53 @@ describe("write flushing", () => {
     app.remove();
   });
 });
+
+describe("Journal deletion writes", () => {
+  it("restores the entry when the write fails", async () => {
+    const app = new IkApp() as unknown as TestApp;
+    app.journalEntries = [
+      {
+        id: "e1",
+        articleId: "a",
+        body: "note",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        articleTitle: "A",
+        feedTitle: "Feed",
+        articlePublishedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ];
+
+    vi.mocked(saveJournal).mockRejectedValueOnce(new Error("disk"));
+
+    const saved = await app.deleteJournalFromDialog({
+      entryId: "e1",
+      operationId: "op1",
+    });
+
+    expect(saved).toBe(false);
+    expect(app.journalEntries.map((entry) => entry.id)).toEqual(["e1"]);
+  });
+
+  it("removes the entry when the write succeeds", async () => {
+    const app = new IkApp() as unknown as TestApp;
+    app.journalEntries = [
+      {
+        id: "e1",
+        articleId: "a",
+        body: "note",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        articleTitle: "A",
+        feedTitle: "Feed",
+        articlePublishedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ];
+
+    const saved = await app.deleteJournalFromDialog({
+      entryId: "e1",
+      operationId: "op2",
+    });
+
+    expect(saved).toBe(true);
+    expect(app.journalEntries).toHaveLength(0);
+  });
+});

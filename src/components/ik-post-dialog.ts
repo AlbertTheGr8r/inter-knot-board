@@ -59,6 +59,9 @@ export class IkPostDialog extends IkElement {
     journalSaving: { state: true },
     journalError: { state: true },
     pendingSubmissionId: { state: true },
+    journalDeletingId: { state: true },
+    pendingDeleteOperation: { state: true },
+    journalDeleteError: { state: true },
     mediaCanScrollUp: { state: true },
     mediaCanScrollDown: { state: true },
     contentOverflow: { state: true },
@@ -77,6 +80,13 @@ export class IkPostDialog extends IkElement {
   journalSaving = false;
   journalError = "";
   pendingSubmissionId: string | null = null;
+  journalDeletingId: string | null = null;
+  pendingDeleteOperation: string | null = null;
+  journalDeleteError: {
+    entryId: string;
+    operationId: string;
+    message: string;
+  } | null = null;
   mediaCanScrollUp = false;
   mediaCanScrollDown = false;
   /** null until the clamped content has been measured. */
@@ -152,6 +162,9 @@ export class IkPostDialog extends IkElement {
     this.journalSaving = false;
     this.journalError = "";
     this.pendingSubmissionId = null;
+    this.journalDeletingId = null;
+    this.pendingDeleteOperation = null;
+    this.journalDeleteError = null;
     this.mediaCanScrollUp = false;
     this.mediaCanScrollDown = false;
     this.contentOverflow = null;
@@ -179,7 +192,7 @@ export class IkPostDialog extends IkElement {
         @dismissattempt=${this.onDismissAttempt}
       >
         <ui-dialog-backdrop hidden></ui-dialog-backdrop>
-        <ui-dialog-content hidden initial-focus="content">
+        <ui-dialog-content hidden tabindex="-1" initial-focus="content">
           ${this.article ? this.renderPost(this.article) : nothing}
         </ui-dialog-content>
       </ui-dialog>
@@ -577,6 +590,27 @@ export class IkPostDialog extends IkElement {
   private renderJournalEntries(entries: JournalEntry[]): TemplateResult {
     return html`
       ${
+        this.journalDeleteError
+          ? html`
+              <div
+                class="ik-post__journal-error"
+                role="group"
+                aria-label="Journal delete problem"
+              >
+                <span>${this.journalDeleteError.message}</span>
+                <button
+                  class="ik-post__delete-text is-danger"
+                  type="button"
+                  data-retry-delete
+                  @click=${this.retryDelete}
+                >
+                  Retry
+                </button>
+              </div>
+            `
+          : nothing
+      }
+      ${
         entries.length === 0
           ? html`
               <p class="ik-post__rail-empty">
@@ -681,6 +715,7 @@ export class IkPostDialog extends IkElement {
           maxlength=${JOURNAL_MAX_LENGTH}
           placeholder="Write a private note about this post…"
           .value=${this.journalDraft}
+          ?disabled=${this.journalSaving}
           @input=${this.onJournalInput}
         ></textarea>
         ${
@@ -719,6 +754,7 @@ export class IkPostDialog extends IkElement {
           <button
             class="ik-post__composer-cancel"
             type="button"
+            ?disabled=${this.journalSaving}
             @click=${this.cancelJournal}
           >
             Cancel
@@ -748,6 +784,7 @@ export class IkPostDialog extends IkElement {
   private openJournal = (): void => {
     this.rail = "journal";
     this.journalComposerOpen = true;
+    this.discardConfirm = false;
     void this.updateComplete.then(() => {
       this.querySelector<HTMLTextAreaElement>("#ik-journal-entry")?.focus();
       this.scheduleMediaState();
@@ -757,6 +794,7 @@ export class IkPostDialog extends IkElement {
   private onJournalInput = (event: Event): void => {
     this.journalDraft = (event.target as HTMLTextAreaElement).value;
     this.journalError = "";
+    this.discardConfirm = false;
   };
 
   /** The app persisted this submission; close the composer. */
@@ -765,6 +803,7 @@ export class IkPostDialog extends IkElement {
     this.pendingSubmissionId = null;
     this.journalSaving = false;
     this.journalError = "";
+    this.discardConfirm = false;
     this.journalDraft = "";
     this.journalComposerOpen = false;
     void this.updateComplete.then(() => {
@@ -809,6 +848,7 @@ export class IkPostDialog extends IkElement {
     this.journalSaving = false;
     this.journalError = "";
     this.pendingSubmissionId = null;
+    this.discardConfirm = false;
   };
 
   private askDeleteJournal = (id: string): void => {
@@ -831,19 +871,52 @@ export class IkPostDialog extends IkElement {
     });
   };
 
-  private confirmDeleteJournal = (id: string): void => {
+  private confirmDeleteJournal = (entryId: string): void => {
+    const operationId = nextOperationId();
     this.pendingDeleteId = null;
+    this.pendingDeleteOperation = operationId;
+    this.journalDeletingId = entryId;
+    this.journalDeleteError = null;
     this.dispatchEvent(
-      new CustomEvent<string>("ik-journal-delete", {
-        detail: id,
+      new CustomEvent("ik-journal-delete", {
+        detail: { entryId, operationId },
         bubbles: true,
         composed: true,
       }),
     );
-    void this.updateComplete.then(() => {
-      this.querySelector<HTMLElement>(".ik-post__rail")?.focus();
-    });
   };
+
+  notifyJournalDeleteSaved(operationId: string): void {
+    if (operationId !== this.pendingDeleteOperation) return;
+    this.pendingDeleteOperation = null;
+    this.journalDeletingId = null;
+    this.journalDeleteError = null;
+    this.focusDialogContent();
+  }
+
+  notifyJournalDeleteFailed(operationId: string, message: string): void {
+    if (operationId !== this.pendingDeleteOperation) return;
+    const entryId = this.journalDeletingId;
+    this.pendingDeleteOperation = null;
+    this.journalDeletingId = null;
+    if (!entryId) return;
+    this.journalDeleteError = { entryId, operationId, message };
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>("[data-retry-delete]")?.focus();
+    });
+  }
+
+  private retryDelete = (): void => {
+    const error = this.journalDeleteError;
+    if (!error) return;
+    this.confirmDeleteJournal(error.entryId);
+  };
+
+  private focusDialogContent(): void {
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLElement>('[data-slot="dialog-content"]')?.focus();
+    });
+  }
 
   private toggleExpanded = (): void => {
     this.expanded = !this.expanded;

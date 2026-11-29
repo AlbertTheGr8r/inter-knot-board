@@ -44,9 +44,11 @@ describe("IkPostDialog journal deletion", () => {
     document.body.append(dialog);
     await dialog.updateComplete;
 
-    const deleted: string[] = [];
+    const deleted: Array<{ entryId: string; operationId: string }> = [];
     dialog.addEventListener("ik-journal-delete", (event) => {
-      deleted.push((event as CustomEvent<string>).detail);
+      deleted.push(
+        (event as CustomEvent<{ entryId: string; operationId: string }>).detail,
+      );
     });
 
     dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
@@ -60,7 +62,9 @@ describe("IkPostDialog journal deletion", () => {
       ?.click();
     await dialog.updateComplete;
 
-    expect(deleted).toEqual(["e1"]);
+    expect(deleted).toHaveLength(1);
+    expect(deleted[0].entryId).toBe("e1");
+    expect(deleted[0].operationId).toBeTruthy();
     dialog.remove();
   });
 });
@@ -147,6 +151,98 @@ describe("IkPostDialog submission identity", () => {
     dialog.notifyJournalSaved(submissionId);
     expect(dialog.journalDraft).toBe("");
     expect(dialog.journalSaving).toBe(false);
+    dialog.remove();
+  });
+});
+
+describe("IkPostDialog delete failure", () => {
+  it("shows a retry and keeps focus in the dialog", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    let operationId = "";
+    dialog.addEventListener("ik-journal-delete", (event) => {
+      operationId = (event as CustomEvent<{ operationId: string }>).detail
+        .operationId;
+    });
+
+    dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
+    await dialog.updateComplete;
+    dialog
+      .querySelector<HTMLButtonElement>('[data-confirm-delete="e1"]')
+      ?.click();
+    await dialog.updateComplete;
+
+    dialog.notifyJournalDeleteFailed(
+      operationId,
+      "Could not delete that note.",
+    );
+    await dialog.updateComplete;
+
+    expect(dialog.querySelector("[data-retry-delete]")).not.toBeNull();
+    expect(dialog.journalDeleteError?.entryId).toBe("e1");
+
+    dialog.querySelector<HTMLButtonElement>("[data-retry-delete]")?.click();
+    await dialog.updateComplete;
+
+    expect(dialog.journalDeleteError).toBeNull();
+    dialog.remove();
+  });
+});
+
+describe("IkPostDialog discard guard lifecycle", () => {
+  it("clears the discard prompt when the draft is cancelled", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.rail = "journal";
+    dialog.journalComposerOpen = true;
+    dialog.journalDraft = "draft";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    dialog
+      .querySelector("ui-dialog")
+      ?.dispatchEvent(new Event("dismissattempt"));
+    await dialog.updateComplete;
+    expect(dialog.querySelector("[data-keep-editing]")).not.toBeNull();
+
+    dialog
+      .querySelector<HTMLButtonElement>(".ik-post__composer-cancel")
+      ?.click();
+    await dialog.updateComplete;
+    expect(dialog.discardConfirm).toBe(false);
+
+    dialog.querySelector<HTMLButtonElement>(".ik-post__journal")?.click();
+    await dialog.updateComplete;
+    expect(dialog.discardConfirm).toBe(false);
+    dialog.remove();
+  });
+
+  it("disables the composer while a save is pending", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.rail = "journal";
+    dialog.journalComposerOpen = true;
+    dialog.journalDraft = "draft";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    dialog
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await dialog.updateComplete;
+
+    expect(
+      dialog.querySelector<HTMLTextAreaElement>("#ik-journal-entry")?.disabled,
+    ).toBe(true);
+    expect(
+      dialog.querySelector<HTMLButtonElement>(".ik-post__composer-cancel")
+        ?.disabled,
+    ).toBe(true);
     dialog.remove();
   });
 });

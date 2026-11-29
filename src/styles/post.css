@@ -1403,3 +1403,18 @@ ui-dialog-close {
   font-size: 12px;
   font-weight: 700;
 }
+
+.ik-post__journal-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 74, 43, 0.34);
+  border-radius: 8px;
+  background: rgba(255, 74, 43, 0.06);
+  color: #f0cfc7;
+  font-size: 12px;
+  font-weight: 700;
+}

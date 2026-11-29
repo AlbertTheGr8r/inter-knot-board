@@ -1435,12 +1435,48 @@ export class IkApp extends IkElement {
     }
   }
 
-  private onJournalDelete = (event: CustomEvent<string>): void => {
-    const next = removeJournalEntry(this.journalEntries, event.detail);
-    if (next === this.journalEntries) return;
-    this.journalEntries = next;
-    void this.requestJournalWrite().catch(() => undefined);
+  private onJournalDelete = (
+    event: CustomEvent<{ entryId: string; operationId: string }>,
+  ): void => {
+    void this.deleteJournalFromDialog(event.detail);
   };
+
+  private async deleteJournalFromDialog(detail: {
+    entryId: string;
+    operationId: string;
+  }): Promise<boolean> {
+    const dialog = this.querySelector<IkPostDialog>("ik-post-dialog");
+    const entry = this.journalEntries.find(
+      (item) => item.id === detail.entryId,
+    );
+    if (!entry) {
+      dialog?.notifyJournalDeleteFailed(
+        detail.operationId,
+        "That note is no longer here.",
+      );
+      return false;
+    }
+
+    this.journalEntries = removeJournalEntry(this.journalEntries, entry.id);
+    try {
+      await this.requestJournalWrite();
+      dialog?.notifyJournalDeleteSaved(detail.operationId);
+      return true;
+    } catch {
+      if (!this.journalEntries.some((item) => item.id === entry.id)) {
+        this.journalEntries = [...this.journalEntries, entry].sort(
+          (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+        );
+      }
+      this.announce("alert", "Journal deletion could not be saved.");
+      dialog?.notifyJournalDeleteFailed(
+        detail.operationId,
+        "Could not delete that note. The write failed.",
+      );
+      void this.requestJournalWrite().catch(() => undefined);
+      return false;
+    }
+  }
 
   /**
    * Coalesce Journal writes: each pass saves the current entries, so a later
