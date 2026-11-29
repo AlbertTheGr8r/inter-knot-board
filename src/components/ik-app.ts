@@ -1527,6 +1527,11 @@ export class IkApp extends IkElement {
     if (!current) return icon;
 
     const nextIcon = icon ?? current.icon;
+    if (!nextIcon) {
+      // Nothing to store yet. Leave the rules version stale so Reset can retry
+      // after the site adds artwork; a normal refresh must not close that door.
+      return icon;
+    }
     if (
       current.icon === nextIcon &&
       current.iconVersion === ICON_RULES_VERSION
