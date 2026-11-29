@@ -618,14 +618,14 @@ describe("announcements", () => {
       characterData: true,
     });
 
-    app.announce("alert", "first");
-    app.announce("alert", "second");
+    app.announce("alert", "same message");
+    app.announce("alert", "same message");
     await app.announceQueue;
     await app.updateComplete;
     observer.disconnect();
 
-    expect(seen).toContain("first");
-    expect(seen).toContain("second");
+    // Two occurrences prove the clear/write cycle ran for the repeat.
+    expect(seen.filter((text) => text === "same message")).toHaveLength(2);
     app.remove();
   });
 });

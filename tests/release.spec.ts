@@ -404,16 +404,45 @@ test("feed status uses the persistent live regions", async ({ page }) => {
   await openBoard(page);
   await page.locator('ui-tabs-tab[value="sources"] button').click();
 
-  await expect(page.locator("ik-app > .ik-live--status")).toHaveCount(1);
-  await expect(page.locator("ik-app > .ik-live--alert")).toHaveCount(1);
+  const status = page.locator("ik-app > .ik-live--status");
+  const alert = page.locator("ik-app > .ik-live--alert");
+
+  await expect(status).toHaveAttribute("role", "status");
+  await expect(status).toHaveAttribute("aria-live", "polite");
+  await expect(status).toHaveAttribute("aria-atomic", "true");
+  await expect(alert).toHaveAttribute("role", "alert");
+  await expect(alert).toHaveAttribute("aria-live", "assertive");
+  await expect(alert).toHaveAttribute("aria-atomic", "true");
+
+  await page.evaluate(() => {
+    const statusEl = document.querySelector("ik-app > .ik-live--status");
+    const alertEl = document.querySelector("ik-app > .ik-live--alert");
+    (
+      window as unknown as {
+        __live?: { status: Element | null; alert: Element | null };
+      }
+    ).__live = { status: statusEl, alert: alertEl };
+  });
 
   await page.fill("#ik-feed-url", "not a url");
   await page.getByRole("button", { name: "Add feed" }).click();
 
-  await expect(page.locator("ik-app > .ik-live--alert")).toHaveText(
-    "Enter a valid http(s) feed URL.",
-  );
+  await expect(alert).toHaveText("Enter a valid http(s) feed URL.");
   await expect(page.locator("#ik-feed-url")).toHaveValue("not a url");
+
+  expect(
+    await page.evaluate(() => {
+      const refs = (
+        window as unknown as {
+          __live?: { status: Element | null; alert: Element | null };
+        }
+      ).__live;
+      return (
+        document.querySelector("ik-app > .ik-live--status") === refs?.status &&
+        document.querySelector("ik-app > .ik-live--alert") === refs?.alert
+      );
+    }),
+  ).toBe(true);
 });
 
 test("read state updates immediately", async ({ page }) => {
