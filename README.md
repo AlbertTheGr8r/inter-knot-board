@@ -80,7 +80,8 @@ it stays a queue.
   party.
 - **Feed and source avatars.** Square feed icons are read from RSS, Atom,
   WebFeeds, iTunes artwork, and JSON Feed metadata, with a site favicon fallback.
-  Wordmarks and tiny icons keep their initials. Each source can also take an
+  Wordmarks keep their initials; 16px favicons are accepted as a last resort.
+  YouTube feeds use a stable 144px platform icon. Each source can also take an
   uploaded image or an image URL; CORS-enabled links are compressed locally.
 - **Local profile.** Edit the display name in place and set a photo from the
   Proxy header. Photos are center-cropped, resized, and stored in this browser;

@@ -20,9 +20,11 @@ no demo dataset.
 The unreleased profile and feed icon work adds feed/source avatars and a local
 profile.
 
-Feed icons are discovered from feed metadata and a root `/favicon.ico` probe,
-then gated to square-ish images at least 32px. The effective icon is shared
-through a `feedAvatars` map so an avatar is not copied into every cached
+Feed icons are discovered from feed metadata and a root `/favicon.ico` probe.
+Declared artwork is gated to square-ish images at least 32px; favicons are
+allowed down to 16px. YouTube feeds get a stable 144px platform icon from
+gstatic because their feeds carry no channel avatar. The effective icon is
+shared through a `feedAvatars` map so an avatar is not copied into every cached
 article. Readers can override a source with an upload or image URL; uploads are
 center-cropped to 128px WebP and stored on the feed, and CORS-enabled links are
 compressed the same way. A local profile name and photo (uploaded data URL or

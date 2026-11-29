@@ -80,21 +80,29 @@ what happened and remove it.
 Feed icons are best-effort. The app reads the formats that publish one, probes
 the image, and keeps a quality gate rather than trusting the URL:
 
-| Source           | Field                      | Notes                                             |
-| ---------------- | -------------------------- | ------------------------------------------------- |
-| RSS 2.0          | `<channel><image><url>`    | Often a banner or wordmark, not an avatar.        |
-| Atom             | `<icon>` then `<logo>`     | `icon` should be 1:1; `logo` is specified as 2:1. |
-| WebFeeds         | `webfeeds:icon`            | 96×96 recommended; Mastodon uses it for avatars.  |
-| iTunes / podcast | `<itunes:image href>`      | Large square artwork.                             |
-| JSON Feed        | `icon`, then `favicon`     | Square, 512px / at least 64px in the spec.        |
-| JSON Feed        | `authors[].avatar`         | The only explicit per-author avatar.              |
-| Fallback         | site origin `/favicon.ico` | Usually 16–32px; often the platform's own mark.   |
+| Source           | Field                      | Notes                                                |
+| ---------------- | -------------------------- | ---------------------------------------------------- |
+| RSS 2.0          | `<channel><image><url>`    | Often a banner or wordmark, not an avatar.           |
+| Atom             | `<icon>` then `<logo>`     | `icon` should be 1:1; `logo` is specified as 2:1.    |
+| WebFeeds         | `webfeeds:icon`            | 96×96 recommended; Mastodon uses it for avatars.     |
+| iTunes / podcast | `<itunes:image href>`      | Large square artwork.                                |
+| JSON Feed        | `icon`, then `favicon`     | Square, 512px / at least 64px in the spec.           |
+| JSON Feed        | `authors[].avatar`         | The only explicit per-author avatar.                 |
+| YouTube          | feed URL                   | 144px gstatic platform icon; not the channel avatar. |
+| Fallback         | site origin `/favicon.ico` | Usually 16–32px; often the platform's own mark.      |
 
-The probe accepts images at least 32×32 with an aspect ratio between 0.8 and
-1.25. That rejects the NYT-style 250×40 wordmark, Medium banners, and 16px
-platform favicons. If nothing passes, the existing coloured initials remain.
-An explicit JSON Feed author avatar wins on cards and the post header; otherwise
-the feed icon is used.
+The probe accepts declared images at least 32×32. Favicons are allowed down to
+16×16 because some platforms expose nothing larger; they can look soft at card
+sizes. Both must have an aspect ratio between 0.8 and 1.25, which rejects the
+NYT-style 250×40 wordmark, Medium banners, and 16px wordmarks. If nothing
+passes, the existing coloured initials remain. An explicit JSON Feed author
+avatar wins on cards and the post header; otherwise the feed icon is used.
+
+YouTube feeds are detected from `youtube.com/feeds/videos.xml` and use
+`https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png`,
+the stable 144px icon from YouTube's manifest. That is the YouTube platform
+mark, so every YouTube feed shares it; the channel avatar is not in the feed.
+Use a custom source avatar or the v0.3.2 bridge for the real channel image.
 
 This is not full favicon discovery. A static page cannot read the site's HTML
 cross-origin, so it cannot honour `<link rel="icon">` or `apple-touch-icon`. The
