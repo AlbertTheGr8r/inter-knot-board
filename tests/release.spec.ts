@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const FIXTURE_ORIGIN = "https://fixtures.test";
 const FEED_URL = `${FIXTURE_ORIGIN}/feed.xml`;
+const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const FEED_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed.xml", import.meta.url)),
   "utf8",
@@ -80,12 +81,15 @@ async function openBoard(page: Page): Promise<void> {
   await expect
     .poll(
       () =>
-        page.evaluate(() => {
-          const image =
-            document.querySelector<HTMLImageElement>(".ik-card__image");
-          return image?.complete ? image.naturalWidth : 0;
-        }),
-      { message: "the routed cover image should decode" },
+        page.evaluate((coverUrl) => {
+          const image = document
+            .querySelector("ik-card")
+            ?.querySelector<HTMLImageElement>(".ik-card__image");
+          return image?.complete && image.currentSrc === coverUrl
+            ? image.naturalWidth
+            : 0;
+        }, COVER_URL),
+      { message: "the first card should decode the routed cover image" },
     )
     .toBeGreaterThan(0);
   await boardUpdate(page);
