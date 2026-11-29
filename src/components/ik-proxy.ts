@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import {
-  compressRemoteAvatar,
   normalizeAvatarUrl,
+  prepareRemoteAvatar,
   resizeAvatarFile,
 } from "../lib/avatar-image";
 import { BUILD_LABEL, REPO_URL } from "../lib/build-info";
@@ -25,7 +25,6 @@ import {
   saveProfile,
   type Profile,
 } from "../lib/profile";
-import { probeImage } from "../lib/image";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import { closeIcon, penIcon } from "../ui/icons";
@@ -662,20 +661,18 @@ export class IkProxy extends IkElement {
     this.photoError = "";
     this.photoStatus = "";
     try {
-      const size = await probeImage(url);
+      const prepared = await prepareRemoteAvatar(url, 256);
       if (opId !== this.photoOp) return;
-      if (!size) {
+      if (!prepared) {
         this.photoError = "That image could not be loaded.";
         return;
       }
 
-      const local = await compressRemoteAvatar(url, 256);
-      if (opId !== this.photoOp) return;
       const ok = this.applyPhoto(
-        local ?? url,
-        local
+        prepared.src,
+        prepared.compressed
           ? "Photo saved locally."
-          : size.width >= 32 && size.height >= 32
+          : prepared.width >= 32 && prepared.height >= 32
             ? "Photo saved."
             : "Photo saved. The image is small and may look soft.",
       );

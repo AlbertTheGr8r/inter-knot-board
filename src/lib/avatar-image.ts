@@ -1,3 +1,5 @@
+import { probeImage } from "./image";
+
 export const AVATAR_MAX_INPUT_BYTES = 8 * 1024 * 1024;
 export const AVATAR_MAX_DATA_URL_BYTES = 320 * 1024;
 export const AVATAR_FETCH_TIMEOUT_MS = 8000;
@@ -60,14 +62,21 @@ function closeBitmap(source: Drawable): void {
   }
 }
 
+export interface RenderedAvatar {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
 /**
  * Center-crop an image to a square and encode it as WebP (PNG when the browser
- * cannot encode WebP). Re-encoding strips metadata such as EXIF GPS.
+ * cannot encode WebP). Re-encoding strips metadata such as EXIF GPS. Returns
+ * the source dimensions so callers do not have to probe the image again.
  */
-export async function resizeAvatarFile(
+async function renderAvatarFile(
   file: File,
-  size = 256,
-): Promise<string> {
+  size: number,
+): Promise<RenderedAvatar> {
   if (!file.type.startsWith("image/")) {
     throw new Error("Choose an image file.");
   }
@@ -113,10 +122,17 @@ export async function resizeAvatarFile(
       );
     }
 
-    return dataUrl;
+    return { dataUrl, width: decoded.width, height: decoded.height };
   } finally {
     closeBitmap(decoded.source);
   }
+}
+
+export async function resizeAvatarFile(
+  file: File,
+  size = 256,
+): Promise<string> {
+  return (await renderAvatarFile(file, size)).dataUrl;
 }
 
 export function normalizeAvatarUrl(raw: string): string | null {
@@ -131,6 +147,9 @@ export function normalizeAvatarUrl(raw: string): string | null {
   try {
     const url = new URL(withScheme);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const pageIsHttps =
+      typeof location !== "undefined" && location.protocol === "https:";
+    if (pageIsHttps && url.protocol === "http:") return null;
     if (url.username || url.password) return null;
     if (!url.hostname) return null;
     url.hash = "";
@@ -140,15 +159,17 @@ export function normalizeAvatarUrl(raw: string): string | null {
   }
 }
 
-/**
- * Best-effort compression for an image link. CORS-enabled hosts are fetched and
- * re-encoded locally; hosts that block CORS return null and the caller keeps the
- * validated URL instead.
- */
-export async function compressRemoteAvatar(
+export interface PreparedRemoteAvatar {
+  /** A locally compressed data URL, or the validated remote URL. */
+  src: string;
+  compressed: boolean;
+  width: number;
+  height: number;
+}
+
+async function fetchAvatarFile(
   url: string,
-  size = 256,
-): Promise<string | null> {
+): Promise<File | "blocked" | "invalid"> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AVATAR_FETCH_TIMEOUT_MS);
 
@@ -156,9 +177,10 @@ export async function compressRemoteAvatar(
     const response = await fetch(url, {
       mode: "cors",
       credentials: "omit",
+      referrerPolicy: "no-referrer",
       signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) return "blocked";
 
     const blob = await response.blob();
     if (
@@ -167,16 +189,50 @@ export async function compressRemoteAvatar(
       !blob.type.startsWith("image/") ||
       !SUPPORTED_TYPES.has(blob.type)
     ) {
-      return null;
+      return "invalid";
     }
 
-    return await resizeAvatarFile(
-      new File([blob], "avatar", { type: blob.type }),
-      size,
-    );
+    return new File([blob], "avatar", { type: blob.type });
   } catch {
-    return null;
+    // CORS, network, or timeout; validate with one image load instead.
+    return "blocked";
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Prepare a remote avatar with one fetch and decode when the host allows CORS.
+ * Hosts that block CORS are validated with a single image load and keep their
+ * URL. Unsupported or oversized responses fail instead of being stored.
+ */
+export async function prepareRemoteAvatar(
+  url: string,
+  size = 256,
+): Promise<PreparedRemoteAvatar | null> {
+  const fetched = await fetchAvatarFile(url);
+  if (fetched === "invalid") return null;
+
+  if (fetched !== "blocked") {
+    try {
+      const rendered = await renderAvatarFile(fetched, size);
+      return {
+        src: rendered.dataUrl,
+        compressed: true,
+        width: rendered.width,
+        height: rendered.height,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  const measured = await probeImage(url);
+  if (!measured) return null;
+  return {
+    src: url,
+    compressed: false,
+    width: measured.width,
+    height: measured.height,
+  };
 }

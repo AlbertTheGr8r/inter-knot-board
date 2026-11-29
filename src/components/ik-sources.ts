@@ -1,8 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Feed } from "../data/types";
 import {
-  compressRemoteAvatar,
   normalizeAvatarUrl,
+  prepareRemoteAvatar,
   resizeAvatarFile,
 } from "../lib/avatar-image";
 import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
@@ -10,7 +10,6 @@ import { parseOpml, type OpmlResult } from "../lib/feed/opml";
 import { needsIconRefresh } from "../lib/feed/icon";
 import { feedHost } from "../lib/feed/url";
 import { relativeTime } from "../lib/format";
-import { probeImage } from "../lib/image";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import { penIcon, refreshIcon } from "../ui/icons";
@@ -592,22 +591,20 @@ export class IkSources extends IkElement {
     this.avatarError = "";
     this.avatarStatus = "";
     try {
-      const size = await probeImage(url);
+      const prepared = await prepareRemoteAvatar(url, 128);
       if (opId !== this.avatarOp) return;
-      if (!size) {
+      if (!prepared) {
         this.avatarBusy = false;
         this.avatarError = "That image could not be loaded.";
         return;
       }
 
-      const local = await compressRemoteAvatar(url, 128);
-      if (opId !== this.avatarOp) return;
       this.applyAvatar(
         feed,
-        local ?? url,
-        local
+        prepared.src,
+        prepared.compressed
           ? "Custom avatar saved locally."
-          : size.width >= 32 && size.height >= 32
+          : prepared.width >= 32 && prepared.height >= 32
             ? "Custom avatar saved."
             : "Custom avatar saved. The image is small and may look soft.",
         opId,
