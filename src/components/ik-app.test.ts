@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Article, JournalEntry } from "../data/types";
+import type { Article, Feed, JournalEntry } from "../data/types";
 import type { Scope } from "../lib/article-filter";
 import type { ArticleCache, ReadingState } from "../lib/feed/store";
 import {
@@ -57,8 +57,14 @@ Object.defineProperty(window, "scrollTo", {
 
 interface TestApp {
   cache: ArticleCache;
+  feeds: Feed[];
   reading: ReadingState;
   articles: Article[];
+  setFeedAvatar: (detail: {
+    id: string;
+    avatar: string | null;
+    settle?: (result: { ok: boolean; error?: string }) => void;
+  }) => Promise<void>;
   graceId: string | null;
   graceClearPending: boolean;
   postOpen: boolean;
@@ -627,5 +633,59 @@ describe("announcements", () => {
     // Exact cycle: first message, clear, repeated message.
     expect(seen).toEqual(["same message", "", "same message"]);
     app.remove();
+  });
+});
+
+describe("feed avatar persistence", () => {
+  const feed = (): Feed => ({
+    id: "f1",
+    url: "https://example.com/feed.xml",
+    title: "Example",
+    color: "#f1d80a",
+    addedAt: "2025-01-01T00:00:00.000Z",
+  });
+
+  it("settles only after the feed write completes", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+
+    let release: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const results: Array<{ ok: boolean; error?: string }> = [];
+    const pending = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,abc",
+      settle: (result) => results.push(result),
+    });
+
+    expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,abc");
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(results).toEqual([]);
+
+    release?.();
+    await pending;
+    expect(results).toEqual([{ ok: true }]);
+  });
+
+  it("reverts and reports when the feed write fails", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("quota exceeded"));
+
+    const results: Array<{ ok: boolean; error?: string }> = [];
+    await app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,abc",
+      settle: (result) => results.push(result),
+    });
+
+    expect(app.feeds[0].customIcon).toBeUndefined();
+    expect(results).toEqual([{ ok: false, error: "quota exceeded" }]);
   });
 });
