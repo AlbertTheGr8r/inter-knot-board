@@ -62,6 +62,9 @@ export class IkProxy extends IkElement {
   photoError = "";
   photoBusy = false;
 
+  /** Invalidates in-flight photo work when the editor changes or closes. */
+  private photoOp = 0;
+
   private dialogEl: DialogElement | null = null;
 
   protected async firstUpdated(): Promise<void> {
@@ -88,6 +91,7 @@ export class IkProxy extends IkElement {
   }
 
   private resetEditors(): void {
+    this.photoOp += 1;
     this.nameEditing = false;
     this.draftName = this.profile.name;
     this.nameError = "";
@@ -219,6 +223,7 @@ export class IkProxy extends IkElement {
                           class="ik-sr-only"
                           type="file"
                           accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                          ?disabled=${this.photoBusy}
                           @change=${this.onPhotoFile}
                         />
                         <label
@@ -431,7 +436,14 @@ export class IkProxy extends IkElement {
   private startNameEdit = (): void => {
     if (this.nameEditing) return;
 
-    this.photoOpen = false;
+    if (this.photoOpen) {
+      this.photoOp += 1;
+      this.photoBusy = false;
+      this.photoOpen = false;
+      this.photoUrl = "";
+      this.photoStatus = "";
+      this.photoError = "";
+    }
     this.draftName = this.profile.name;
     this.nameError = "";
     this.nameEditing = true;
@@ -488,8 +500,10 @@ export class IkProxy extends IkElement {
       return;
     }
 
+    this.photoOp += 1;
     this.photoOpen = true;
     this.nameEditing = false;
+    this.photoBusy = false;
     this.photoUrl = "";
     this.photoStatus = "";
     this.photoError = "";
@@ -499,6 +513,8 @@ export class IkProxy extends IkElement {
   };
 
   private closePhotoEditor = (): void => {
+    this.photoOp += 1;
+    this.photoBusy = false;
     this.photoOpen = false;
     this.photoUrl = "";
     this.photoStatus = "";
@@ -518,40 +534,47 @@ export class IkProxy extends IkElement {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
-    if (!file) return;
+    if (!file || this.photoBusy) return;
 
+    const opId = ++this.photoOp;
     this.photoBusy = true;
     this.photoError = "";
     this.photoStatus = "";
     try {
       const dataUrl = await resizeAvatarFile(file, 256);
+      if (opId !== this.photoOp) return;
       this.applyPhoto(dataUrl, "Photo saved.");
     } catch (error) {
+      if (opId !== this.photoOp) return;
       this.photoError =
         error instanceof Error ? error.message : "The photo could not be read.";
     } finally {
-      this.photoBusy = false;
+      if (opId === this.photoOp) this.photoBusy = false;
     }
   };
 
   private applyPhotoUrl = async (): Promise<void> => {
+    if (this.photoBusy) return;
     const url = normalizeAvatarUrl(this.photoUrl);
     if (!url) {
       this.photoError = "Enter a valid image URL.";
       return;
     }
 
+    const opId = ++this.photoOp;
     this.photoBusy = true;
     this.photoError = "";
     this.photoStatus = "";
     try {
       const size = await probeImage(url);
+      if (opId !== this.photoOp) return;
       if (!size) {
         this.photoError = "That image could not be loaded.";
         return;
       }
 
       const local = await compressRemoteAvatar(url, 256);
+      if (opId !== this.photoOp) return;
       this.photoUrl = "";
       this.applyPhoto(
         local ?? url,
@@ -562,11 +585,12 @@ export class IkProxy extends IkElement {
             : "Photo saved. The image is small and may look soft.",
       );
     } finally {
-      this.photoBusy = false;
+      if (opId === this.photoOp) this.photoBusy = false;
     }
   };
 
   private removePhoto = (): void => {
+    if (this.photoBusy) return;
     this.applyPhoto(undefined, "Photo removed.");
   };
 
