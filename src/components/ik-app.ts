@@ -975,10 +975,12 @@ export class IkApp extends IkElement {
     const normalized = normalizeFeedUrl(raw);
     if (!normalized) {
       this.addError = "Enter a valid http(s) feed URL.";
+      this.focusFeedInput(true);
       return;
     }
     if (this.feeds.some((feed) => feed.url === normalized)) {
       this.addError = "That feed is already on the board.";
+      this.focusFeedInput(true);
       return;
     }
 
@@ -988,11 +990,13 @@ export class IkApp extends IkElement {
     });
     if (!feed) {
       this.addError = "Enter a valid http(s) feed URL.";
+      this.focusFeedInput(true);
       return;
     }
 
     this.feeds = [...this.feeds, feed];
     this.persistState();
+    this.clearFeedInput();
 
     const updated = await this.refreshFeed(feed);
     if (token !== this.statusToken) return;
@@ -1001,6 +1005,14 @@ export class IkApp extends IkElement {
     } else {
       this.importStatus = "Feed added.";
     }
+  }
+
+  private focusFeedInput(select = false): void {
+    this.querySelector<IkSources>("ik-sources")?.focusAdd(select);
+  }
+
+  private clearFeedInput(): void {
+    this.querySelector<IkSources>("ik-sources")?.clearFeedUrl();
   }
 
   private onImportOpml = (

@@ -179,8 +179,14 @@ export class IkSources extends IkElement {
     `;
   }
 
-  focusAdd(): void {
-    this.querySelector<HTMLInputElement>("#ik-feed-url")?.focus();
+  focusAdd(select = false): void {
+    const input = this.querySelector<HTMLInputElement>("#ik-feed-url");
+    input?.focus();
+    if (select) input?.select();
+  }
+
+  clearFeedUrl(): void {
+    this.feedUrl = "";
   }
 
   private renderFeeds(): TemplateResult {
@@ -290,7 +296,6 @@ export class IkSources extends IkElement {
         composed: true,
       }),
     );
-    this.feedUrl = "";
   };
 
   private async importFile(event: Event): Promise<void> {
