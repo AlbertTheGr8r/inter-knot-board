@@ -180,6 +180,7 @@ export class IkApp extends IkElement {
   private announceQueue: Promise<void> = Promise.resolve();
   private timerId = 0;
   private iconJobs = new Map<string, Promise<string | undefined>>();
+  private avatarOps = new Map<string, number>();
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -1548,7 +1549,14 @@ export class IkApp extends IkElement {
     }
 
     const previousIcon = current.customIcon;
-    const written = detail.avatar ?? undefined;
+    const written = detail.avatar || undefined;
+    if (detail.opId !== undefined) {
+      this.avatarOps.set(detail.id, detail.opId);
+    }
+    const isLatest = (): boolean =>
+      detail.opId === undefined ||
+      this.avatarOps.get(detail.id) === detail.opId;
+
     this.feeds = this.feeds.map((feed) =>
       feed.id === detail.id ? withCustomIcon(feed, written) : feed,
     );
@@ -1556,6 +1564,7 @@ export class IkApp extends IkElement {
     try {
       await this.persistFeeds();
       if (
+        isLatest() &&
         (this.feeds.find((feed) => feed.id === detail.id)?.customIcon ??
           undefined) === written
       ) {
@@ -1568,7 +1577,9 @@ export class IkApp extends IkElement {
     } catch (error) {
       // Undo only this operation's value; a newer avatar wins.
       this.feeds = this.feeds.map((feed) =>
-        feed.id === detail.id && (feed.customIcon ?? undefined) === written
+        feed.id === detail.id &&
+        isLatest() &&
+        (feed.customIcon ?? undefined) === written
           ? withCustomIcon(feed, previousIcon)
           : feed,
       );
@@ -1677,6 +1688,7 @@ export class IkApp extends IkElement {
   private removeFeed(id: string): void {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
     delete this.cache[id];
+    this.avatarOps.delete(id);
     const clearedSource = this.sourceFilter === id;
     if (clearedSource) this.sourceFilter = null;
     this.syncArticlesFromState();
