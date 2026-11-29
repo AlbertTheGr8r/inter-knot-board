@@ -272,6 +272,9 @@ export class IkProxy extends IkElement {
                       role="group"
                       aria-label="Profile photo"
                       aria-busy=${this.photoBusy ? "true" : "false"}
+                      aria-describedby=${
+                        this.photoError ? "ik-profile-photo-error" : nothing
+                      }
                     >
                       <div class="ik-proxy__photo-row">
                         <input
