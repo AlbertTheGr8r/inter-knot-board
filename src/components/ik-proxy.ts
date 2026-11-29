@@ -418,7 +418,9 @@ export class IkProxy extends IkElement {
     `;
   }
 
-  private onTitleClick = (): void => {
+  private onTitleClick = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (target?.closest("button")) return;
     if (!this.nameEditing) this.startNameEdit();
   };
 

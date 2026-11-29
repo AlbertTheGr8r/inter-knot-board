@@ -1072,6 +1072,29 @@ test("edits the local name in place and the photo from the header avatar", async
   );
 });
 
+test("saves and cancels the inline name from the header actions", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+
+  await page.locator(".ik-proxy__title").click();
+  await page.fill(".ik-proxy__name-input", "Temporary");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
+  await expect(page.locator(".ik-proxy__identity h2")).toContainText("Proxy");
+  await expect(page.locator(".ik-profile__name")).toHaveText("Proxy");
+
+  await page.locator(".ik-proxy__title").click();
+  await page.fill(".ik-proxy__name-input", "Albert");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
+  await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
+
+  await page.reload();
+  await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
+});
+
 test("validates a profile photo URL", async ({ page }) => {
   await page.goto("/");
   await page.locator(".ik-profile").click();
