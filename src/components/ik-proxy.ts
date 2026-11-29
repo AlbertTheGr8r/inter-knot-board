@@ -43,6 +43,7 @@ export class IkProxy extends IkElement {
     nameEditing: { state: true },
     draftName: { state: true },
     nameError: { state: true },
+    nameGuard: { state: true },
     photoOpen: { state: true },
     photoUrl: { state: true },
     photoStatus: { state: true },
@@ -57,6 +58,7 @@ export class IkProxy extends IkElement {
   nameEditing = false;
   draftName = DEFAULT_PROFILE_NAME;
   nameError = "";
+  nameGuard = "";
   photoOpen = false;
   photoUrl = "";
   photoStatus = "";
@@ -86,19 +88,25 @@ export class IkProxy extends IkElement {
     super.disconnectedCallback();
   }
 
-  private hasDraft(): boolean {
-    const nameDirty =
+  private hasDraftName(): boolean {
+    return (
       this.nameEditing &&
-      normalizeProfileName(this.draftName) !== this.profile.name;
-    const photoDirty = this.photoOpen && this.photoUrl.trim() !== "";
+      normalizeProfileName(this.draftName) !== this.profile.name
+    );
+  }
+
+  private hasDraft(): boolean {
+    const nameDirty = this.hasDraftName();
+    const photoDirty =
+      this.photoOpen && (this.photoBusy || this.photoUrl.trim() !== "");
     return nameDirty || photoDirty;
   }
 
   private syncDismissible(): void {
-    this.dialogEl?.setAttribute(
-      "dismissible",
-      this.hasDraft() ? "false" : "true",
-    );
+    const value = this.hasDraft() ? "false" : "true";
+    if (this.dialogEl?.getAttribute("dismissible") !== value) {
+      this.dialogEl?.setAttribute("dismissible", value);
+    }
   }
 
   async open(): Promise<void> {
@@ -118,6 +126,7 @@ export class IkProxy extends IkElement {
     this.nameEditing = false;
     this.draftName = this.profile.name;
     this.nameError = "";
+    this.nameGuard = "";
     this.photoOpen = false;
     this.photoUrl = "";
     this.photoStatus = "";
@@ -169,8 +178,6 @@ export class IkProxy extends IkElement {
                         <div
                           class="ik-proxy__name-editor"
                           id="ik-profile-name-editor"
-                          role="group"
-                          aria-label="Display name"
                         >
                           <label class="ik-sr-only" for="ik-profile-name"
                             >Display name</label
@@ -205,7 +212,10 @@ export class IkProxy extends IkElement {
                         </div>
                       `
                     : html`
-                        <div class="ik-proxy__name-line">
+                        <div
+                          class="ik-proxy__name-line"
+                          @click=${this.startNameEdit}
+                        >
                           <span class="ik-proxy__name-text"
                             >${this.profile.name}</span
                           >
@@ -229,6 +239,13 @@ export class IkProxy extends IkElement {
                         role="alert"
                       >
                         ${this.nameError}
+                      </p>`
+                    : nothing
+                }
+                ${
+                  this.nameGuard
+                    ? html`<p class="ik-proxy__name-guard" role="status">
+                        ${this.nameGuard}
                       </p>`
                     : nothing
                 }
@@ -465,14 +482,17 @@ export class IkProxy extends IkElement {
 
   private onDismissAttempt = (): void => {
     if (this.nameEditing) {
-      this.nameError = "Save or cancel the name before closing.";
+      this.nameGuard = "Save or cancel the name before closing.";
       void this.updateComplete.then(() =>
         this.querySelector<HTMLInputElement>(".ik-proxy__name-input")?.focus(),
       );
       return;
     }
     if (this.photoOpen) {
-      this.photoError = "Save or clear the photo URL before closing.";
+      this.photoError =
+        this.photoBusy && this.photoUrl.trim() === ""
+          ? "The photo is still saving. Use Close to discard it."
+          : "Save or clear the photo URL before closing.";
       void this.updateComplete.then(() =>
         this.querySelector<HTMLInputElement>("#ik-profile-photo-url")?.focus(),
       );
@@ -498,6 +518,7 @@ export class IkProxy extends IkElement {
     }
     this.draftName = this.profile.name;
     this.nameError = "";
+    this.nameGuard = "";
     this.nameEditing = true;
     void this.updateComplete.then(() => {
       const input = this.querySelector<HTMLInputElement>(
@@ -511,6 +532,7 @@ export class IkProxy extends IkElement {
   private onNameInput = (event: Event): void => {
     this.draftName = (event.target as HTMLInputElement).value;
     this.nameError = "";
+    this.nameGuard = "";
   };
 
   private onNameKeydown = (event: KeyboardEvent): void => {
@@ -520,7 +542,11 @@ export class IkProxy extends IkElement {
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      this.cancelName();
+      if (this.hasDraftName()) {
+        this.nameGuard = "Save or cancel the name before closing.";
+      } else {
+        this.cancelName();
+      }
     }
   };
 
@@ -531,6 +557,7 @@ export class IkProxy extends IkElement {
       this.nameEditing = false;
       this.draftName = next.name;
       this.nameError = "";
+      this.nameGuard = "";
       this.emitProfile(next);
       this.focusNameTrigger();
     } catch (error) {
@@ -548,6 +575,7 @@ export class IkProxy extends IkElement {
     this.nameEditing = false;
     this.draftName = this.profile.name;
     this.nameError = "";
+    this.nameGuard = "";
     this.focusNameTrigger();
   };
 
@@ -560,6 +588,8 @@ export class IkProxy extends IkElement {
     this.photoOp += 1;
     this.photoOpen = true;
     this.nameEditing = false;
+    this.nameError = "";
+    this.nameGuard = "";
     this.photoBusy = false;
     this.photoUrl = "";
     this.photoStatus = "";
