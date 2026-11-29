@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from "lit";
+import { BUILD_LABEL, REPO_URL } from "../lib/build-info";
 import {
   MINDFUL_CAP_MINUTES,
   createMindfulState,
@@ -195,6 +196,17 @@ export class IkProxy extends IkElement {
                   account, telemetry, or hosted proxy. Feeds that block CORS
                   need the local proxy, which is the next milestone.
                 </p>
+                <div class="ik-proxy__build">
+                  <span class="ik-proxy__build-version">${BUILD_LABEL}</span>
+                  <a
+                    class="ik-proxy__build-link"
+                    href=${REPO_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    GitHub
+                  </a>
+                </div>
               </section>
             </div>
           </div>

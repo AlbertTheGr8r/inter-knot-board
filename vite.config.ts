@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
+
+const { version } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+) as { version: string };
 
 /**
  * GitHub Pages cannot set response headers, so the production CSP is injected
@@ -44,6 +49,9 @@ const cspMeta: Plugin = {
 export default defineConfig({
   // Relative asset URLs work on project Pages and custom domains alike.
   base: "./",
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+  },
   plugins: [cspMeta],
   build: {
     target: "es2022",

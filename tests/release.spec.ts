@@ -321,6 +321,13 @@ test("#15 opens and closes the post and Proxy dialogs", async ({ page }) => {
 
   await page.locator(".ik-profile").click();
   await expect(page.locator(".ik-proxy")).toBeVisible();
+  await expect(page.locator(".ik-proxy__build-version")).toHaveText(
+    /^v\d+\.\d+\.\d+$/,
+  );
+  await expect(page.locator(".ik-proxy__build-link")).toHaveAttribute(
+    "href",
+    "https://github.com/AlbertTheGr8r/inter-knot-board",
+  );
   await page.getByRole("button", { name: "Close Proxy menu" }).click();
   await expect(page.locator(".ik-proxy")).toBeHidden();
   await expect

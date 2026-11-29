@@ -141,13 +141,44 @@
   font-size: 11px;
 }
 
+.ik-proxy__build {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--ik-line);
+}
+
+.ik-proxy__build-version {
+  color: var(--ik-dim);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.ik-proxy__build-link {
+  color: var(--ik-cyan);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.ik-proxy__build-link:hover,
+.ik-proxy__build-link:focus-visible {
+  color: var(--ik-accent);
+  text-decoration: underline;
+}
+
 .ik-proxy__caps {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 14px;
 }
-
 .ik-proxy__caps button {
   min-width: 52px;
   padding: 9px 11px;
