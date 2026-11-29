@@ -63,6 +63,7 @@ interface TestApp {
   setFeedAvatar: (detail: {
     id: string;
     avatar: string | null;
+    opId?: number;
     settle?: (result: { ok: boolean; error?: string }) => void;
   }) => Promise<void>;
   graceId: string | null;
@@ -714,11 +715,13 @@ describe("feed avatar persistence", () => {
     const one = app.setFeedAvatar({
       id: "f1",
       avatar: "data:image/webp;base64,one",
+      opId: 1,
       settle: (result) => first.push(result),
     });
     const two = app.setFeedAvatar({
       id: "f1",
       avatar: "data:image/webp;base64,two",
+      opId: 2,
       settle: (result) => second.push(result),
     });
 
@@ -735,5 +738,40 @@ describe("feed avatar persistence", () => {
     expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,two");
     expect(first).toEqual([{ ok: false, error: "quota exceeded" }]);
     expect(second).toEqual([{ ok: true }]);
+  });
+
+  it("ignores a stale failure even when the newer value is identical", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+
+    let rejectFirst: ((error: Error) => void) | undefined;
+    let resolveSecond: (() => void) | undefined;
+    vi.mocked(saveFeeds)
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    const same = "data:image/webp;base64,same";
+    const one = app.setFeedAvatar({ id: "f1", avatar: same, opId: 1 });
+    const two = app.setFeedAvatar({ id: "f1", avatar: same, opId: 2 });
+
+    await vi.waitFor(() => expect(rejectFirst).toBeDefined());
+    rejectFirst?.(new Error("quota exceeded"));
+    await one;
+    expect(app.feeds[0].customIcon).toBe(same);
+
+    await vi.waitFor(() => expect(resolveSecond).toBeDefined());
+    resolveSecond?.();
+    await two;
+    expect(app.feeds[0].customIcon).toBe(same);
   });
 });
