@@ -154,7 +154,9 @@ export class IkProxy extends IkElement {
                 type="button"
                 aria-label="Change profile photo"
                 aria-expanded=${this.photoOpen ? "true" : "false"}
-                aria-controls="ik-profile-photo-editor"
+                aria-controls=${
+                  this.photoOpen ? "ik-profile-photo-editor" : nothing
+                }
                 @click=${this.togglePhotoEditor}
               >
                 ${avatar({
@@ -269,6 +271,7 @@ export class IkProxy extends IkElement {
                       id="ik-profile-photo-editor"
                       role="group"
                       aria-label="Profile photo"
+                      aria-busy=${this.photoBusy ? "true" : "false"}
                     >
                       <div class="ik-proxy__photo-row">
                         <input
@@ -310,6 +313,9 @@ export class IkProxy extends IkElement {
                           id="ik-profile-photo-url"
                           type="url"
                           placeholder="https://…/avatar.png"
+                          aria-describedby=${
+                            this.photoError ? "ik-profile-photo-error" : nothing
+                          }
                           .value=${this.photoUrl}
                           @input=${this.onPhotoUrlInput}
                         />
@@ -325,7 +331,11 @@ export class IkProxy extends IkElement {
 
                       ${
                         this.photoError
-                          ? html`<p class="ik-proxy__photo-error" role="alert">
+                          ? html`<p
+                              class="ik-proxy__photo-error"
+                              id="ik-profile-photo-error"
+                              role="alert"
+                            >
                               ${this.photoError}
                             </p>`
                           : nothing

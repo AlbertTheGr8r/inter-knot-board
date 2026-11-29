@@ -264,6 +264,21 @@ export class IkSources extends IkElement {
     if (select) input?.select();
   }
 
+  private announce(kind: "status" | "alert", message: string): void {
+    this.dispatchEvent(
+      new CustomEvent("ik-announce", {
+        detail: { kind, message },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private setAvatarError(message: string): void {
+    this.avatarError = message;
+    this.announce("alert", message);
+  }
+
   clearFeedUrl(): void {
     this.feedUrl = "";
   }
@@ -296,7 +311,11 @@ export class IkSources extends IkElement {
           type="button"
           aria-label=${`Change avatar for ${feed.title}`}
           aria-expanded=${this.avatarEditId === feed.id ? "true" : "false"}
-          aria-controls=${`ik-source-avatar-${feed.id}`}
+          aria-controls=${
+            this.avatarEditId === feed.id
+              ? `ik-source-avatar-${feed.id}`
+              : nothing
+          }
           data-set-avatar=${feed.id}
           @click=${() => this.toggleAvatar(feed.id)}
         >
@@ -424,6 +443,7 @@ export class IkSources extends IkElement {
         id=${`ik-source-avatar-${feed.id}`}
         role="group"
         aria-label=${`Avatar for ${feed.title}`}
+        aria-busy=${this.avatarBusy ? "true" : "false"}
       >
         <div class="ik-source-avatar__preview">
           ${avatar({
@@ -482,6 +502,9 @@ export class IkSources extends IkElement {
             id=${urlId}
             type="url"
             placeholder="https://…/avatar.png"
+            aria-describedby=${
+              this.avatarError ? `ik-avatar-error-${feed.id}` : nothing
+            }
             .value=${this.avatarUrl}
             @input=${this.onAvatarUrlInput}
           />
@@ -497,16 +520,17 @@ export class IkSources extends IkElement {
 
         ${
           this.avatarError
-            ? html`<p class="ik-source-avatar__error" role="alert">
+            ? html`<p
+                class="ik-source-avatar__error"
+                id=${`ik-avatar-error-${feed.id}`}
+              >
                 ${this.avatarError}
               </p>`
             : nothing
         }
         ${
           this.avatarStatus
-            ? html`<p class="ik-source-avatar__status" role="status">
-                ${this.avatarStatus}
-              </p>`
+            ? html`<p class="ik-source-avatar__status">${this.avatarStatus}</p>`
             : nothing
         }
 
@@ -574,8 +598,9 @@ export class IkSources extends IkElement {
     } catch (error) {
       if (opId !== this.avatarOp) return;
       this.avatarBusy = false;
-      this.avatarError =
-        error instanceof Error ? error.message : "The image could not be read.";
+      this.setAvatarError(
+        error instanceof Error ? error.message : "The image could not be read.",
+      );
     }
   }
 
@@ -583,8 +608,9 @@ export class IkSources extends IkElement {
     if (this.avatarBusy) return;
     const url = normalizeAvatarUrl(this.avatarUrl);
     if (!url) {
-      this.avatarError =
-        avatarUrlError(this.avatarUrl) ?? "Enter a valid image URL.";
+      this.setAvatarError(
+        avatarUrlError(this.avatarUrl) ?? "Enter a valid image URL.",
+      );
       return;
     }
 
@@ -597,7 +623,7 @@ export class IkSources extends IkElement {
       if (opId !== this.avatarOp) return;
       if (!prepared) {
         this.avatarBusy = false;
-        this.avatarError = "That image could not be loaded.";
+        this.setAvatarError("That image could not be loaded.");
         return;
       }
 
@@ -617,8 +643,9 @@ export class IkSources extends IkElement {
     } catch (error) {
       if (opId !== this.avatarOp) return;
       this.avatarBusy = false;
-      this.avatarError =
-        error instanceof Error ? error.message : "The image could not be read.";
+      this.setAvatarError(
+        error instanceof Error ? error.message : "The image could not be read.",
+      );
     }
   }
 
