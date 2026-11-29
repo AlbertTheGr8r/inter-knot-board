@@ -40,9 +40,20 @@ ui-tabs-panel[value="saved"] .ik-board {
 
 ik-card {
   content-visibility: auto;
+  /* Paint containment clips any ring drawn by the inner card, so the host
+     carries the ring and the radius it should follow. */
+  border-radius: clamp(14px, 1.1vw, 20px) clamp(14px, 1.1vw, 20px) 0
+    clamp(14px, 1.1vw, 20px);
   /* The board passes its per-card height estimate so skipped cards reserve
      roughly the right space; `auto` remembers the real height after first paint. */
   contain-intrinsic-size: auto var(--ik-card-size, 420px);
+}
+
+/* Keyboard focus only: the inner card still owns the focus, so match it here
+   rather than on plain :focus-within (which would also ring mouse clicks). */
+ik-card:has(.ik-card:focus-visible) {
+  outline: 2px solid var(--ik-accent);
+  outline-offset: 3px;
 }
 
 .ik-card {
@@ -59,11 +70,6 @@ ik-card {
 
 .ik-card:hover {
   border-color: var(--ik-accent);
-}
-
-.ik-card:focus-visible {
-  outline: 2px solid var(--ik-accent);
-  outline-offset: 3px;
 }
 
 .ik-card__media {
