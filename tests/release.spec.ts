@@ -339,6 +339,22 @@ test("#15 opens and closes the post and Proxy dialogs", async ({ page }) => {
     .toBe(true);
 });
 
+test("feed status uses the persistent live regions", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+
+  await expect(page.locator("ik-app > .ik-live--status")).toHaveCount(1);
+  await expect(page.locator("ik-app > .ik-live--alert")).toHaveCount(1);
+
+  await page.fill("#ik-feed-url", "not a url");
+  await page.getByRole("button", { name: "Add feed" }).click();
+
+  await expect(page.locator("ik-app > .ik-live--alert")).toHaveText(
+    "Enter a valid http(s) feed URL.",
+  );
+  await expect(page.locator("#ik-feed-url")).toHaveValue("not a url");
+});
+
 test("read state updates immediately", async ({ page }) => {
   await openBoard(page);
 

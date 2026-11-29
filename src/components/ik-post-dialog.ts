@@ -26,7 +26,10 @@ import "./ik-poster";
 
 interface DialogElement extends HTMLElement {
   open?: boolean;
-  api?: { open: (options?: unknown) => Promise<unknown> };
+  api?: {
+    open: (options?: unknown) => Promise<unknown>;
+    close: (options?: unknown) => Promise<unknown>;
+  };
 }
 
 type Rail = "comments" | "journal";
@@ -943,7 +946,7 @@ export class IkPostDialog extends IkElement {
   };
 
   private closeDialog(): void {
-    if (this.dialogEl) this.dialogEl.open = false;
+    void this.dialogEl?.api?.close();
   }
 
   private onDialogChange = (event: Event): void => {

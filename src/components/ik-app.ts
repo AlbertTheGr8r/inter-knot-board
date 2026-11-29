@@ -109,6 +109,8 @@ export class IkApp extends IkElement {
     importing: { state: true },
     importStatus: { state: true },
     addError: { state: true },
+    liveStatus: { state: true },
+    liveAlert: { state: true },
     section: { state: true },
     scope: { state: true },
     sourceFilter: { state: true },
@@ -130,6 +132,8 @@ export class IkApp extends IkElement {
   importing = false;
   importStatus: string | null = null;
   addError: string | null = null;
+  liveStatus = "";
+  liveAlert = "";
   section: Section = "board";
   scope: Scope = "all";
   sourceFilter: string | null = null;
@@ -232,6 +236,7 @@ export class IkApp extends IkElement {
               @ik-retry-failed=${this.onRetryFailed}
               @ik-remove-failed=${this.onRemoveFailed}
               @ik-open-source=${this.onOpenSource}
+              @ik-announce=${this.onAnnounce}
             ></ik-sources>
           </ui-tabs-panel>
 
@@ -263,6 +268,23 @@ export class IkApp extends IkElement {
           @ik-proxy-closed=${this.onProxyClosed}
         ></ik-proxy>
       </ui-tabs>
+
+      <div
+        class="ik-sr-only ik-live ik-live--status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        ${this.liveStatus}
+      </div>
+      <div
+        class="ik-sr-only ik-live ik-live--alert"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+      >
+        ${this.liveAlert}
+      </div>
     `;
   }
 
@@ -963,6 +985,28 @@ export class IkApp extends IkElement {
     };
   }
 
+  private onAnnounce = (
+    event: CustomEvent<{ kind: "status" | "alert"; message: string }>,
+  ): void => {
+    const detail = event.detail;
+    if (!detail?.message) return;
+    this.announce(detail.kind, detail.message);
+  };
+
+  private announce(kind: "status" | "alert", message: string): void {
+    const field = kind === "alert" ? "liveAlert" : "liveStatus";
+    // Clear first so a repeated message is still a change for the live region.
+    this[field] = "";
+    void this.updateComplete.then(() => {
+      this[field] = message;
+    });
+  }
+
+  private setAddError(message: string): void {
+    this.addError = message;
+    this.announce("alert", message);
+  }
+
   private onAddFeed = (event: CustomEvent<string>): void => {
     void this.addFeed(event.detail);
   };
@@ -974,12 +1018,12 @@ export class IkApp extends IkElement {
 
     const normalized = normalizeFeedUrl(raw);
     if (!normalized) {
-      this.addError = "Enter a valid http(s) feed URL.";
+      this.setAddError("Enter a valid http(s) feed URL.");
       this.focusFeedInput(true);
       return;
     }
     if (this.feeds.some((feed) => feed.url === normalized)) {
-      this.addError = "That feed is already on the board.";
+      this.setAddError("That feed is already on the board.");
       this.focusFeedInput(true);
       return;
     }
@@ -989,7 +1033,7 @@ export class IkApp extends IkElement {
       xmlUrl: normalized,
     });
     if (!feed) {
-      this.addError = "Enter a valid http(s) feed URL.";
+      this.setAddError("Enter a valid http(s) feed URL.");
       this.focusFeedInput(true);
       return;
     }
@@ -1002,8 +1046,10 @@ export class IkApp extends IkElement {
     if (token !== this.statusToken) return;
     if (updated.lastError) {
       this.importStatus = `Feed added, but the direct fetch failed: ${updated.lastError.message}`;
+      this.announce("alert", this.importStatus);
     } else {
       this.importStatus = "Feed added.";
+      this.announce("status", this.importStatus);
     }
   }
 
@@ -1051,6 +1097,7 @@ export class IkApp extends IkElement {
       ]
         .filter(Boolean)
         .join(" · ");
+      this.announce("status", this.importStatus);
       return;
     }
 
@@ -1080,6 +1127,7 @@ export class IkApp extends IkElement {
     ]
       .filter(Boolean)
       .join(" · ");
+    this.announce(failed > 0 ? "alert" : "status", this.importStatus);
   }
 
   private onRefresh = (): void => {
@@ -1088,12 +1136,31 @@ export class IkApp extends IkElement {
 
   private onRefreshFeed = (event: CustomEvent<string>): void => {
     const feed = this.feeds.find((item) => item.id === event.detail);
-    if (feed) void this.refreshFeed(feed);
+    if (!feed) return;
+    void this.refreshFeed(feed).then((updated) => {
+      if (updated.lastError) {
+        this.announce(
+          "alert",
+          `${feed.title} could not refresh: ${updated.lastError.message}`,
+        );
+      } else {
+        this.announce("status", `${feed.title} updated.`);
+      }
+    });
   };
 
   private onRetryFailed = (): void => {
     const failed = this.feeds.filter((feed) => feed.lastError);
-    if (failed.length > 0) void this.refreshMany(failed);
+    if (failed.length === 0) return;
+    void this.refreshMany(failed).then(() => {
+      const remaining = this.feeds.filter((feed) => feed.lastError).length;
+      this.announce(
+        remaining > 0 ? "alert" : "status",
+        remaining > 0
+          ? `${remaining} feeds still failing.`
+          : "Failed feeds refreshed.",
+      );
+    });
   };
 
   private onRemoveFeed = (event: CustomEvent<string>): void => {
@@ -1117,7 +1184,17 @@ export class IkApp extends IkElement {
 
   private async refreshAll(): Promise<void> {
     if (this.feeds.length === 0) return;
+    const token = ++this.statusToken;
+    const total = this.feeds.length;
     await this.refreshMany(this.feeds);
+    if (token !== this.statusToken) return;
+    const failed = this.feeds.filter((feed) => feed.lastError).length;
+    this.announce(
+      failed > 0 ? "alert" : "status",
+      failed > 0
+        ? `Refreshed ${total} feeds; ${failed} failed.`
+        : `Refreshed ${total} feeds.`,
+    );
   }
 
   private async refreshMany(feeds: Feed[]): Promise<void> {

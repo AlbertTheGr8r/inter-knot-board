@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Feed } from "../data/types";
 import { IkSources } from "./ik-sources";
 
@@ -148,6 +148,36 @@ describe("IkSources removal confirmation", () => {
     await sources.updateComplete;
 
     expect(removals).toBe(1);
+    sources.remove();
+  });
+});
+
+describe("IkSources announcements", () => {
+  it("announces an unreadable OPML file", async () => {
+    const sources = new IkSources();
+    document.body.append(sources);
+    await sources.updateComplete;
+
+    const announced: Array<{ kind: string; message: string }> = [];
+    sources.addEventListener("ik-announce", (event) => {
+      announced.push(
+        (event as CustomEvent<{ kind: string; message: string }>).detail,
+      );
+    });
+
+    const input = sources.querySelector<HTMLInputElement>("#ik-opml-input");
+    const file = new File(["not opml"], "bad.opml", { type: "text/xml" });
+    Object.defineProperty(input, "files", {
+      value: [file],
+      configurable: true,
+    });
+    input?.dispatchEvent(new Event("change"));
+
+    await vi.waitFor(() => expect(announced).toHaveLength(1));
+    expect(announced[0]).toEqual({
+      kind: "alert",
+      message: "The OPML file is not valid XML.",
+    });
     sources.remove();
   });
 });

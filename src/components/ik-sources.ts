@@ -121,23 +121,17 @@ export class IkSources extends IkElement {
 
         ${
           this.addError
-            ? html`<p class="ik-source-message is-error" role="alert">
-                ${this.addError}
-              </p>`
+            ? html`<p class="ik-source-message is-error">${this.addError}</p>`
             : nothing
         }
         ${
           this.fileError
-            ? html`<p class="ik-source-message is-error" role="alert">
-                ${this.fileError}
-              </p>`
+            ? html`<p class="ik-source-message is-error">${this.fileError}</p>`
             : nothing
         }
         ${
           this.importStatus
-            ? html`<p class="ik-source-message" role="status">
-                ${this.importStatus}
-              </p>`
+            ? html`<p class="ik-source-message">${this.importStatus}</p>`
             : nothing
         }
         ${
@@ -384,6 +378,13 @@ export class IkSources extends IkElement {
         error instanceof Error
           ? error.message
           : "The OPML file could not be read.";
+      this.dispatchEvent(
+        new CustomEvent("ik-announce", {
+          detail: { kind: "alert", message: this.fileError },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     }
   }
 
