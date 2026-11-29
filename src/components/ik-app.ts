@@ -1009,9 +1009,19 @@ export class IkApp extends IkElement {
   private persistState(): void {
     const feeds = this.feeds;
     const cache = this.cache;
-    const write = this.persistChain
-      .then(() => Promise.all([saveFeeds(feeds), saveArticleCache(cache)]))
-      .then(() => undefined);
+    const write = this.persistChain.then(async () => {
+      // Wait for both siblings; Promise.all would settle the queue while the
+      // other write is still in flight.
+      const results = await Promise.allSettled([
+        saveFeeds(feeds),
+        saveArticleCache(cache),
+      ]);
+      const failed = results.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === "rejected",
+      );
+      if (failed) throw failed.reason;
+    });
     this.persistChain = write.catch(() => undefined);
     void write.then(
       () => this.clearWriteError("state"),

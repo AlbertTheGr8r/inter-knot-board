@@ -7,6 +7,8 @@ import {
   applyReadingState,
   emptyReadingState,
   flattenCache,
+  saveArticleCache,
+  saveFeeds,
   saveReadingState,
 } from "../lib/feed/store";
 import { saveJournal } from "../lib/journal-store";
@@ -14,7 +16,12 @@ import { IkApp } from "./ik-app";
 
 vi.mock("../lib/feed/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/feed/store")>();
-  return { ...actual, saveReadingState: vi.fn(async () => {}) };
+  return {
+    ...actual,
+    saveReadingState: vi.fn(async () => {}),
+    saveFeeds: vi.fn(async () => {}),
+    saveArticleCache: vi.fn(async () => {}),
+  };
 });
 vi.mock("../lib/journal-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/journal-store")>();
@@ -24,6 +31,8 @@ vi.mock("../lib/journal-store", async (importOriginal) => {
 beforeEach(() => {
   vi.mocked(saveReadingState).mockReset().mockResolvedValue(undefined);
   vi.mocked(saveJournal).mockReset().mockResolvedValue(undefined);
+  vi.mocked(saveFeeds).mockReset().mockResolvedValue(undefined);
+  vi.mocked(saveArticleCache).mockReset().mockResolvedValue(undefined);
 });
 
 Object.defineProperty(window, "matchMedia", {
@@ -80,6 +89,7 @@ interface TestApp {
   readingChain: Promise<void>;
   persistChain: Promise<void>;
   journalWrite: Promise<void> | null;
+  persistState: () => void;
   deleteJournalFromDialog: (detail: {
     entryId: string;
     operationId: string;
@@ -498,5 +508,57 @@ describe("Journal deletion writes", () => {
 
     expect(saved).toBe(true);
     expect(app.journalEntries).toHaveLength(0);
+  });
+});
+
+describe("feed-state writes", () => {
+  it("waits for both siblings when one rejects", async () => {
+    const app = new IkApp() as unknown as TestApp;
+
+    let releaseCache!: () => void;
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("disk"));
+    vi.mocked(saveArticleCache).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseCache = resolve;
+        }),
+    );
+
+    app.persistState();
+
+    let settled = false;
+    const chain = app.persistChain.then(() => {
+      settled = true;
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    releaseCache();
+    await chain;
+    expect(settled).toBe(true);
+  });
+
+  it("flushes after a rejected chain without leaking a rejection", async () => {
+    const app = new IkApp() as unknown as TestApp;
+
+    app.readingChain = Promise.reject(new Error("disk"));
+    let releaseJournal!: () => void;
+    app.journalWrite = new Promise<void>((resolve) => {
+      releaseJournal = resolve;
+    });
+
+    let flushed = false;
+    const flush = app.flushWrites().then(() => {
+      flushed = true;
+    });
+
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+
+    releaseJournal();
+    await flush;
+    expect(flushed).toBe(true);
   });
 });
