@@ -90,19 +90,60 @@ async function openBoard(page: Page): Promise<void> {
     .toBeGreaterThan(0);
 }
 
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
+async function boardUpdate(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    interface Updatable {
+      updateComplete: Promise<unknown>;
+    }
+
+    const app = document.querySelector("ik-app");
+    if (!app) throw new Error("ik-app is missing");
+    await (app as unknown as Updatable).updateComplete;
+
+    const board = document.querySelector("ik-board");
+    await (board as unknown as Updatable | null)?.updateComplete;
+  });
+}
+
 async function chooseScope(page: Page, label: string): Promise<void> {
   await page.locator(".ik-filter__button").click();
-  await page
+  const option = page
     .locator(".ik-filter__scope button")
     .filter({ hasText: label })
-    .first()
-    .click();
-  await page.waitForTimeout(250);
+    .first();
+  await option.click();
+  await expect(option).toHaveAttribute("aria-pressed", "true");
+  await boardUpdate(page);
 }
 
 async function closePost(page: Page): Promise<void> {
   await page.locator(".ik-post__close").click();
   await expect(page.locator(".ik-post")).toBeHidden({ timeout: 5_000 });
+}
+
+function cardById(page: Page, id: string) {
+  return page
+    .locator("ik-card")
+    .filter({ has: page.locator(`.ik-card[data-article-id="${id}"]`) });
+}
+
+async function articleIdOf(page: Page, host = "first"): Promise<string> {
+  const id = await page
+    .locator("ik-card")
+    .first()
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!id) throw new Error(`the ${host} card has no article id`);
+  return id;
 }
 
 async function focusedCardId(page: Page): Promise<string | null> {
@@ -115,11 +156,9 @@ async function focusedCardId(page: Page): Promise<string | null> {
   });
 }
 
-async function openCount(page: Page): Promise<number> {
-  return page.evaluate(() => (window as { __opens?: number }).__opens ?? 0);
-}
-
-test("#13 opens a History post once", async ({ page }) => {
+test("#13 opens a History post once and records one reading write", async ({
+  page,
+}) => {
   await openBoard(page);
   await page.locator("ik-card").first().locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
@@ -129,23 +168,45 @@ test("#13 opens a History post once", async ({ page }) => {
   await expect(page.locator(".ik-history-row")).toHaveCount(1);
 
   await page.evaluate(() => {
+    const app = document.querySelector("ik-app");
     const dialog = customElements.get("ik-post-dialog");
+    if (!app) throw new Error("ik-app is missing");
     if (!dialog) throw new Error("ik-post-dialog is not defined");
-    const target = window as { __opens?: number };
-    target.__opens = 0;
-    const original = dialog.prototype.open;
-    dialog.prototype.open = function (
-      this: HTMLElement,
-      ...args: Parameters<typeof original>
-    ) {
-      target.__opens = (target.__opens ?? 0) + 1;
-      return original.apply(this, args);
+
+    const counters = { opens: 0, marked: 0, persisted: 0 };
+    (window as unknown as { __counts: typeof counters }).__counts = counters;
+
+    const wrap = (
+      target: object,
+      name: string,
+      key: keyof typeof counters,
+    ): void => {
+      const original = (target as Record<string, unknown>)[name];
+      if (typeof original !== "function") {
+        throw new Error(`${name} is not callable`);
+      }
+      (target as Record<string, unknown>)[name] = function (
+        this: unknown,
+        ...args: unknown[]
+      ) {
+        counters[key] += 1;
+        return original.apply(this, args);
+      };
     };
+
+    wrap(dialog.prototype, "open", "opens");
+    wrap(app, "markOpened", "marked");
+    wrap(app, "persistReading", "persisted");
   });
 
   await page.locator(".ik-history-row").first().click();
   await expect(page.locator(".ik-post")).toBeVisible();
-  await expect.poll(() => openCount(page)).toBe(1);
+  await settleFrames(page);
+
+  const counts = await page.evaluate(
+    () => (window as unknown as { __counts: unknown }).__counts,
+  );
+  expect(counts).toEqual({ opens: 1, marked: 1, persisted: 1 });
 });
 
 test("#14 keeps the opened Unread card mounted and focused", async ({
@@ -155,31 +216,24 @@ test("#14 keeps the opened Unread card mounted and focused", async ({
   await chooseScope(page, "Unread");
 
   const before = await page.locator("ik-card").count();
-  const host = page.locator("ik-card").first();
-  const id = await host.locator(".ik-card").getAttribute("data-article-id");
-  expect(id).toBeTruthy();
+  const id = await articleIdOf(page);
+  const card = cardById(page, id);
+  await expect(card).toHaveCount(1);
 
-  await host.locator(".ik-card").click();
+  await card.locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
   await expect(page.locator("ik-card")).toHaveCount(before);
-  await expect(page.locator(`.ik-card[data-article-id="${id}"]`)).toHaveCount(
-    1,
-  );
   await expect(
     page.locator(`.ik-card[data-article-id="${id}"]`),
   ).toHaveAttribute("data-read", "true");
 
   await closePost(page);
-  await expect(page.locator(`.ik-card[data-article-id="${id}"]`)).toHaveCount(
-    1,
-  );
+  await expect(card).toHaveCount(1);
   await expect.poll(() => focusedCardId(page)).toBe(id);
 
   await chooseScope(page, "All");
   await chooseScope(page, "Unread");
-  await expect(page.locator(`.ik-card[data-article-id="${id}"]`)).toHaveCount(
-    0,
-  );
+  await expect(card).toHaveCount(0);
   await expect(page.locator("ik-card")).toHaveCount(before - 1);
 });
 
@@ -188,16 +242,17 @@ test("#14 retains the opened card through a refresh", async ({ page }) => {
   await chooseScope(page, "Unread");
 
   const before = await page.locator("ik-card").count();
-  const host = page.locator("ik-card").first();
-  const id = await host.locator(".ik-card").getAttribute("data-article-id");
-  expect(id).toBeTruthy();
+  const id = await articleIdOf(page);
+  const card = cardById(page, id);
+  await expect(card).toHaveCount(1);
 
-  await host.locator(".ik-card").click();
+  await card.locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
-  const beforeBox = await host.boundingBox();
+  const beforeBox = await card.boundingBox();
+  expect(beforeBox).not.toBeNull();
 
   const state = await page.evaluate((articleId) => {
-    const app = document.querySelector("ik-app") as {
+    const app = document.querySelector("ik-app") as unknown as {
       articles: Array<{ id: string; feedId: string }>;
       cache: Record<string, Array<{ id: string }>>;
       graceClearPending: boolean;
@@ -216,9 +271,9 @@ test("#14 retains the opened card through a refresh", async ({ page }) => {
   }, id);
 
   expect(state).toEqual({ pending: true, retained: true });
-  await page.waitForTimeout(250);
+  await boardUpdate(page);
 
-  const afterBox = await host.boundingBox();
+  const afterBox = await card.boundingBox();
   expect(afterBox).not.toBeNull();
   expect(Math.abs((afterBox?.x ?? 0) - (beforeBox?.x ?? 0))).toBeLessThan(1);
   expect(Math.abs((afterBox?.y ?? 0) - (beforeBox?.y ?? 0))).toBeLessThan(1);
@@ -228,16 +283,11 @@ test("#14 retains the opened card through a refresh", async ({ page }) => {
   expect(
     Math.abs((afterBox?.height ?? 0) - (beforeBox?.height ?? 0)),
   ).toBeLessThan(1);
-  await expect(page.locator(`.ik-card[data-article-id="${id}"]`)).toHaveCount(
-    1,
-  );
+  await expect(card).toHaveCount(1);
   await expect(page.locator("ik-card")).toHaveCount(before);
 
   await closePost(page);
-  await page.waitForTimeout(300);
-  await expect(page.locator(`.ik-card[data-article-id="${id}"]`)).toHaveCount(
-    0,
-  );
+  await expect(card).toHaveCount(0);
   await expect
     .poll(() =>
       page.evaluate(
@@ -272,11 +322,10 @@ test("#15 opens and closes the post and Proxy dialogs", async ({ page }) => {
 test("read state updates immediately", async ({ page }) => {
   await openBoard(page);
 
-  const host = page.locator("ik-card").first();
-  const id = await host.locator(".ik-card").getAttribute("data-article-id");
-  expect(id).toBeTruthy();
+  const id = await articleIdOf(page);
+  const card = cardById(page, id);
 
-  await host.locator(".ik-card").click();
+  await card.locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
   await expect(
     page.locator(`.ik-card[data-article-id="${id}"]`),
