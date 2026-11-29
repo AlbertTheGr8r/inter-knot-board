@@ -83,7 +83,10 @@ CORS unblocker — a browser extension that rewrites the response headers for on
 site at a time — makes those feeds readable without a server. The app probes once
 per session and points at one when the probe is blocked.
 
-- Scope: approve this site only. Other sites keep the browser's normal rules.
+- Scope: approve the Board site, not the feed's site. The Board makes the
+  cross-origin request; enabling only the feed's origin does nothing. Enabling
+  the Board origin lets the extension rewrite cross-origin responses for every
+  host that page fetches, while other sites keep the browser's normal rules.
 - Trust: the extension can read cross-origin responses for the sites you enable.
   Treat it like any extension with page access.
 - Limits: it changes what this origin may read, not what the server allows, and

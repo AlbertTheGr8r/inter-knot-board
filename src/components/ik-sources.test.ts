@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { Feed } from "../data/types";
 import { IkSources } from "./ik-sources";
 
+vi.mock("../lib/cors-probe", () => ({
+  probeCorsOverride: vi.fn(async () => "blocked"),
+}));
+
 const feed = (overrides: Partial<Feed> = {}): Feed => ({
   id: "f1",
   url: "https://example.com/feed.xml",

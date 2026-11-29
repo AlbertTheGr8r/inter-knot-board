@@ -1,54 +1,25 @@
 const PROBE_URL = "https://example.com/";
-const STORAGE_KEY = "ik-cors-probe";
-const TTL_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 4000;
 
-export type CorsProbe = "blocked" | "readable";
+export type CorsProbe = "blocked" | "readable" | "unknown";
 
-interface CachedProbe {
-  value: CorsProbe;
-  at: number;
+let cached: CorsProbe | null = null;
+let inFlight: Promise<CorsProbe> | null = null;
+
+/** Clears the per-page-load result. Exposed for tests and manual re-checks. */
+export function resetCorsProbe(): void {
+  cached = null;
+  inFlight = null;
 }
 
-function readCache(): CorsProbe | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedProbe;
-    if (parsed.value !== "blocked" && parsed.value !== "readable") return null;
-    if (!Number.isFinite(parsed.at) || Date.now() - parsed.at > TTL_MS) {
-      return null;
-    }
-    return parsed.value;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(value: CorsProbe): void {
-  try {
-    sessionStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ value, at: Date.now() }),
-    );
-  } catch {
-    // Storage can be unavailable; the probe still answers for this session.
-  }
-}
-
-/**
- * A cross-origin HEAD to a host that never sends CORS headers. A successful
- * read means something, usually a per-site extension, is overriding CORS for
- * this origin. No feed data or identifiers are sent.
- */
-export async function probeCorsOverride(): Promise<CorsProbe> {
+async function read(): Promise<CorsProbe> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return "blocked";
+    return "unknown";
   }
 
-  const cached = readCache();
-  if (cached) return cached;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-  let value: CorsProbe = "blocked";
   try {
     await fetch(PROBE_URL, {
       method: "HEAD",
@@ -56,12 +27,38 @@ export async function probeCorsOverride(): Promise<CorsProbe> {
       credentials: "omit",
       cache: "no-store",
       referrerPolicy: "no-referrer",
+      signal: controller.signal,
     });
-    value = "readable";
+    return "readable";
   } catch {
-    value = "blocked";
+    // An aborted probe says nothing about CORS; a rejected read is the signal.
+    return controller.signal.aborted ? "unknown" : "blocked";
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  writeCache(value);
-  return value;
+/**
+ * A cross-origin HEAD to a host that never sends CORS headers. A successful
+ * read means something, usually a per-site extension, is overriding CORS for
+ * this origin. No feed data or identifiers are sent. The result is kept for
+ * the page load; unknown answers are retried on the next call.
+ */
+export async function probeCorsOverride(): Promise<CorsProbe> {
+  if (cached) return cached;
+  if (inFlight) return inFlight;
+
+  inFlight = read().then(
+    (value) => {
+      if (value !== "unknown") cached = value;
+      return value;
+    },
+    () => "unknown",
+  );
+
+  try {
+    return await inFlight;
+  } finally {
+    inFlight = null;
+  }
 }

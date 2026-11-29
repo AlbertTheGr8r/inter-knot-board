@@ -44,7 +44,7 @@ export class IkSources extends IkElement {
   fileError = "";
   pendingRemoveId: string | null = null;
   pendingRemoveFailed = false;
-  corsProbe: CorsProbe | "unknown" = "unknown";
+  corsProbe: CorsProbe = "unknown";
 
   render(): TemplateResult {
     const failed = this.feeds.filter((feed) => feed.lastError);
@@ -135,7 +135,9 @@ export class IkSources extends IkElement {
                     rel="noreferrer"
                     >CORS Unblocker by HomieLab</a
                   >
-                  can make them work; enable it for this site.
+                  can make them work. Enable it for this Board site, not the
+                  feed site; the Board is what makes the request, and other
+                  sites keep their normal rules.
                 </p>
               `
             : nothing
@@ -227,7 +229,9 @@ export class IkSources extends IkElement {
     `;
   }
 
-  protected firstUpdated(): void {
+  /** Called when Sources is opened; the panel is mounted the whole time. */
+  probeCors(): void {
+    if (this.corsProbe !== "unknown") return;
     void probeCorsOverride().then((value) => {
       this.corsProbe = value;
     });

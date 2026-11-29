@@ -186,6 +186,12 @@ export class IkApp extends IkElement {
     void this.bootstrap();
   }
 
+  protected updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("section") && this.section === "sources") {
+      this.querySelector<IkSources>("ik-sources")?.probeCors();
+    }
+  }
+
   disconnectedCallback(): void {
     document.removeEventListener("click", this.onDocumentClick);
     document.removeEventListener("keydown", this.onDocumentKeydown);
