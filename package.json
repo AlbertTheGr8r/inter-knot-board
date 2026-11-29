@@ -20,6 +20,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "typecheck:e2e": "tsc -p tsconfig.e2e.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "tsc --noEmit && vitest run && vite build"
