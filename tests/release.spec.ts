@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const FIXTURE_ORIGIN = "https://fixtures.test";
 const FEED_URL = `${FIXTURE_ORIGIN}/feed.xml`;
+const SECOND_FEED_URL = `${FIXTURE_ORIGIN}/second.xml`;
 const ICON_FEED_URL = `${FIXTURE_ORIGIN}/feed-icon.xml`;
 const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
@@ -1597,6 +1598,151 @@ test("keeps a source avatar URL when compression fails", async ({ page }) => {
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveAttribute("src", REMOTE_AVATAR_URL);
+});
+
+test("reverts a source avatar when the feed write fails and retries", async ({
+  page,
+}) => {
+  await addSingleFeed(page, FEED_URL);
+
+  await page.evaluate(() => {
+    const proto = IDBObjectStore.prototype as unknown as {
+      put: (...args: unknown[]) => IDBRequest;
+    };
+    const original = proto.put;
+    (window as unknown as { __ikFailFeedWrites?: boolean }).__ikFailFeedWrites =
+      true;
+    proto.put = function (
+      this: IDBObjectStore,
+      ...args: unknown[]
+    ): IDBRequest {
+      const flag = (window as unknown as { __ikFailFeedWrites?: boolean })
+        .__ikFailFeedWrites;
+      if (flag && this.name === "feeds") {
+        throw new DOMException(
+          "The quota has been exceeded.",
+          "QuotaExceededError",
+        );
+      }
+      return original.apply(this, args);
+    };
+  });
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__error")).toContainText(
+    "The quota has been exceeded.",
+  );
+  await expect(page.locator(".ik-live--alert")).toContainText(
+    "Feed data could not be saved.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveCount(0);
+
+  await page.evaluate(() => {
+    (window as unknown as { __ikFailFeedWrites?: boolean }).__ikFailFeedWrites =
+      false;
+  });
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+});
+
+test("ignores a source avatar result after switching editors", async ({
+  page,
+}) => {
+  await addSingleFeed(page, FEED_URL);
+  await page.fill("#ik-feed-url", SECOND_FEED_URL);
+  await page.getByRole("button", { name: "Add feed" }).click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(2, {
+    timeout: 15_000,
+  });
+
+  let unblock: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route(REMOTE_AVATAR_URL, async (route) => {
+    await gate;
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      path: ICON_PNG,
+    });
+  });
+
+  await page.locator(".ik-source-card__avatar").nth(0).click();
+  await page.fill('input[id^="ik-avatar-url-"]', REMOTE_AVATAR_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  // Switch editors before the first probe resolves.
+  await page.locator(".ik-source-card__avatar").nth(1).click();
+  unblock();
+  await settleFrames(page);
+  await settleFrames(page);
+
+  await expect(page.locator(".ik-source-avatar__status")).toHaveCount(0);
+  await expect(page.locator(".ik-source-avatar__error")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          document.querySelector("ik-app") as unknown as {
+            feeds?: Array<{ customIcon?: string }>;
+          } | null
+        )?.feeds?.map((feed) => feed.customIcon ?? null),
+      ),
+    )
+    .toEqual([null, null]);
+});
+
+test("ignores a photo result after closing Proxy", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__avatar-edit").click();
+
+  let unblock: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route(REMOTE_AVATAR_URL, async (route) => {
+    await gate;
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      path: ICON_PNG,
+    });
+  });
+
+  await page.fill("#ik-profile-photo-url", REMOTE_AVATAR_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  await page.getByRole("button", { name: "Close Proxy menu" }).click();
+  await expect(page.locator(".ik-proxy")).toBeHidden();
+  await page.locator(".ik-profile").click();
+  await expect(page.locator(".ik-proxy")).toBeVisible();
+  unblock();
+  await settleFrames(page);
+  await settleFrames(page);
+
+  await page.locator(".ik-proxy__avatar-edit").click();
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveCount(0);
+  await expect(page.locator(".ik-proxy__photo-error")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          JSON.parse(localStorage.getItem("ik.profile.v1") ?? "{}") as {
+            avatar?: string;
+          }
+        ).avatar,
+    ),
+  ).toBeUndefined();
 });
 
 test("edits the local name in place and the photo from the header avatar", async ({
