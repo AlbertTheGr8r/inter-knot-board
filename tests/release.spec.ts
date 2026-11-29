@@ -9,6 +9,10 @@ const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
 const REMOTE_AVATAR_URL = "https://remote.test/avatar.png";
+const YOUTUBE_FEED_URL =
+  "https://www.youtube.com/feeds/videos.xml?channel_id=UCtest";
+const YOUTUBE_ICON_URL =
+  "https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png";
 const FEED_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed.xml", import.meta.url)),
   "utf8",
@@ -19,6 +23,10 @@ const ICON_XML = readFileSync(
 );
 const WORDMARK_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed-wordmark.xml", import.meta.url)),
+  "utf8",
+);
+const YOUTUBE_XML = readFileSync(
+  fileURLToPath(new URL("./fixtures/feed-youtube.xml", import.meta.url)),
   "utf8",
 );
 const COVER_PNG = fileURLToPath(
@@ -148,6 +156,32 @@ async function installRoutes(
         await route.fulfill({ status: 404, body: "" });
         return;
       }
+    }
+
+    if (
+      url.origin === "https://www.youtube.com" &&
+      url.pathname === "/feeds/videos.xml"
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/atom+xml",
+        headers: { "access-control-allow-origin": "*" },
+        body: YOUTUBE_XML,
+      });
+      return;
+    }
+
+    if (
+      url.origin === "https://www.gstatic.com" &&
+      url.pathname === "/youtube/img/branding/favicon/favicon_144x144_v2.png"
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        headers: { "access-control-allow-origin": "*" },
+        path: ICON_PNG,
+      });
+      return;
     }
 
     // The probe is an image request; the compression fetch is not. Fail the
@@ -996,6 +1030,20 @@ test("uses a declared feed icon for sources, cards, and the post", async ({
     "src",
     ICON_URL,
   );
+});
+
+test("uses YouTube's high-resolution platform icon", async ({ page }) => {
+  await addSingleFeed(page, YOUTUBE_FEED_URL);
+
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", YOUTUBE_ICON_URL);
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(page.locator("ik-card")).toHaveCount(1);
+  await expect(
+    page.locator("ik-card .ik-avatar--card .ik-avatar__image"),
+  ).toHaveAttribute("src", YOUTUBE_ICON_URL);
 });
 
 test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
