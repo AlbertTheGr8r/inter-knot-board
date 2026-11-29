@@ -53,6 +53,8 @@ export class IkPostDialog extends IkElement {
     journalComposerOpen: { state: true },
     pendingDeleteId: { state: true },
     discardConfirm: { state: true },
+    journalSaving: { state: true },
+    journalError: { state: true },
     mediaCanScrollUp: { state: true },
     mediaCanScrollDown: { state: true },
     contentOverflow: { state: true },
@@ -68,6 +70,8 @@ export class IkPostDialog extends IkElement {
   journalComposerOpen = false;
   pendingDeleteId: string | null = null;
   discardConfirm = false;
+  journalSaving = false;
+  journalError = "";
   mediaCanScrollUp = false;
   mediaCanScrollDown = false;
   /** null until the clamped content has been measured. */
@@ -140,6 +144,8 @@ export class IkPostDialog extends IkElement {
     this.journalComposerOpen = false;
     this.pendingDeleteId = null;
     this.discardConfirm = false;
+    this.journalSaving = false;
+    this.journalError = "";
     this.mediaCanScrollUp = false;
     this.mediaCanScrollDown = false;
     this.contentOverflow = null;
@@ -672,6 +678,11 @@ export class IkPostDialog extends IkElement {
           @input=${this.onJournalInput}
         ></textarea>
         ${
+          this.journalError
+            ? html`<p class="ik-post__composer-error">${this.journalError}</p>`
+            : nothing
+        }
+        ${
           this.discardConfirm
             ? html`
                 <div class="ik-post__discard" role="alert">
@@ -709,9 +720,15 @@ export class IkPostDialog extends IkElement {
           <button
             class="ik-post__composer-submit"
             type="submit"
-            ?disabled=${!this.journalDraft.trim()}
+            ?disabled=${!this.journalDraft.trim() || this.journalSaving}
           >
-            Add note
+            ${
+              this.journalSaving
+                ? "Saving…"
+                : this.journalError
+                  ? "Retry"
+                  : "Add note"
+            }
           </button>
         </div>
       </form>
@@ -733,14 +750,35 @@ export class IkPostDialog extends IkElement {
 
   private onJournalInput = (event: Event): void => {
     this.journalDraft = (event.target as HTMLTextAreaElement).value;
+    this.journalError = "";
   };
+
+  /** The app persisted the draft; close the composer. */
+  notifyJournalSaved(): void {
+    this.journalSaving = false;
+    this.journalError = "";
+    this.journalDraft = "";
+    this.journalComposerOpen = false;
+    void this.updateComplete.then(() => {
+      const scroller = this.querySelector<HTMLElement>(".ik-post__rail-scroll");
+      scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+    });
+  }
+
+  /** The app rejected the write; keep the draft for another try. */
+  notifyJournalFailed(message: string): void {
+    this.journalSaving = false;
+    this.journalError = message;
+  }
 
   private addJournal = (event: Event): void => {
     event.preventDefault();
-    if (!this.article) return;
+    if (!this.article || this.journalSaving) return;
     const body = this.journalDraft.trim();
     if (!body) return;
 
+    this.journalError = "";
+    this.journalSaving = true;
     this.dispatchEvent(
       new CustomEvent("ik-journal-add", {
         detail: { articleId: this.article.id, body },
@@ -748,17 +786,13 @@ export class IkPostDialog extends IkElement {
         composed: true,
       }),
     );
-    this.journalDraft = "";
-    void this.updateComplete.then(() => {
-      const scroller = this.querySelector<HTMLElement>(".ik-post__rail-scroll");
-      scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
-      this.querySelector<HTMLTextAreaElement>("#ik-journal-entry")?.focus();
-    });
   };
 
   private cancelJournal = (): void => {
     this.journalDraft = "";
     this.journalComposerOpen = false;
+    this.journalSaving = false;
+    this.journalError = "";
   };
 
   private askDeleteJournal = (id: string): void => {
@@ -955,6 +989,8 @@ export class IkPostDialog extends IkElement {
       this.discardConfirm = false;
       this.journalDraft = "";
       this.journalComposerOpen = false;
+      this.journalSaving = false;
+      this.journalError = "";
       this.dispatchEvent(
         new CustomEvent("ik-post-closed", {
           bubbles: true,

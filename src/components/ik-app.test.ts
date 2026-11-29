@@ -1,14 +1,25 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import type { Article } from "../data/types";
+import { describe, expect, it, vi } from "vitest";
+import type { Article, JournalEntry } from "../data/types";
 import type { Scope } from "../lib/article-filter";
 import type { ArticleCache, ReadingState } from "../lib/feed/store";
 import {
   applyReadingState,
   emptyReadingState,
   flattenCache,
+  saveReadingState,
 } from "../lib/feed/store";
+import { saveJournal } from "../lib/journal-store";
 import { IkApp } from "./ik-app";
+
+vi.mock("../lib/feed/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/feed/store")>();
+  return { ...actual, saveReadingState: vi.fn(async () => {}) };
+});
+vi.mock("../lib/journal-store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/journal-store")>();
+  return { ...actual, saveJournal: vi.fn(async () => {}) };
+});
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,
@@ -52,6 +63,13 @@ interface TestApp {
   setScope: (scope: Scope) => void;
   setSource: (source: string | null) => void;
   onSectionChange: (event: Event) => void;
+  journalEntries: JournalEntry[];
+  writeError: { kind: string; message: string } | null;
+  addJournalFromDialog: (detail: {
+    articleId: string;
+    body: string;
+  }) => Promise<boolean>;
+  retryWrite: () => void;
 }
 
 const article = (
@@ -297,5 +315,52 @@ describe("grace card during a refresh", () => {
     expect(app.graceId).toBeNull();
     expect(app.graceClearPending).toBe(false);
     expect(app.articles.map((item) => item.id)).toEqual(["b"]);
+  });
+});
+
+describe("write failures", () => {
+  it("rolls back a Journal entry when the write fails", async () => {
+    const app = new IkApp() as unknown as TestApp;
+    app.articles = [article("a", "2026-01-01")];
+    app.journalEntries = [];
+
+    vi.mocked(saveJournal).mockRejectedValueOnce(new Error("disk"));
+
+    const saved = await app.addJournalFromDialog({
+      articleId: "a",
+      body: "note",
+    });
+
+    expect(saved).toBe(false);
+    expect(app.journalEntries).toHaveLength(0);
+    expect(app.writeError).toBeNull();
+
+    vi.mocked(saveJournal).mockResolvedValueOnce();
+    const retried = await app.addJournalFromDialog({
+      articleId: "a",
+      body: "note",
+    });
+
+    expect(retried).toBe(true);
+    expect(app.journalEntries).toHaveLength(1);
+  });
+
+  it("surfaces a reading-state write failure and retries", async () => {
+    const app = new IkApp() as unknown as TestApp;
+    app.articles = [article("a", "2026-01-01")];
+
+    vi.mocked(saveReadingState).mockRejectedValueOnce(new Error("disk"));
+    app.markOpened(app.articles[0]!);
+
+    await vi.waitFor(() => {
+      expect(app.writeError?.kind).toBe("reading");
+    });
+
+    vi.mocked(saveReadingState).mockResolvedValueOnce();
+    app.retryWrite();
+
+    await vi.waitFor(() => {
+      expect(app.writeError).toBeNull();
+    });
   });
 });

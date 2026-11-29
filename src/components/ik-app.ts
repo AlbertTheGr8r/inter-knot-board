@@ -98,6 +98,8 @@ const SCOPE_OPTIONS: ScopeOption[] = [
   { value: "journal", label: "Journal" },
 ];
 
+type WriteKind = "reading" | "state" | "journal";
+
 export class IkApp extends IkElement {
   static properties = {
     feeds: { state: true },
@@ -111,6 +113,7 @@ export class IkApp extends IkElement {
     addError: { state: true },
     liveStatus: { state: true },
     liveAlert: { state: true },
+    writeError: { state: true },
     section: { state: true },
     scope: { state: true },
     sourceFilter: { state: true },
@@ -134,6 +137,7 @@ export class IkApp extends IkElement {
   addError: string | null = null;
   liveStatus = "";
   liveAlert = "";
+  writeError: { kind: WriteKind; message: string } | null = null;
   section: Section = "board";
   scope: Scope = "all";
   sourceFilter: string | null = null;
@@ -197,6 +201,21 @@ export class IkApp extends IkElement {
 
     return html`
       <a class="ik-skip" href="#board">Skip to board</a>
+
+      ${
+        this.writeError
+          ? html`
+              <div
+                class="ik-write-error"
+                role="group"
+                aria-label="Save problem"
+              >
+                <span>${this.writeError.message}</span>
+                <button type="button" @click=${this.retryWrite}>Retry</button>
+              </div>
+            `
+          : nothing
+      }
 
       <ui-tabs
         .value=${this.section}
@@ -896,9 +915,12 @@ export class IkApp extends IkElement {
 
   private persistReading(): void {
     const state = this.reading;
-    this.readingChain = this.readingChain
-      .then(() => saveReadingState(state))
-      .catch(() => undefined);
+    const write = this.readingChain.then(() => saveReadingState(state));
+    this.readingChain = write.catch(() => undefined);
+    void write.then(
+      () => this.clearWriteError("reading"),
+      () => this.failWrite("reading", "Reading state could not be saved."),
+    );
   }
 
   /**
@@ -964,10 +986,14 @@ export class IkApp extends IkElement {
   private persistState(): void {
     const feeds = this.feeds;
     const cache = this.cache;
-    this.persistChain = this.persistChain
+    const write = this.persistChain
       .then(() => Promise.all([saveFeeds(feeds), saveArticleCache(cache)]))
-      .then(() => undefined)
-      .catch(() => undefined);
+      .then(() => undefined);
+    this.persistChain = write.catch(() => undefined);
+    void write.then(
+      () => this.clearWriteError("state"),
+      () => this.failWrite("state", "Feed data could not be saved."),
+    );
   }
 
   private createFeed(seed: FeedSeed): Feed | null {
@@ -1006,6 +1032,23 @@ export class IkApp extends IkElement {
     this.addError = message;
     this.announce("alert", message);
   }
+
+  private failWrite(kind: WriteKind, message: string): void {
+    this.writeError = { kind, message };
+    this.announce("alert", message);
+  }
+
+  private clearWriteError(kind: WriteKind): void {
+    if (this.writeError?.kind === kind) this.writeError = null;
+  }
+
+  private retryWrite = (): void => {
+    const kind = this.writeError?.kind;
+    if (!kind) return;
+    if (kind === "reading") this.persistReading();
+    else if (kind === "state") this.persistState();
+    else this.persistJournal(this.journalEntries);
+  };
 
   private onAddFeed = (event: CustomEvent<string>): void => {
     void this.addFeed(event.detail);
@@ -1320,24 +1363,59 @@ export class IkApp extends IkElement {
   private onJournalAdd = (
     event: CustomEvent<{ articleId: string; body: string }>,
   ): void => {
-    const article = this.articles.find(
-      (item) => item.id === event.detail.articleId,
-    );
-    if (!article) return;
+    void this.addJournalFromDialog(event.detail);
+  };
+
+  private async addJournalFromDialog(detail: {
+    articleId: string;
+    body: string;
+  }): Promise<boolean> {
+    const article = this.articles.find((item) => item.id === detail.articleId);
+    if (!article) {
+      this.querySelector<IkPostDialog>("ik-post-dialog")?.notifyJournalFailed(
+        "This post is no longer available.",
+      );
+      return false;
+    }
 
     const next = addJournalEntry(this.journalEntries, {
       articleId: article.id,
-      body: event.detail.body.slice(0, JOURNAL_MAX_LENGTH),
+      body: detail.body.slice(0, JOURNAL_MAX_LENGTH),
       articleTitle: article.title,
       feedTitle: article.feedTitle,
       articleLink: article.link,
       articlePublishedAt: article.publishedAt,
     });
-    if (next === this.journalEntries) return;
+    if (next === this.journalEntries) return false;
 
+    const added = next.find(
+      (entry) => !this.journalEntries.some((item) => item.id === entry.id),
+    );
     this.journalEntries = next;
-    this.persistJournal(next);
-  };
+
+    const write = this.journalChain.then(() => saveJournal(next));
+    this.journalChain = write.catch(() => undefined);
+    try {
+      await write;
+      this.clearWriteError("journal");
+      this.querySelector<IkPostDialog>("ik-post-dialog")?.notifyJournalSaved();
+      return true;
+    } catch {
+      if (added) {
+        this.journalEntries = this.journalEntries.filter(
+          (entry) => entry.id !== added.id,
+        );
+      }
+      this.announce(
+        "alert",
+        "Journal note could not be saved. Your draft is still in the composer.",
+      );
+      this.querySelector<IkPostDialog>("ik-post-dialog")?.notifyJournalFailed(
+        "Not saved. Try again.",
+      );
+      return false;
+    }
+  }
 
   private onJournalDelete = (event: CustomEvent<string>): void => {
     const next = removeJournalEntry(this.journalEntries, event.detail);
@@ -1347,9 +1425,12 @@ export class IkApp extends IkElement {
   };
 
   private persistJournal(entries: JournalEntry[]): void {
-    this.journalChain = this.journalChain
-      .then(() => saveJournal(entries))
-      .catch(() => undefined);
+    const write = this.journalChain.then(() => saveJournal(entries));
+    this.journalChain = write.catch(() => undefined);
+    void write.then(
+      () => this.clearWriteError("journal"),
+      () => this.failWrite("journal", "Journal changes could not be saved."),
+    );
   }
 
   private loadMore = (): void => {

@@ -1396,3 +1396,10 @@ ui-dialog-close {
   font-weight: 800;
   cursor: pointer;
 }
+
+.ik-post__composer-error {
+  margin: 0;
+  color: #ff9c86;
+  font-size: 12px;
+  font-weight: 700;
+}
