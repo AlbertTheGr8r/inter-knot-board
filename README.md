@@ -83,6 +83,7 @@ it stays a queue.
   Wordmarks keep their initials; 16px favicons are accepted as a last resort.
   YouTube feeds use a stable 144px platform icon. Each source can also take an
   uploaded image or an image URL; CORS-enabled links are compressed locally.
+  Reset refetches the feed and reapplies the current icon rules.
 - **Local profile.** Edit the display name in place and set a photo from the
   Proxy header. Photos are center-cropped, resized, and stored in this browser;
   the topbar and Journal notes use them.

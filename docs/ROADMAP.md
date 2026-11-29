@@ -102,6 +102,8 @@ In progress; not shipped. The work is still landing on a branch.
   and JSON Feed metadata, gated to square images. Declared artwork keeps the
   32px floor; favicons are allowed down to 16px. YouTube feeds use the stable
   144px gstatic platform icon, not the missing channel avatar.
+- Reset to feed icon refetches the feed and reapplies the current icon rules;
+  older feeds offer it until their stored icon version is current.
 - Per-source custom avatars from an upload or an image URL, with a reset back to
   the feed icon. Uploads are center-cropped and stored locally as WebP.
 - A local display name and photo edited in place in the Proxy header, used by

@@ -25,11 +25,14 @@ Declared artwork is gated to square-ish images at least 32px; favicons are
 allowed down to 16px. YouTube feeds get a stable 144px platform icon from
 gstatic because their feeds carry no channel avatar. The effective icon is
 shared through a `feedAvatars` map so an avatar is not copied into every cached
-article. Readers can override a source with an upload or image URL; uploads are
-center-cropped to 128px WebP and stored on the feed, and CORS-enabled links are
-compressed the same way. A local profile name and photo (uploaded data URL or
-validated remote URL) live in `localStorage`, and the same profile appears in
-the topbar, Proxy header, and Journal notes.
+article. Stored icons carry `Feed.iconVersion`; a mismatch (or a custom image)
+makes Reset active, and reset clears the custom choice, refetches the feed, and
+re-runs discovery under the current rules. Readers can override a source with
+an upload or image URL; uploads are center-cropped to 128px WebP and stored on
+the feed, and CORS-enabled links are compressed the same way. A local profile
+name and photo (uploaded data URL or validated remote URL) live in
+`localStorage`, and the same profile appears in the topbar, Proxy header, and
+Journal notes.
 
 The post dialog chooses two columns by default and a three-column layout when
 comments or journal notes exist. Comments are not populated by RSS yet; the rail
@@ -155,8 +158,8 @@ parser and normalizer do not change.
 
 - `localStorage`: mindful timer and cap, compact density, read-on-scroll
   preference, and the local profile name/avatar.
-- IndexedDB key `ik.feeds.v1`: feed metadata, discovered icon, custom avatar,
-  last fetch, last error.
+- IndexedDB key `ik.feeds.v1`: feed metadata, discovered icon and rules version,
+  custom avatar, last fetch, last error.
 - IndexedDB key `ik.articles.v1`: normalized articles, capped per feed. Saved and
   opened posts are retained beyond the cap.
 - IndexedDB key `ik.reading.v1`: read IDs, starred IDs, and opened timestamps.

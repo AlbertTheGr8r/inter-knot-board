@@ -104,6 +104,13 @@ the stable 144px icon from YouTube's manifest. That is the YouTube platform
 mark, so every YouTube feed shares it; the channel avatar is not in the feed.
 Use a custom source avatar or the v0.3.2 bridge for the real channel image.
 
+Icon rules are versioned. A feed whose stored icon predates the current rules,
+or that has a custom image, offers **Reset to feed icon**. Reset clears the
+custom choice, refetches that feed, and stores the icon with the current rules
+version. That is how older feeds pick up the YouTube override and the 16px
+favicon floor without a special case in the display layer. If the refetch fails,
+the Sources row shows the exact error and reset stays available.
+
 This is not full favicon discovery. A static page cannot read the site's HTML
 cross-origin, so it cannot honour `<link rel="icon">` or `apple-touch-icon`. The
 browser path is limited to the feed metadata and a root `/favicon.ico` guess.
