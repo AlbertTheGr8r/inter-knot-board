@@ -103,6 +103,20 @@ const SCOPE_OPTIONS: ScopeOption[] = [
 
 type WriteKind = "reading" | "state" | "journal";
 
+interface FeedAvatarUpdate {
+  id: string;
+  avatar: string | null;
+  opId?: number;
+  settle?: (result: { ok: boolean; error?: string }) => void;
+}
+
+function withCustomIcon(feed: Feed, customIcon: string | undefined): Feed {
+  const next = { ...feed };
+  if (customIcon) next.customIcon = customIcon;
+  else delete next.customIcon;
+  return next;
+}
+
 export class IkApp extends IkElement {
   static properties = {
     feeds: { state: true },
@@ -1052,7 +1066,7 @@ export class IkApp extends IkElement {
     ]);
   }
 
-  private persistState(): void {
+  private persistState(): Promise<void> {
     const feeds = this.feeds;
     const cache = this.cache;
     const write = this.persistChain.then(async () => {
@@ -1069,10 +1083,17 @@ export class IkApp extends IkElement {
       if (failed) throw failed.reason;
     });
     this.persistChain = write.catch(() => undefined);
-    void write.then(
+    const settled = write.then(
       () => this.clearWriteError("state"),
-      () => this.failWrite("state", "Feed data could not be saved."),
+      (error: unknown) => {
+        this.failWrite("state", "Feed data could not be saved.");
+        throw error;
+      },
     );
+    // Fire-and-forget callers must not produce an unhandled rejection; callers
+    // that await this still receive the failure.
+    void settled.catch(() => undefined);
+    return settled;
   }
 
   private createFeed(seed: FeedSeed): Feed | null {
@@ -1492,29 +1513,46 @@ export class IkApp extends IkElement {
     return icon;
   }
 
-  private onSetFeedAvatar = (
-    event: CustomEvent<{ id: string; avatar: string | null }>,
-  ): void => {
-    const detail = event.detail;
+  private onSetFeedAvatar = (event: CustomEvent<FeedAvatarUpdate>): void => {
+    void this.setFeedAvatar(event.detail);
+  };
+
+  private async setFeedAvatar(detail: FeedAvatarUpdate): Promise<void> {
     if (!detail?.id) return;
 
-    let changed = false;
-    this.feeds = this.feeds.map((feed) => {
-      if (feed.id !== detail.id) return feed;
-      changed = true;
-      const next = { ...feed };
-      if (detail.avatar) next.customIcon = detail.avatar;
-      else delete next.customIcon;
-      return next;
-    });
+    const current = this.feeds.find((feed) => feed.id === detail.id);
+    if (!current) {
+      detail.settle?.({ ok: false, error: "That source no longer exists." });
+      return;
+    }
 
-    if (!changed) return;
-    this.persistState();
-    this.announce(
-      "status",
-      detail.avatar ? "Source avatar updated." : "Source avatar reset.",
+    const previousIcon = current.customIcon;
+    this.feeds = this.feeds.map((feed) =>
+      feed.id === detail.id
+        ? withCustomIcon(feed, detail.avatar ?? undefined)
+        : feed,
     );
-  };
+
+    try {
+      await this.persistState();
+      this.announce(
+        "status",
+        detail.avatar ? "Source avatar updated." : "Source avatar reset.",
+      );
+      detail.settle?.({ ok: true });
+    } catch (error) {
+      this.feeds = this.feeds.map((feed) =>
+        feed.id === detail.id ? withCustomIcon(feed, previousIcon) : feed,
+      );
+      detail.settle?.({
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "The avatar could not be saved.",
+      });
+    }
+  }
 
   private onResetFeedIcon = (event: CustomEvent<string>): void => {
     void this.resetFeedIcon(event.detail);
@@ -1580,8 +1618,25 @@ export class IkApp extends IkElement {
     };
     delete next.customIcon;
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
-    this.persistState();
-    this.announce("status", `${feed.title} icon refreshed.`);
+
+    try {
+      await this.persistState();
+      this.announce("status", `${feed.title} icon refreshed.`);
+    } catch {
+      // persistState already announced the write failure; restore the icon.
+      this.feeds = this.feeds.map((item) =>
+        item.id === id
+          ? withCustomIcon(
+              {
+                ...item,
+                icon: current.icon,
+                iconVersion: current.iconVersion,
+              },
+              current.customIcon,
+            )
+          : item,
+      );
+    }
   }
 
   private removeFeed(id: string): void {
