@@ -512,7 +512,7 @@ describe("Journal deletion writes", () => {
 });
 
 describe("feed-state writes", () => {
-  it("waits for both siblings when one rejects", async () => {
+  it("does not start the next write while a sibling is pending", async () => {
     const app = new IkApp() as unknown as TestApp;
 
     let releaseCache!: () => void;
@@ -525,19 +525,51 @@ describe("feed-state writes", () => {
     );
 
     app.persistState();
-
-    let settled = false;
-    const chain = app.persistChain.then(() => {
-      settled = true;
+    await vi.waitFor(() => {
+      expect(saveArticleCache).toHaveBeenCalledTimes(1);
     });
 
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(settled).toBe(false);
+    app.persistState();
+    let flushed = false;
+    const flush = app.flushWrites().then(() => {
+      flushed = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(saveArticleCache).toHaveBeenCalledTimes(1);
+    expect(flushed).toBe(false);
 
     releaseCache();
-    await chain;
-    expect(settled).toBe(true);
+    await flush;
+    await vi.waitFor(() => {
+      expect(saveArticleCache).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("surfaces the failure only after both siblings settle", async () => {
+    const app = new IkApp() as unknown as TestApp;
+
+    let releaseCache!: () => void;
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("disk"));
+    vi.mocked(saveArticleCache).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseCache = resolve;
+        }),
+    );
+
+    app.persistState();
+    await vi.waitFor(() => {
+      expect(saveArticleCache).toHaveBeenCalledTimes(1);
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(app.writeError).toBeNull();
+
+    releaseCache();
+    await vi.waitFor(() => {
+      expect(app.writeError?.kind).toBe("state");
+    });
   });
 
   it("flushes after a rejected chain without leaking a rejection", async () => {
