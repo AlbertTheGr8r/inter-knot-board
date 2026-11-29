@@ -3,12 +3,39 @@ import { probeImage, type ImageSize } from "../image";
 import type { ParsedFeed } from "./parse-types";
 
 export const MIN_FEED_ICON_SIZE = 32;
+export const MIN_FAVICON_SIZE = 16;
 export const MIN_FEED_ICON_ASPECT = 0.8;
 export const MAX_FEED_ICON_ASPECT = 1.25;
 
-export function isUsableFeedIcon(size: ImageSize | null): boolean {
+/**
+ * YouTube's feeds carry no channel avatar. This is the stable 144px platform
+ * icon from YouTube's manifest (gstatic), not the hashed /s/desktop path.
+ */
+export const YOUTUBE_ICON_URL =
+  "https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png";
+
+export function isYouTubeFeed(feedUrl: string): boolean {
+  try {
+    const url = new URL(feedUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+    const host = url.hostname.toLowerCase();
+    return (
+      (host === "youtube.com" ||
+        host === "www.youtube.com" ||
+        host === "m.youtube.com") &&
+      url.pathname === "/feeds/videos.xml"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isUsableFeedIcon(
+  size: ImageSize | null,
+  minSize = MIN_FEED_ICON_SIZE,
+): boolean {
   if (!size) return false;
-  if (size.width < MIN_FEED_ICON_SIZE || size.height < MIN_FEED_ICON_SIZE) {
+  if (size.width < minSize || size.height < minSize) {
     return false;
   }
 
@@ -37,26 +64,40 @@ export type IconProbe = (url: string) => Promise<ImageSize | null>;
  * Try the feed's declared images first, then the site favicon. Images that are
  * too small or look like wordmarks are skipped; the existing icon is kept last
  * so a bad feed update never wipes a previously good icon.
+ *
+ * Favicons are allowed down to 16px because some platforms expose nothing
+ * larger. Declared artwork keeps the 32px floor.
  */
 export async function discoverFeedIcon(
   parsed: ParsedFeed,
   feed: Feed,
   probe: IconProbe = probeImage,
 ): Promise<string | undefined> {
-  const candidates = [...(parsed.icons ?? [])];
+  const candidates: Array<{ url: string; minSize: number }> = [];
+
+  if (isYouTubeFeed(feed.url)) {
+    candidates.push({ url: YOUTUBE_ICON_URL, minSize: MIN_FEED_ICON_SIZE });
+  }
+  for (const url of parsed.icons ?? []) {
+    candidates.push({ url, minSize: MIN_FEED_ICON_SIZE });
+  }
   const favicon = faviconCandidate(parsed.siteUrl ?? feed.siteUrl, feed.url);
-  if (favicon) candidates.push(favicon);
-  if (feed.icon) candidates.push(feed.icon);
+  if (favicon) {
+    candidates.push({ url: favicon, minSize: MIN_FAVICON_SIZE });
+  }
+  if (feed.icon) {
+    candidates.push({ url: feed.icon, minSize: MIN_FAVICON_SIZE });
+  }
 
   const seen = new Set<string>();
   for (const candidate of candidates) {
-    if (seen.has(candidate)) continue;
-    seen.add(candidate);
+    if (seen.has(candidate.url)) continue;
+    seen.add(candidate.url);
 
-    if (candidate === feed.icon) return candidate;
+    if (candidate.url === feed.icon) return candidate.url;
 
-    const size = await probe(candidate);
-    if (isUsableFeedIcon(size)) return candidate;
+    const size = await probe(candidate.url);
+    if (isUsableFeedIcon(size, candidate.minSize)) return candidate.url;
   }
 
   return undefined;

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Feed } from "../../data/types";
-import { discoverFeedIcon, faviconCandidate, isUsableFeedIcon } from "./icon";
+import {
+  MIN_FAVICON_SIZE,
+  YOUTUBE_ICON_URL,
+  discoverFeedIcon,
+  faviconCandidate,
+  isUsableFeedIcon,
+  isYouTubeFeed,
+} from "./icon";
 import type { ParsedFeed } from "./parse-types";
 
 const feed: Feed = {
@@ -35,6 +42,25 @@ describe("feed icons", () => {
     expect(isUsableFeedIcon({ width: 40, height: 250 })).toBe(false);
   });
 
+  it("accepts favicons down to 16px but not declared artwork", () => {
+    expect(isUsableFeedIcon({ width: 16, height: 16 }, MIN_FAVICON_SIZE)).toBe(
+      true,
+    );
+    expect(isUsableFeedIcon({ width: 16, height: 16 })).toBe(false);
+  });
+
+  it("detects YouTube feed URLs", () => {
+    expect(
+      isYouTubeFeed(
+        "https://www.youtube.com/feeds/videos.xml?channel_id=UCtest",
+      ),
+    ).toBe(true);
+    expect(isYouTubeFeed("https://youtube.com/feeds/videos.xml")).toBe(true);
+    expect(isYouTubeFeed("https://m.youtube.com/feeds/videos.xml")).toBe(true);
+    expect(isYouTubeFeed("https://www.youtube.com/channel/UCtest")).toBe(false);
+    expect(isYouTubeFeed("https://example.com/feeds/videos.xml")).toBe(false);
+  });
+
   it("derives the root favicon from the site URL", () => {
     expect(faviconCandidate("https://example.com/blog/", feed.url)).toBe(
       "https://example.com/favicon.ico",
@@ -65,6 +91,52 @@ describe("feed icons", () => {
     expect(probes).toEqual([
       "https://example.com/banner.png",
       "https://example.com/icon.png",
+    ]);
+  });
+
+  it("prefers YouTube's high-resolution platform icon", async () => {
+    const probes: string[] = [];
+    const icon = await discoverFeedIcon(
+      { ...parsed([]), siteUrl: "https://www.youtube.com/channel/UCtest" },
+      {
+        ...feed,
+        url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCtest",
+        siteUrl: "https://www.youtube.com/channel/UCtest",
+      },
+      async (url) => {
+        probes.push(url);
+        return url === YOUTUBE_ICON_URL
+          ? { width: 144, height: 144 }
+          : { width: 16, height: 16 };
+      },
+    );
+
+    expect(icon).toBe(YOUTUBE_ICON_URL);
+    expect(probes).toEqual([YOUTUBE_ICON_URL]);
+  });
+
+  it("accepts a 16px favicon but rejects 16px declared artwork", async () => {
+    const faviconOnly = await discoverFeedIcon(parsed([]), feed, async (url) =>
+      url.endsWith("/favicon.ico") ? { width: 16, height: 16 } : null,
+    );
+    expect(faviconOnly).toBe("https://example.com/favicon.ico");
+
+    const probes: string[] = [];
+    const afterTiny = await discoverFeedIcon(
+      parsed(["https://example.com/tiny.png"]),
+      feed,
+      async (url) => {
+        probes.push(url);
+        return url.endsWith("/tiny.png") || url.endsWith("/favicon.ico")
+          ? { width: 16, height: 16 }
+          : null;
+      },
+    );
+
+    expect(afterTiny).toBe("https://example.com/favicon.ico");
+    expect(probes).toEqual([
+      "https://example.com/tiny.png",
+      "https://example.com/favicon.ico",
     ]);
   });
 
