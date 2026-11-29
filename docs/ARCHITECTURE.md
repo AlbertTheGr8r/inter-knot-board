@@ -31,10 +31,11 @@ replaces the current avatar only when discovery returns a usable icon; a failed
 fetch or empty discovery keeps the avatar and leaves Reset available. Readers
 can override a source with an upload or image URL; uploads are center-cropped
 to 128px WebP and stored on the feed, and CORS-enabled links are compressed the
-same way. A local profile
-name and photo (uploaded data URL or validated remote URL) live in
-`localStorage`, and the same profile appears in the topbar, Proxy header, and
-Journal notes.
+same way. Avatar and profile changes are reported saved only after IndexedDB or
+`localStorage` accepts them, and in-flight work is discarded when its editor
+closes or switches. A local profile name and photo (uploaded data URL or
+validated remote URL) live in `localStorage`, and the same profile appears in
+the topbar, Proxy header, and Journal notes.
 
 The post dialog chooses two columns by default and a three-column layout when
 comments or journal notes exist. Comments are not populated by RSS yet; the rail
