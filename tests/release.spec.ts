@@ -1224,6 +1224,18 @@ test("keeps Reset available when a refresh finds no icon", async ({ page }) => {
       ),
     )
     .toBe(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              iconJobs?: { size: number };
+            } | null
+          )?.iconJobs?.size ?? 0,
+      ),
+    )
+    .toBe(0);
 
   await page.locator(".ik-source-card__avatar").click();
   await expect(
@@ -1241,6 +1253,103 @@ test("keeps Reset available when a refresh finds no icon", async ({ page }) => {
       ),
     )
     .toBe(0);
+});
+
+test("records the icon version when a refresh finds an icon", async ({
+  page,
+}) => {
+  await addSingleFeed(page, ICON_FEED_URL);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ iconVersion?: number }>;
+            } | null
+          )?.feeds?.[0]?.iconVersion,
+      ),
+    )
+    .toBe(1);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeDisabled();
+});
+
+test("retries reset after the feed adds artwork", async ({ page }) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "fnoicon2",
+    url: FEED_URL,
+    title: "Release Smoke Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    iconVersion: 0,
+  });
+
+  let withIcon = false;
+  await page.route(FEED_URL, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/rss+xml",
+      headers: { "access-control-allow-origin": "*" },
+      body: withIcon ? ICON_XML : FEED_XML,
+    });
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Refresh feeds" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              busyIds?: string[];
+              iconJobs?: { size: number };
+            } | null
+          )?.busyIds?.length ?? 0,
+      ),
+    )
+    .toBe(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              iconJobs?: { size: number };
+            } | null
+          )?.iconJobs?.size ?? 0,
+      ),
+    )
+    .toBe(0);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+
+  withIcon = true;
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL, { timeout: 15_000 });
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Release Smoke Feed icon refreshed.",
+  );
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeDisabled();
 });
 
 test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
