@@ -1096,6 +1096,24 @@ export class IkApp extends IkElement {
     return settled;
   }
 
+  /** Feed-only write for avatar changes; the article cache is irrelevant. */
+  private persistFeeds(): Promise<void> {
+    const feeds = this.feeds;
+    const write = this.persistChain.then(async () => {
+      await saveFeeds(feeds);
+    });
+    this.persistChain = write.catch(() => undefined);
+    const settled = write.then(
+      () => this.clearWriteError("state"),
+      (error: unknown) => {
+        this.failWrite("state", "Feed data could not be saved.");
+        throw error;
+      },
+    );
+    void settled.catch(() => undefined);
+    return settled;
+  }
+
   private createFeed(seed: FeedSeed): Feed | null {
     const url = normalizeFeedUrl(seed.xmlUrl);
     if (!url) return null;
@@ -1518,7 +1536,10 @@ export class IkApp extends IkElement {
   };
 
   private async setFeedAvatar(detail: FeedAvatarUpdate): Promise<void> {
-    if (!detail?.id) return;
+    if (!detail?.id) {
+      detail?.settle?.({ ok: false, error: "The avatar could not be saved." });
+      return;
+    }
 
     const current = this.feeds.find((feed) => feed.id === detail.id);
     if (!current) {
@@ -1527,22 +1548,29 @@ export class IkApp extends IkElement {
     }
 
     const previousIcon = current.customIcon;
+    const written = detail.avatar ?? undefined;
     this.feeds = this.feeds.map((feed) =>
-      feed.id === detail.id
-        ? withCustomIcon(feed, detail.avatar ?? undefined)
-        : feed,
+      feed.id === detail.id ? withCustomIcon(feed, written) : feed,
     );
 
     try {
-      await this.persistState();
-      this.announce(
-        "status",
-        detail.avatar ? "Source avatar updated." : "Source avatar reset.",
-      );
+      await this.persistFeeds();
+      if (
+        (this.feeds.find((feed) => feed.id === detail.id)?.customIcon ??
+          undefined) === written
+      ) {
+        this.announce(
+          "status",
+          detail.avatar ? "Source avatar updated." : "Source avatar reset.",
+        );
+      }
       detail.settle?.({ ok: true });
     } catch (error) {
+      // Undo only this operation's value; a newer avatar wins.
       this.feeds = this.feeds.map((feed) =>
-        feed.id === detail.id ? withCustomIcon(feed, previousIcon) : feed,
+        feed.id === detail.id && (feed.customIcon ?? undefined) === written
+          ? withCustomIcon(feed, previousIcon)
+          : feed,
       );
       detail.settle?.({
         ok: false,
@@ -1620,22 +1648,29 @@ export class IkApp extends IkElement {
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
 
     try {
-      await this.persistState();
+      await this.persistFeeds();
       this.announce("status", `${feed.title} icon refreshed.`);
     } catch {
-      // persistState already announced the write failure; restore the icon.
-      this.feeds = this.feeds.map((item) =>
-        item.id === id
-          ? withCustomIcon(
-              {
-                ...item,
-                icon: current.icon,
-                iconVersion: current.iconVersion,
-              },
-              current.customIcon,
-            )
-          : item,
-      );
+      // The write failure was already announced. Restore only if this reset's
+      // values are still the ones in state; a newer avatar or icon wins.
+      this.feeds = this.feeds.map((item) => {
+        if (item.id !== id) return item;
+        if (
+          item.icon !== discoveredIcon ||
+          item.iconVersion !== ICON_RULES_VERSION ||
+          item.customIcon
+        ) {
+          return item;
+        }
+        return withCustomIcon(
+          {
+            ...item,
+            icon: current.icon,
+            iconVersion: current.iconVersion,
+          },
+          current.customIcon,
+        );
+      });
     }
   }
 

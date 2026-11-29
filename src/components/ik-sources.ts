@@ -602,7 +602,6 @@ export class IkSources extends IkElement {
 
       const local = await compressRemoteAvatar(url, 128);
       if (opId !== this.avatarOp) return;
-      this.avatarUrl = "";
       this.applyAvatar(
         feed,
         local ?? url,
@@ -612,6 +611,9 @@ export class IkSources extends IkElement {
             ? "Custom avatar saved."
             : "Custom avatar saved. The image is small and may look soft.",
         opId,
+        () => {
+          if (this.avatarUrl === url) this.avatarUrl = "";
+        },
       );
     } catch (error) {
       if (opId !== this.avatarOp) return;
@@ -640,6 +642,7 @@ export class IkSources extends IkElement {
     avatar: string | null,
     successMessage: string,
     opId: number,
+    onSuccess?: () => void,
   ): void {
     this.dispatchEvent(
       new CustomEvent<{
@@ -652,7 +655,8 @@ export class IkSources extends IkElement {
           id: feed.id,
           avatar,
           opId,
-          settle: (result) => this.settleAvatar(opId, result, successMessage),
+          settle: (result) =>
+            this.settleAvatar(opId, result, successMessage, onSuccess),
         },
         bubbles: true,
         composed: true,
@@ -664,12 +668,14 @@ export class IkSources extends IkElement {
     opId: number,
     result: { ok: boolean; error?: string },
     successMessage: string,
+    onSuccess?: () => void,
   ): void {
     if (opId !== this.avatarOp) return;
     this.avatarBusy = false;
     if (result.ok) {
       this.avatarStatus = successMessage;
       this.avatarError = "";
+      onSuccess?.();
     } else {
       this.avatarStatus = "";
       this.avatarError = result.error ?? "The avatar could not be saved.";
