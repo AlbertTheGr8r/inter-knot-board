@@ -279,6 +279,7 @@ export class IkPostDialog extends IkElement {
             class="ik-post__close"
             type="button"
             aria-label="Close post"
+            ?disabled=${this.journalBusy}
             @click=${this.requestClose}
           >
             ${closeIcon}
@@ -651,6 +652,7 @@ export class IkPostDialog extends IkElement {
                                   class="ik-post__delete-text is-danger"
                                   type="button"
                                   data-confirm-delete=${entry.id}
+                                  ?disabled=${this.journalBusy}
                                   @click=${() =>
                                     this.confirmDeleteJournal(entry.id)}
                                 >
@@ -659,6 +661,8 @@ export class IkPostDialog extends IkElement {
                                 <button
                                   class="ik-post__delete-text"
                                   type="button"
+                                  data-cancel-delete
+                                  ?disabled=${this.journalBusy}
                                   @click=${this.cancelDeleteJournal}
                                 >
                                   Cancel
@@ -672,6 +676,7 @@ export class IkPostDialog extends IkElement {
                                 aria-label="Delete journal entry"
                                 title="Delete note"
                                 data-ask-delete=${entry.id}
+                                ?disabled=${this.journalBusy}
                                 @click=${() => this.askDeleteJournal(entry.id)}
                               >
                                 ${trashIcon}
@@ -715,7 +720,7 @@ export class IkPostDialog extends IkElement {
           maxlength=${JOURNAL_MAX_LENGTH}
           placeholder="Write a private note about this post…"
           .value=${this.journalDraft}
-          ?disabled=${this.journalSaving}
+          ?disabled=${this.journalBusy}
           @input=${this.onJournalInput}
         ></textarea>
         ${
@@ -740,6 +745,7 @@ export class IkPostDialog extends IkElement {
                     <button
                       class="ik-post__discard-button"
                       type="button"
+                      ?disabled=${this.journalBusy}
                       @click=${this.discardDraft}
                     >
                       Discard
@@ -754,7 +760,7 @@ export class IkPostDialog extends IkElement {
           <button
             class="ik-post__composer-cancel"
             type="button"
-            ?disabled=${this.journalSaving}
+            ?disabled=${this.journalBusy}
             @click=${this.cancelJournal}
           >
             Cancel
@@ -762,7 +768,7 @@ export class IkPostDialog extends IkElement {
           <button
             class="ik-post__composer-submit"
             type="submit"
-            ?disabled=${!this.journalDraft.trim() || this.journalSaving}
+            ?disabled=${!this.journalDraft.trim() || this.journalBusy}
           >
             ${
               this.journalSaving
@@ -822,7 +828,7 @@ export class IkPostDialog extends IkElement {
 
   private addJournal = (event: Event): void => {
     event.preventDefault();
-    if (!this.article || this.journalSaving) return;
+    if (!this.article || this.journalBusy) return;
     const body = this.journalDraft.trim();
     if (!body) return;
 
@@ -852,6 +858,7 @@ export class IkPostDialog extends IkElement {
   };
 
   private askDeleteJournal = (id: string): void => {
+    if (this.journalBusy) return;
     this.pendingDeleteId = id;
     void this.updateComplete.then(() => {
       this.querySelector<HTMLButtonElement>(
@@ -872,6 +879,7 @@ export class IkPostDialog extends IkElement {
   };
 
   private confirmDeleteJournal = (entryId: string): void => {
+    if (this.journalBusy) return;
     const operationId = nextOperationId();
     this.pendingDeleteId = null;
     this.pendingDeleteOperation = operationId;
@@ -891,7 +899,7 @@ export class IkPostDialog extends IkElement {
     this.pendingDeleteOperation = null;
     this.journalDeletingId = null;
     this.journalDeleteError = null;
-    this.focusDialogContent();
+    this.focusPostClose();
   }
 
   notifyJournalDeleteFailed(operationId: string, message: string): void {
@@ -912,9 +920,9 @@ export class IkPostDialog extends IkElement {
     this.confirmDeleteJournal(error.entryId);
   };
 
-  private focusDialogContent(): void {
+  private focusPostClose(): void {
     void this.updateComplete.then(() => {
-      this.querySelector<HTMLElement>('[data-slot="dialog-content"]')?.focus();
+      this.querySelector<HTMLButtonElement>(".ik-post__close")?.focus();
     });
   }
 
@@ -1032,12 +1040,18 @@ export class IkPostDialog extends IkElement {
     return this.journalComposerOpen && this.journalDraft.trim().length > 0;
   }
 
+  private get journalBusy(): boolean {
+    return this.journalSaving || this.pendingDeleteOperation !== null;
+  }
+
   private onDismissAttempt = (): void => {
+    if (this.journalBusy) return;
     if (!this.journalDirty) return;
     this.askDiscard();
   };
 
   private requestClose = (): void => {
+    if (this.journalBusy) return;
     if (this.journalDirty) {
       this.askDiscard();
       return;
@@ -1062,6 +1076,7 @@ export class IkPostDialog extends IkElement {
   };
 
   private discardDraft = (): void => {
+    if (this.journalBusy) return;
     this.discardConfirm = false;
     this.journalDraft = "";
     this.journalComposerOpen = false;

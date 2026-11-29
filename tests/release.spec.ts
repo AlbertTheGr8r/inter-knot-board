@@ -458,6 +458,10 @@ test("guards a dirty Journal draft in the browser", async ({ page }) => {
   await expect(textarea).toBeFocused();
   await expect(textarea).toHaveValue("half-written");
 
+  await page.locator(".ik-post__close").click();
+  await expect(keep).toBeVisible();
+  await keep.click();
+
   await page.mouse.click(5, 5);
   await expect(keep).toBeVisible();
 
@@ -484,4 +488,125 @@ test("read state survives a close and reopen", async ({ page, context }) => {
   ).toHaveAttribute("data-read", "true");
   expect(blocked).toEqual([]);
   await reopened.close();
+});
+
+test("keeps a pending Journal save non-dismissible", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.locator("#ik-journal-entry").fill("pending note");
+
+  await page.evaluate(() => {
+    const app = document.querySelector("ik-app") as unknown as {
+      requestJournalWrite: () => Promise<void>;
+    };
+    const original = app.requestJournalWrite.bind(app);
+    let release: (() => void) | undefined;
+    app.requestJournalWrite = () =>
+      new Promise<void>((resolve) => {
+        release = () => resolve(original());
+      });
+    (
+      window as unknown as { __releaseJournalWrite?: () => void }
+    ).__releaseJournalWrite = () => release?.();
+  });
+
+  await page.getByRole("button", { name: "Add note" }).click();
+
+  const close = page.locator(".ik-post__close");
+  await expect(close).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Keep editing" })).toBeHidden();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  await page.evaluate(() =>
+    (
+      window as unknown as { __releaseJournalWrite?: () => void }
+    ).__releaseJournalWrite?.(),
+  );
+
+  await expect(page.locator(".ik-post__rail-item")).toHaveCount(1);
+});
+
+test("does not restore a discarded draft", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.locator("#ik-journal-entry").fill("discard me");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.locator(".ik-post")).toBeHidden();
+
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+
+  await expect(page.locator("#ik-journal-entry")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Keep editing" })).toBeHidden();
+});
+
+test("recovers a failed Journal add", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.locator("#ik-journal-entry").fill("retry me");
+
+  await page.evaluate(() => {
+    type PutFn = (this: IDBObjectStore, ...args: unknown[]) => IDBRequest;
+    const original = IDBObjectStore.prototype.put as unknown as PutFn;
+    let fail = true;
+    (IDBObjectStore.prototype as unknown as { put: PutFn }).put = function (
+      this: IDBObjectStore,
+      ...args: unknown[]
+    ) {
+      if (fail) {
+        fail = false;
+        throw new DOMException("quota", "QuotaExceededError");
+      }
+      return original.apply(this, args);
+    };
+  });
+
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator(".ik-post__composer-error")).toContainText(
+    "Not saved",
+  );
+  await expect(page.locator("#ik-journal-entry")).toHaveValue("retry me");
+
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator(".ik-post__rail-item")).toHaveCount(1);
+});
+
+test("recovers a failed Journal delete", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.locator("#ik-journal-entry").fill("delete me");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator(".ik-post__rail-item")).toHaveCount(1);
+
+  await page.evaluate(() => {
+    type PutFn = (this: IDBObjectStore, ...args: unknown[]) => IDBRequest;
+    const original = IDBObjectStore.prototype.put as unknown as PutFn;
+    let fail = true;
+    (IDBObjectStore.prototype as unknown as { put: PutFn }).put = function (
+      this: IDBObjectStore,
+      ...args: unknown[]
+    ) {
+      if (fail) {
+        fail = false;
+        throw new DOMException("quota", "QuotaExceededError");
+      }
+      return original.apply(this, args);
+    };
+  });
+
+  await page.locator("[data-ask-delete]").click();
+  await page.locator("[data-confirm-delete]").click();
+  await expect(page.locator("[data-retry-delete]")).toBeVisible();
+
+  await page.locator("[data-retry-delete]").click();
+  await expect(page.locator(".ik-post__rail-item")).toHaveCount(0);
 });

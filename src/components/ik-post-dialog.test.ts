@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Article, JournalEntry } from "../data/types";
 import { IkPostDialog } from "./ik-post-dialog";
 
@@ -23,6 +23,11 @@ const article = (overrides: Partial<Article> = {}): Article => ({
   comments: [],
   ...overrides,
 });
+
+const showDialog = (dialog: IkPostDialog): void => {
+  dialog.querySelector("ui-dialog-content")?.removeAttribute("hidden");
+  dialog.querySelector("ui-dialog-backdrop")?.removeAttribute("hidden");
+};
 
 const entry = (overrides: Partial<JournalEntry> = {}): JournalEntry => ({
   id: "e1",
@@ -163,6 +168,7 @@ describe("IkPostDialog delete failure", () => {
     dialog.rail = "journal";
     document.body.append(dialog);
     await dialog.updateComplete;
+    showDialog(dialog);
 
     let operationId = "";
     dialog.addEventListener("ik-journal-delete", (event) => {
@@ -243,6 +249,177 @@ describe("IkPostDialog discard guard lifecycle", () => {
       dialog.querySelector<HTMLButtonElement>(".ik-post__composer-cancel")
         ?.disabled,
     ).toBe(true);
+    dialog.remove();
+  });
+});
+
+describe("IkPostDialog pending operations", () => {
+  it("blocks closing and deletes while a save is pending", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    dialog.journalComposerOpen = true;
+    dialog.journalDraft = "draft";
+    dialog.journalSaving = true;
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    showDialog(dialog);
+
+    const close = dialog.querySelector<HTMLButtonElement>(".ik-post__close");
+    expect(close?.disabled).toBe(true);
+    close?.click();
+    await dialog.updateComplete;
+    expect(dialog.discardConfirm).toBe(false);
+
+    dialog
+      .querySelector("ui-dialog")
+      ?.dispatchEvent(new Event("dismissattempt"));
+    await dialog.updateComplete;
+    expect(dialog.discardConfirm).toBe(false);
+
+    const ask = dialog.querySelector<HTMLButtonElement>(
+      '[data-ask-delete="e1"]',
+    );
+    expect(ask?.disabled).toBe(true);
+    ask?.click();
+    await dialog.updateComplete;
+    expect(dialog.pendingDeleteId).toBeNull();
+    dialog.remove();
+  });
+
+  it("returns focus to the ask button when a delete is cancelled", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    showDialog(dialog);
+
+    let deletes = 0;
+    dialog.addEventListener("ik-journal-delete", () => {
+      deletes += 1;
+    });
+
+    dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
+    await dialog.updateComplete;
+    dialog.querySelector<HTMLButtonElement>("[data-cancel-delete]")?.click();
+    await dialog.updateComplete;
+
+    expect(deletes).toBe(0);
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(
+        dialog.querySelector('[data-ask-delete="e1"]'),
+      );
+    });
+    dialog.remove();
+  });
+
+  it("focuses the retry and starts a new operation", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    showDialog(dialog);
+
+    const operations: string[] = [];
+    dialog.addEventListener("ik-journal-delete", (event) => {
+      operations.push(
+        (event as CustomEvent<{ operationId: string }>).detail.operationId,
+      );
+    });
+
+    dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
+    await dialog.updateComplete;
+    dialog
+      .querySelector<HTMLButtonElement>('[data-confirm-delete="e1"]')
+      ?.click();
+    await dialog.updateComplete;
+
+    dialog.notifyJournalDeleteFailed(
+      operations[0]!,
+      "Could not delete that note.",
+    );
+    await dialog.updateComplete;
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(
+        dialog.querySelector("[data-retry-delete]"),
+      );
+    });
+
+    dialog.querySelector<HTMLButtonElement>("[data-retry-delete]")?.click();
+    await dialog.updateComplete;
+
+    expect(operations).toHaveLength(2);
+    expect(operations[1]).not.toBe(operations[0]);
+    dialog.remove();
+  });
+
+  it("focuses the close button after deleting the last entry", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    showDialog(dialog);
+
+    let operationId = "";
+    dialog.addEventListener("ik-journal-delete", (event) => {
+      operationId = (event as CustomEvent<{ operationId: string }>).detail
+        .operationId;
+    });
+
+    dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
+    await dialog.updateComplete;
+    dialog
+      .querySelector<HTMLButtonElement>('[data-confirm-delete="e1"]')
+      ?.click();
+    await dialog.updateComplete;
+
+    console.error(
+      "DBG",
+      JSON.stringify({
+        operationId,
+        pending: (
+          dialog as unknown as { pendingDeleteOperation: string | null }
+        ).pendingDeleteOperation,
+        close: Boolean(dialog.querySelector(".ik-post__close")),
+        hidden: dialog
+          .querySelector("ui-dialog-content")
+          ?.hasAttribute("hidden"),
+      }),
+    );
+    dialog.journalEntries = [];
+    await dialog.updateComplete;
+    dialog.notifyJournalDeleteSaved(operationId);
+    await dialog.updateComplete;
+    const dbgClose = dialog.querySelector<HTMLButtonElement>(".ik-post__close");
+    console.error(
+      "DBG2",
+      JSON.stringify({
+        pending: (
+          dialog as unknown as { pendingDeleteOperation: string | null }
+        ).pendingDeleteOperation,
+        close: Boolean(dbgClose),
+        disabled: dbgClose?.disabled,
+        hidden: dialog
+          .querySelector("ui-dialog-content")
+          ?.hasAttribute("hidden"),
+      }),
+    );
+    dbgClose?.focus();
+    console.error("DBG3", document.activeElement === dbgClose);
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(
+        dialog.querySelector(".ik-post__close"),
+      );
+    });
     dialog.remove();
   });
 });
