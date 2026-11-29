@@ -81,7 +81,8 @@ Some feeds, including YouTube's own Atom feeds, never send
 `Access-Control-Allow-Origin`, so a browser page cannot read them. A per-site
 CORS unblocker — a browser extension that rewrites the response headers for one
 site at a time — makes those feeds readable without a server. The app probes once
-per session and points at one when the probe is blocked.
+per page load and points at one when the probe is blocked; reload after
+enabling it.
 
 - Scope: approve the Board site, not the feed's site. The Board makes the
   cross-origin request; enabling only the feed's origin does nothing. Enabling

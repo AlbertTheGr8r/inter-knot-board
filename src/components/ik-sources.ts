@@ -306,8 +306,8 @@ export class IkSources extends IkElement {
                     ${
                       error.code === "cors"
                         ? html`<span class="ik-source-card__cors">
-                            Blocks browser reads. A per-site CORS unblocker can
-                            help.
+                            Blocks browser reads. Enable a per-site CORS
+                            unblocker for this Board site.
                           </span>`
                         : nothing
                     }`

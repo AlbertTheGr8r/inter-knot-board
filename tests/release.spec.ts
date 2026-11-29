@@ -14,15 +14,21 @@ const COVER_PNG = fileURLToPath(
 );
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const PROBE_URL = "https://example.com/";
+const CONTROL_URL = "https://api.github.com/zen";
 const SLOW_URL = `${FIXTURE_ORIGIN}/slow.xml`;
 // Requests the app expects to fail: the CORS probe and the blocked fixture.
-const EXPECTED_BLOCKED = new Set([PROBE_URL, `${FIXTURE_ORIGIN}/blocked.xml`]);
+const EXPECTED_BLOCKED = new Set([`${FIXTURE_ORIGIN}/blocked.xml`]);
 
 interface Harness {
   blocked: string[];
+  probes: string[];
 }
 
-async function installRoutes(page: Page, blocked: string[]): Promise<void> {
+async function installRoutes(
+  page: Page,
+  blocked: string[],
+  probes: string[],
+): Promise<void> {
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
 
@@ -74,6 +80,21 @@ async function installRoutes(page: Page, blocked: string[]): Promise<void> {
       }
     }
 
+    if (url.href === PROBE_URL || url.href === CONTROL_URL) {
+      probes.push(url.href);
+      if (url.href === CONTROL_URL) {
+        await route.fulfill({
+          status: 200,
+          contentType: "text/plain",
+          headers: { "access-control-allow-origin": "*" },
+          body: "ok",
+        });
+      } else {
+        await route.abort("failed");
+      }
+      return;
+    }
+
     // Playwright fulfills bypass CORS, so abort what should be blocked.
     if (EXPECTED_BLOCKED.has(url.href)) {
       await route.abort("failed");
@@ -86,13 +107,19 @@ async function installRoutes(page: Page, blocked: string[]): Promise<void> {
 }
 
 const test = base.extend<Harness>({
+  probes: [
+    async ({}, use) => {
+      await use([]);
+    },
+    { auto: true },
+  ],
   // Catch every request so an unexpected external host fails the test instead
   // of reaching the network. Loopback stays with the preview server; the feed
   // and its image come from committed fixtures.
   blocked: [
-    async ({ page }, use) => {
+    async ({ page, probes }, use) => {
       const blocked: string[] = [];
-      await installRoutes(page, blocked);
+      await installRoutes(page, blocked, probes);
 
       await use(blocked);
 
@@ -490,7 +517,8 @@ test("read state survives a close and reopen", async ({ page, context }) => {
 
   const reopened = await context.newPage();
   const blocked: string[] = [];
-  await installRoutes(reopened, blocked);
+  const probes: string[] = [];
+  await installRoutes(reopened, blocked, probes);
   await reopened.goto("/");
 
   await expect(
@@ -681,4 +709,20 @@ test("announces refresh results from the Board", async ({ page }) => {
   await expect(page.locator("ik-app > .ik-live--alert")).toHaveText(
     "Refreshed 2 feeds; 1 failed.",
   );
+});
+
+test("probes only when Sources opens", async ({ page, probes }) => {
+  await page.goto("/");
+  await expect(page.locator("ik-topbar")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(probes).toEqual([]);
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect.poll(() => probes.length).toBeGreaterThan(0);
+  const count = probes.length;
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.waitForTimeout(300);
+  expect(probes.length).toBe(count);
 });
