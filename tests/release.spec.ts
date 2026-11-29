@@ -1278,6 +1278,73 @@ test("records the icon version when a refresh finds an icon", async ({
   ).toBeDisabled();
 });
 
+test("does not rediscover the icon while a custom avatar is set", async ({
+  page,
+}) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "fcustom",
+    url: ICON_FEED_URL,
+    title: "Icon Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: ICON_URL,
+    iconVersion: 0,
+    customIcon: CUSTOM_ICON,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Refresh feeds" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              busyIds?: string[];
+              iconJobs?: { size: number };
+            } | null
+          )?.busyIds?.length ?? 0,
+      ),
+    )
+    .toBe(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              iconJobs?: { size: number };
+            } | null
+          )?.iconJobs?.size ?? 0,
+      ),
+    )
+    .toBe(0);
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ iconVersion?: number }>;
+            } | null
+          )?.feeds?.[0]?.iconVersion,
+      ),
+    )
+    .toBe(0);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+});
+
 test("retries reset after the feed adds artwork", async ({ page }) => {
   const now = new Date().toISOString();
   await seedStoredFeed(page, {
