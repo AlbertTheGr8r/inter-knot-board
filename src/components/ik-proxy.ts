@@ -20,6 +20,7 @@ import {
   PROFILE_NAME_MAX,
   defaultProfile,
   normalizeProfile,
+  normalizeProfileName,
   profileInitials,
   saveProfile,
   type Profile,
@@ -71,11 +72,33 @@ export class IkProxy extends IkElement {
     await customElements.whenDefined("ui-dialog");
     this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
     this.dialogEl?.addEventListener("openchange", this.onDialogChange);
+    this.dialogEl?.addEventListener("dismissattempt", this.onDismissAttempt);
+    this.syncDismissible();
+  }
+
+  protected updated(): void {
+    this.syncDismissible();
   }
 
   disconnectedCallback(): void {
     this.dialogEl?.removeEventListener("openchange", this.onDialogChange);
+    this.dialogEl?.removeEventListener("dismissattempt", this.onDismissAttempt);
     super.disconnectedCallback();
+  }
+
+  private hasDraft(): boolean {
+    const nameDirty =
+      this.nameEditing &&
+      normalizeProfileName(this.draftName) !== this.profile.name;
+    const photoDirty = this.photoOpen && this.photoUrl.trim() !== "";
+    return nameDirty || photoDirty;
+  }
+
+  private syncDismissible(): void {
+    this.dialogEl?.setAttribute(
+      "dismissible",
+      this.hasDraft() ? "false" : "true",
+    );
   }
 
   async open(): Promise<void> {
@@ -138,60 +161,73 @@ export class IkProxy extends IkElement {
               </button>
               <div class="ik-proxy__identity">
                 <ui-dialog-title as-child>
-                  <h2
-                    class=${`ik-proxy__title${this.nameEditing ? " is-editing" : ""}`}
-                    @click=${this.onTitleClick}
-                  >
-                    ${
-                      this.nameEditing
-                        ? html`
-                            <span class="ik-sr-only">${this.profile.name}</span>
-                            <span class="ik-proxy__name-editor">
-                              <input
-                                class="ik-proxy__name-input"
-                                type="text"
-                                maxlength=${PROFILE_NAME_MAX}
-                                aria-label="Display name"
-                                .value=${this.draftName}
-                                @input=${this.onNameInput}
-                                @keydown=${this.onNameKeydown}
-                              />
-                              <button
-                                class="ik-proxy__name-action"
-                                type="button"
-                                @click=${this.saveName}
-                              >
-                                Save
-                              </button>
-                              <button
-                                class="ik-proxy__name-action"
-                                type="button"
-                                @click=${this.cancelName}
-                              >
-                                Cancel
-                              </button>
-                            </span>
-                          `
-                        : html`
-                            <span class="ik-proxy__name-text"
-                              >${this.profile.name}</span
-                            >
-                            <button
-                              class="ik-proxy__name-edit"
-                              type="button"
-                              aria-label="Edit display name"
-                              @click=${this.startNameEdit}
-                            >
-                              ${penIcon}
-                            </button>
-                          `
-                    }
-                  </h2>
+                  <h2 class="ik-proxy__title">Proxy</h2>
                 </ui-dialog-title>
+                ${
+                  this.nameEditing
+                    ? html`
+                        <div
+                          class="ik-proxy__name-editor"
+                          id="ik-profile-name-editor"
+                          role="group"
+                          aria-label="Display name"
+                        >
+                          <label class="ik-sr-only" for="ik-profile-name"
+                            >Display name</label
+                          >
+                          <input
+                            id="ik-profile-name"
+                            class="ik-proxy__name-input"
+                            type="text"
+                            maxlength=${PROFILE_NAME_MAX}
+                            aria-invalid=${this.nameError ? "true" : nothing}
+                            aria-describedby=${
+                              this.nameError ? "ik-profile-name-error" : nothing
+                            }
+                            .value=${this.draftName}
+                            @input=${this.onNameInput}
+                            @keydown=${this.onNameKeydown}
+                          />
+                          <button
+                            class="ik-proxy__name-action"
+                            type="button"
+                            @click=${this.saveName}
+                          >
+                            Save
+                          </button>
+                          <button
+                            class="ik-proxy__name-action"
+                            type="button"
+                            @click=${this.cancelName}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      `
+                    : html`
+                        <div class="ik-proxy__name-line">
+                          <span class="ik-proxy__name-text"
+                            >${this.profile.name}</span
+                          >
+                          <button
+                            class="ik-proxy__name-edit"
+                            type="button"
+                            aria-label="Edit display name"
+                            @click=${this.startNameEdit}
+                          >
+                            ${penIcon}
+                          </button>
+                        </div>
+                      `
+                }
                 <p>Local profile · mindful reading</p>
                 ${
                   this.nameError
-                    ? html`<p class="ik-proxy__name-error" role="alert">
+                    ? html`<p
+                        id="ik-profile-name-error"
+                        class="ik-proxy__name-error"
+                        role="alert"
+                      >
                         ${this.nameError}
                       </p>`
                     : nothing
@@ -427,11 +463,27 @@ export class IkProxy extends IkElement {
     `;
   }
 
-  private onTitleClick = (event: Event): void => {
-    const target = event.target as Element | null;
-    if (target?.closest("button")) return;
-    if (!this.nameEditing) this.startNameEdit();
+  private onDismissAttempt = (): void => {
+    if (this.nameEditing) {
+      this.nameError = "Save or cancel the name before closing.";
+      void this.updateComplete.then(() =>
+        this.querySelector<HTMLInputElement>(".ik-proxy__name-input")?.focus(),
+      );
+      return;
+    }
+    if (this.photoOpen) {
+      this.photoError = "Save or clear the photo URL before closing.";
+      void this.updateComplete.then(() =>
+        this.querySelector<HTMLInputElement>("#ik-profile-photo-url")?.focus(),
+      );
+    }
   };
+
+  private focusNameTrigger(): void {
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(".ik-proxy__name-edit")?.focus();
+    });
+  }
 
   private startNameEdit = (): void => {
     if (this.nameEditing) return;
@@ -480,11 +532,15 @@ export class IkProxy extends IkElement {
       this.draftName = next.name;
       this.nameError = "";
       this.emitProfile(next);
+      this.focusNameTrigger();
     } catch (error) {
       this.nameError =
         error instanceof Error
           ? error.message
           : "The profile could not be saved in this browser.";
+      void this.updateComplete.then(() =>
+        this.querySelector<HTMLInputElement>(".ik-proxy__name-input")?.focus(),
+      );
     }
   };
 
@@ -492,6 +548,7 @@ export class IkProxy extends IkElement {
     this.nameEditing = false;
     this.draftName = this.profile.name;
     this.nameError = "";
+    this.focusNameTrigger();
   };
 
   private togglePhotoEditor = (): void => {

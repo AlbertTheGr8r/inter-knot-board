@@ -296,21 +296,26 @@
 }
 
 .ik-proxy__title {
+  margin: 0;
+  line-height: 1;
+}
+
+.ik-proxy__name-line {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 19px;
-  cursor: pointer;
-}
-
-.ik-proxy__title.is-editing {
-  cursor: default;
 }
 
 .ik-proxy__name-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1;
 }
 
 .ik-proxy__name-edit {
@@ -331,7 +336,8 @@
     color 0.15s ease;
 }
 
-.ik-proxy__title:hover .ik-proxy__name-edit {
+.ik-proxy__name-line:hover .ik-proxy__name-edit,
+.ik-proxy__name-line:focus-within .ik-proxy__name-edit {
   color: var(--ik-accent);
   opacity: 1;
   pointer-events: auto;
