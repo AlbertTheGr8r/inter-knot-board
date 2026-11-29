@@ -81,14 +81,24 @@ Shipped in this repository.
 - A browser release smoke runs against the production preview in CI, with
   deterministic fixtures and an isolated network.
 
-## v0.3.0 — local proxy
+## v0.3.0 — hardening and CORS guidance
 
-- Single-file Bun reference server under `tools/local-api/`.
-- SSRF guard, loopback bind, CORS allowlist, optional bearer token, rate limit,
-  timeout and size caps.
-- Settings UI for transport/proxy URL/token, with a connection test.
-- Documentation for running it as a user service.
-- Feed compatibility check for curated presets.
+- Reading, feed, and Journal writes fail loudly, can be retried, and flush when
+  the page hides.
+- Feed and Journal deletions ask first; a dirty Journal draft survives a
+  dismissal.
+- Feed and import status announce from persistent live regions.
+- Sources detects a CORS override and points blocked feeds at a per-site
+  unblocker. No server and no extension dependency.
+- The feed URL stays in the form when validation fails.
+
+## v0.3.1 — desktop bridge
+
+- Tauri tray app with a Rust loopback fetch service.
+- SSRF guard, loopback bind, redirect/size/time limits, origin allowlist, and an
+  optional bearer token.
+- Autostart, auto-update, and a settings field in the app for the bridge URL and
+  token.
 
 ## v0.4.0 — reader backends
 
