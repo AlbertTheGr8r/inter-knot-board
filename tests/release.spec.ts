@@ -14,6 +14,7 @@ const COVER_PNG = fileURLToPath(
 );
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const PROBE_URL = "https://example.com/";
+const SLOW_URL = `${FIXTURE_ORIGIN}/slow.xml`;
 // Requests the app expects to fail: the CORS probe and the blocked fixture.
 const EXPECTED_BLOCKED = new Set([PROBE_URL, `${FIXTURE_ORIGIN}/blocked.xml`]);
 
@@ -39,6 +40,17 @@ const test = base.extend<Harness>({
 
         if (url.origin === FIXTURE_ORIGIN) {
           if (url.pathname === "/feed.xml") {
+            await route.fulfill({
+              status: 200,
+              contentType: "application/rss+xml",
+              headers: { "access-control-allow-origin": "*" },
+              body: FEED_XML,
+            });
+            return;
+          }
+
+          if (url.pathname === "/slow.xml") {
+            await new Promise((resolve) => setTimeout(resolve, 800));
             await route.fulfill({
               status: 200,
               contentType: "application/rss+xml",
@@ -399,4 +411,27 @@ test("guides a blocked feed with a per-site unblocker", async ({ page }) => {
   await expect(page.locator(".ik-source-card__cors").last()).toContainText(
     "CORS unblocker",
   );
+});
+
+test("announces repeated status and keeps aria-busy", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+
+  await page.fill("#ik-feed-url", "not a url");
+  const add = page.getByRole("button", { name: "Add feed" });
+  await add.click();
+  await add.click();
+
+  await expect(page.locator("ik-app > .ik-live--alert")).toHaveText(
+    "Enter a valid http(s) feed URL.",
+  );
+
+  await page.fill("#ik-feed-url", SLOW_URL);
+  await add.click();
+
+  const refresh = page.locator("ik-topbar .ik-refresh");
+  await expect(refresh).toHaveAttribute("aria-busy", "true");
+  await expect(refresh).toHaveAttribute("aria-busy", "false", {
+    timeout: 10_000,
+  });
 });

@@ -154,7 +154,9 @@ export class IkApp extends IkElement {
   private readingChain: Promise<void> = Promise.resolve();
   private journalWrite: Promise<void> | null = null;
   private journalDirty = false;
-  private statusToken = 0;
+  private addToken = 0;
+  private importToken = 0;
+  private announceQueue: Promise<void> = Promise.resolve();
   private timerId = 0;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
@@ -1036,10 +1038,12 @@ export class IkApp extends IkElement {
 
   private announce(kind: "status" | "alert", message: string): void {
     const field = kind === "alert" ? "liveAlert" : "liveStatus";
-    // Clear first so a repeated message is still a change for the live region.
-    this[field] = "";
-    void this.updateComplete.then(() => {
+    this.announceQueue = this.announceQueue.then(async () => {
+      // Clear and settle first so an identical repeated message is a change.
+      this[field] = "";
+      await this.updateComplete;
       this[field] = message;
+      await this.updateComplete;
     });
   }
 
@@ -1070,7 +1074,7 @@ export class IkApp extends IkElement {
   };
 
   private async addFeed(raw: string): Promise<void> {
-    const token = ++this.statusToken;
+    const token = ++this.addToken;
     this.addError = null;
     this.importStatus = null;
 
@@ -1101,7 +1105,7 @@ export class IkApp extends IkElement {
     this.clearFeedInput();
 
     const updated = await this.refreshFeed(feed);
-    if (token !== this.statusToken) return;
+    if (token !== this.addToken) return;
     if (updated.lastError) {
       this.importStatus = `Feed added, but the direct fetch failed: ${updated.lastError.message}`;
       this.announce("alert", this.importStatus);
@@ -1126,7 +1130,7 @@ export class IkApp extends IkElement {
   };
 
   private async importOpml(result: OpmlResult): Promise<void> {
-    const token = ++this.statusToken;
+    const token = ++this.importToken;
     this.importing = true;
     this.addError = null;
     this.importStatus = null;
@@ -1169,13 +1173,13 @@ export class IkApp extends IkElement {
       const updated = await this.refreshFeed(feed);
       done += 1;
       if (updated.lastError) failed += 1;
-      if (token === this.statusToken) {
+      if (token === this.importToken) {
         this.importStatus = `Importing ${done}/${imported.length}…`;
       }
     });
 
     this.importing = false;
-    if (token !== this.statusToken) return;
+    if (token !== this.importToken) return;
     this.importStatus = [
       `${imported.length} imported`,
       `${imported.length - failed} loaded`,
@@ -1242,10 +1246,8 @@ export class IkApp extends IkElement {
 
   private async refreshAll(): Promise<void> {
     if (this.feeds.length === 0) return;
-    const token = ++this.statusToken;
     const total = this.feeds.length;
     await this.refreshMany(this.feeds);
-    if (token !== this.statusToken) return;
     const failed = this.feeds.filter((feed) => feed.lastError).length;
     this.announce(
       failed > 0 ? "alert" : "status",
