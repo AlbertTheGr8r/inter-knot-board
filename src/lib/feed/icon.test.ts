@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import type { Feed } from "../../data/types";
+import { discoverFeedIcon, faviconCandidate, isUsableFeedIcon } from "./icon";
+import type { ParsedFeed } from "./parse-types";
+
+const feed: Feed = {
+  id: "fabc",
+  url: "https://example.com/feed.xml",
+  title: "Example",
+  siteUrl: "https://example.com/blog/",
+  color: "#f1d80a",
+  addedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const parsed = (icons: string[]): ParsedFeed => ({
+  title: "Example",
+  siteUrl: "https://example.com/blog/",
+  format: "rss",
+  icons,
+  items: [],
+});
+
+describe("feed icons", () => {
+  it("accepts square icons at least 32px", () => {
+    expect(isUsableFeedIcon({ width: 32, height: 32 })).toBe(true);
+    expect(isUsableFeedIcon({ width: 128, height: 120 })).toBe(true);
+    expect(isUsableFeedIcon({ width: 256, height: 256 })).toBe(true);
+  });
+
+  it("rejects tiny icons and wordmarks", () => {
+    expect(isUsableFeedIcon(null)).toBe(false);
+    expect(isUsableFeedIcon({ width: 16, height: 16 })).toBe(false);
+    expect(isUsableFeedIcon({ width: 31, height: 31 })).toBe(false);
+    expect(isUsableFeedIcon({ width: 250, height: 40 })).toBe(false);
+    expect(isUsableFeedIcon({ width: 40, height: 250 })).toBe(false);
+  });
+
+  it("derives the root favicon from the site URL", () => {
+    expect(faviconCandidate("https://example.com/blog/", feed.url)).toBe(
+      "https://example.com/favicon.ico",
+    );
+    expect(faviconCandidate(undefined, "http://127.0.0.1:4173/feed")).toBe(
+      "http://127.0.0.1:4173/favicon.ico",
+    );
+    expect(faviconCandidate("ftp://example.com/", feed.url)).toBeUndefined();
+  });
+
+  it("probes declared icons before the favicon", async () => {
+    const probes: string[] = [];
+    const icon = await discoverFeedIcon(
+      parsed([
+        "https://example.com/banner.png",
+        "https://example.com/icon.png",
+      ]),
+      feed,
+      async (url) => {
+        probes.push(url);
+        return url.endsWith("/icon.png")
+          ? { width: 128, height: 128 }
+          : { width: 250, height: 40 };
+      },
+    );
+
+    expect(icon).toBe("https://example.com/icon.png");
+    expect(probes).toEqual([
+      "https://example.com/banner.png",
+      "https://example.com/icon.png",
+    ]);
+  });
+
+  it("falls back to the favicon and keeps a previous icon", async () => {
+    const favicon = await discoverFeedIcon(parsed([]), feed, async (url) =>
+      url.endsWith("/favicon.ico") ? { width: 64, height: 64 } : null,
+    );
+    expect(favicon).toBe("https://example.com/favicon.ico");
+
+    const previous = "https://example.com/old-icon.png";
+    const kept = await discoverFeedIcon(
+      parsed([]),
+      { ...feed, icon: previous },
+      async () => null,
+    );
+    expect(kept).toBe(previous);
+  });
+
+  it("does not probe a previously accepted icon", async () => {
+    let probes = 0;
+    const icon = await discoverFeedIcon(
+      parsed(["https://example.com/icon.png"]),
+      { ...feed, icon: "https://example.com/icon.png" },
+      async () => {
+        probes += 1;
+        return null;
+      },
+    );
+
+    expect(icon).toBe("https://example.com/icon.png");
+    expect(probes).toBe(0);
+  });
+});
