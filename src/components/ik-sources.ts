@@ -8,7 +8,7 @@ import { relativeTime } from "../lib/format";
 import { probeImage } from "../lib/image";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { imageIcon, refreshIcon } from "../ui/icons";
+import { penIcon, refreshIcon } from "../ui/icons";
 
 export interface SourceSummary {
   id: string;
@@ -284,10 +284,13 @@ export class IkSources extends IkElement {
     return html`
       <li class=${`ik-source-card${error ? " is-error" : ""}`}>
         <button
-          class="ik-source-card__open"
+          class="ik-source-card__avatar"
           type="button"
-          aria-label=${`Open the board filtered to ${feed.title}`}
-          @click=${() => this.openSource(feed.id)}
+          aria-label=${`Change avatar for ${feed.title}`}
+          aria-expanded=${this.avatarEditId === feed.id ? "true" : "false"}
+          aria-controls=${`ik-source-avatar-${feed.id}`}
+          data-set-avatar=${feed.id}
+          @click=${() => this.toggleAvatar(feed.id)}
         >
           ${avatar({
             name: feed.title,
@@ -295,6 +298,17 @@ export class IkSources extends IkElement {
             src: feed.customIcon ?? feed.icon,
             className: "ik-avatar--source",
           })}
+          <span class="ik-source-card__avatar-pencil" aria-hidden="true">
+            ${penIcon}
+          </span>
+        </button>
+
+        <button
+          class="ik-source-card__open"
+          type="button"
+          aria-label=${`Open the board filtered to ${feed.title}`}
+          @click=${() => this.openSource(feed.id)}
+        >
           <span class="ik-source-card__body">
             <strong>${feed.title}</strong>
             <span class="ik-source-card__url"
@@ -358,19 +372,6 @@ export class IkSources extends IkElement {
                 `
               : html`
                   <button
-                    class="ik-source-card__action"
-                    type="button"
-                    aria-label=${`Change avatar for ${feed.title}`}
-                    title="Change avatar"
-                    aria-expanded=${
-                      this.avatarEditId === feed.id ? "true" : "false"
-                    }
-                    data-set-avatar=${feed.id}
-                    @click=${() => this.toggleAvatar(feed.id)}
-                  >
-                    ${imageIcon}
-                  </button>
-                  <button
                     class=${`ik-source-card__action${busy ? " is-busy" : ""}`}
                     type="button"
                     aria-label=${`Refresh ${feed.title}`}
@@ -411,6 +412,7 @@ export class IkSources extends IkElement {
     return html`
       <div
         class="ik-source-avatar"
+        id=${`ik-source-avatar-${feed.id}`}
         role="group"
         aria-label=${`Avatar for ${feed.title}`}
       >

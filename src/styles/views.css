@@ -418,13 +418,70 @@
   background: rgba(255, 74, 43, 0.025);
 }
 
+.ik-source-card__avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  align-self: flex-start;
+  margin: 14px 12px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ik-source-card__avatar:focus-visible {
+  outline: 2px solid var(--ik-accent);
+  outline-offset: 2px;
+}
+
+.ik-source-card__avatar .ik-avatar {
+  transition: filter 0.15s ease;
+}
+
+.ik-source-card__avatar:hover .ik-avatar,
+.ik-source-card__avatar:focus-visible .ik-avatar,
+.ik-source-card__avatar[aria-expanded="true"] .ik-avatar {
+  filter: brightness(0.5);
+}
+
+.ik-source-card__avatar-pencil {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ik-accent);
+  color: var(--ik-accent-ink);
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+  pointer-events: none;
+}
+
+.ik-source-card__avatar:hover .ik-source-card__avatar-pencil,
+.ik-source-card__avatar:focus-visible .ik-source-card__avatar-pencil,
+.ik-source-card__avatar[aria-expanded="true"] .ik-source-card__avatar-pencil {
+  opacity: 1;
+  transform: none;
+}
+
+.ik-source-card__avatar-pencil svg {
+  width: 11px;
+  height: 11px;
+}
+
 .ik-source-card__open {
   display: flex;
   flex: 1 1 auto;
   align-items: flex-start;
-  gap: 14px;
   min-width: 0;
-  padding: 14px 12px;
+  padding: 14px 12px 14px 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -685,8 +742,11 @@
   }
 
   .ik-source-card__open {
-    padding-inline: 6px;
-    gap: 10px;
+    padding-inline: 0 6px;
+  }
+
+  .ik-source-card__avatar {
+    margin-inline: 6px;
   }
 
   .ik-source-card__meta {

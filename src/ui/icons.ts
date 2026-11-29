@@ -63,14 +63,6 @@ export const penIcon = svg`
   </svg>
 `;
 
-export const imageIcon = svg`
-  <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="2.5" y="3" width="11" height="10" rx="1.6"></rect>
-    <circle cx="5.8" cy="6.2" r="1"></circle>
-    <path d="m3.4 12 3.3-3.4 2.1 2 1.5-1.5 2.3 2.9"></path>
-  </svg>
-`;
-
 export const lockIcon = svg`
   <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
     <rect x="3" y="7" width="10" height="6.5" rx="1.4"></rect>
