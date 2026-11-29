@@ -307,7 +307,9 @@ ui-dialog-close {
 
 .ik-post__media-scroll {
   position: relative;
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -317,11 +319,12 @@ ui-dialog-close {
 
 .ik-post__image {
   display: block;
+  flex: 0 0 auto;
   width: 100%;
   height: auto;
-  /* Always fit the column width. A short or rectangular image keeps its
-     aspect and leaves space; a tall one scrolls. */
-  object-position: 50% 0%;
+  /* Always fit the column width and center a short image in the pane. Auto
+     margins collapse when a tall image overflows, so it still scrolls. */
+  margin-block: auto;
 }
 
 .ik-post__figure > ik-poster {

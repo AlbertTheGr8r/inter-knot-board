@@ -841,11 +841,15 @@ test("post images fit the column width", async ({ page }) => {
       rendered: imageBox.width / imageBox.height,
       natural: image.naturalWidth / image.naturalHeight,
       widthDelta: Math.abs(imageBox.width - paneBox.width),
+      centerDelta: Math.abs(
+        imageBox.top - paneBox.top - (paneBox.height - imageBox.height) / 2,
+      ),
     };
   });
 
   expect(box).not.toBeNull();
   expect(box!.widthDelta).toBeLessThan(1);
   expect(Math.abs(box!.rendered - box!.natural)).toBeLessThan(0.01);
+  expect(box!.centerDelta).toBeLessThan(1);
   await expect(page.locator(".ik-post__media-arrow.is-down")).toBeHidden();
 });
