@@ -406,8 +406,7 @@ test("#15 opens and closes the post and Proxy dialogs", async ({ page }) => {
 });
 
 test("feed status uses the persistent live regions", async ({ page }) => {
-  await openBoard(page);
-  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.goto("/");
 
   const status = page.locator("ik-app > .ik-live--status");
   const alert = page.locator("ik-app > .ik-live--alert");
@@ -429,6 +428,7 @@ test("feed status uses the persistent live regions", async ({ page }) => {
     ).__live = { status: statusEl, alert: alertEl };
   });
 
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
   await page.fill("#ik-feed-url", "not a url");
   await page.getByRole("button", { name: "Add feed" }).click();
 
@@ -801,4 +801,26 @@ test("keeps a pending Journal delete non-dismissible", async ({ page }) => {
     ).__releaseJournalWrite?.(),
   );
   await expect(page.locator(".ik-post__rail-item")).toHaveCount(0);
+});
+
+test("announces a refresh that overlaps an add", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.fill("#ik-feed-url", SLOW_URL);
+  await page.getByRole("button", { name: "Add feed" }).click();
+  await expect(page.locator("ik-app > .ik-live--status")).toHaveText(
+    "Feed added.",
+  );
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await page.locator("ik-topbar .ik-refresh").click();
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.fill("#ik-feed-url", "not a url");
+  await page.getByRole("button", { name: "Add feed" }).click();
+
+  await expect(page.locator("ik-app > .ik-live--status")).toHaveText(
+    "Refreshed 2 feeds.",
+    { timeout: 5000 },
+  );
 });

@@ -624,8 +624,8 @@ describe("announcements", () => {
     await app.updateComplete;
     observer.disconnect();
 
-    // Two occurrences prove the clear/write cycle ran for the repeat.
-    expect(seen.filter((text) => text === "same message")).toHaveLength(2);
+    // Exact cycle: first message, clear, repeated message.
+    expect(seen).toEqual(["same message", "", "same message"]);
     app.remove();
   });
 });
