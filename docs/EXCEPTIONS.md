@@ -159,3 +159,5 @@ kept locally under `issues/feat-profiles-and-feed-icons/`, outside the repositor
   probe cost is not yet measured.
 - `008-branch-regression-coverage.md`: the full avatar state matrix and failure
   branches need committed tests.
+- `102-stored-icon-failure-disables-reset.md`: a stored icon whose URL stops
+  rendering is trusted on refresh, so Reset can stay disabled.
