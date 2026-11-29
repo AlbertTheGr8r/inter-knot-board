@@ -272,8 +272,9 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--ik-accent);
-  color: var(--ik-accent-ink);
+  background: #0b0b0c;
+  color: var(--ik-accent);
+  box-shadow: 0 0 0 2px var(--ik-accent);
   opacity: 0;
   transform: scale(0.8);
   transition:

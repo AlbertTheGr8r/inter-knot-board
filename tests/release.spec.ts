@@ -994,6 +994,11 @@ test("sets, persists, and resets a custom source avatar", async ({ page }) => {
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveCount(0);
 
+  await page.locator(".ik-source-card__avatar").hover();
+  await expect(page.locator(".ik-source-card__avatar-pencil")).toHaveCSS(
+    "opacity",
+    "1",
+  );
   await page.locator(".ik-source-card__avatar").click();
   await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
   await expect(page.locator(".ik-source-avatar__status")).toHaveText(
@@ -1036,6 +1041,8 @@ test("edits the local name in place and the photo from the header avatar", async
 }) => {
   await page.goto("/");
   await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__title").hover();
+  await expect(page.locator(".ik-proxy__name-edit")).toHaveCSS("opacity", "1");
 
   await page.locator(".ik-proxy__title").click();
   await page.fill(".ik-proxy__name-input", "Albert");
