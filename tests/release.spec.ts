@@ -13,6 +13,7 @@ const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
 const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
 const REMOTE_AVATAR_URL = "https://remote.test/avatar.png";
 const CORS_AVATAR_URL = `${FIXTURE_ORIGIN}/cors-avatar.png`;
+const SVG_AVATAR_URL = `${FIXTURE_ORIGIN}/avatar.svg`;
 const CUSTOM_ICON =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const YOUTUBE_FEED_URL =
@@ -157,6 +158,16 @@ async function installRoutes(
           contentType: "image/png",
           headers: { "access-control-allow-origin": "*" },
           path: ICON_PNG,
+        });
+        return;
+      }
+
+      if (url.pathname === "/avatar.svg") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/svg+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#f1d80a"/></svg>',
         });
         return;
       }
@@ -1666,6 +1677,22 @@ test("fetches a CORS-enabled avatar once", async ({ page }) => {
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveAttribute("src", /^data:image\/webp/);
   expect(requests).toHaveLength(1);
+});
+
+test("keeps a renderable avatar link that cannot be re-encoded", async ({
+  page,
+}) => {
+  await addSingleFeed(page, FEED_URL);
+  await page.locator(".ik-source-card__avatar").click();
+  await page.fill('input[id^="ik-avatar-url-"]', SVG_AVATAR_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", SVG_AVATAR_URL);
 });
 
 test("keeps a source avatar URL when compression fails", async ({ page }) => {
