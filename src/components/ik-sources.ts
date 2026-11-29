@@ -444,6 +444,9 @@ export class IkSources extends IkElement {
         role="group"
         aria-label=${`Avatar for ${feed.title}`}
         aria-busy=${this.avatarBusy ? "true" : "false"}
+        aria-describedby=${
+          this.avatarError ? `ik-avatar-error-${feed.id}` : nothing
+        }
       >
         <div class="ik-source-avatar__preview">
           ${avatar({
@@ -502,9 +505,6 @@ export class IkSources extends IkElement {
             id=${urlId}
             type="url"
             placeholder="https://…/avatar.png"
-            aria-describedby=${
-              this.avatarError ? `ik-avatar-error-${feed.id}` : nothing
-            }
             .value=${this.avatarUrl}
             @input=${this.onAvatarUrlInput}
           />
@@ -701,10 +701,13 @@ export class IkSources extends IkElement {
     if (result.ok) {
       this.avatarStatus = successMessage;
       this.avatarError = "";
+      this.announce("status", successMessage);
       onSuccess?.();
     } else {
+      const message = result.error ?? "The avatar could not be saved.";
       this.avatarStatus = "";
-      this.avatarError = result.error ?? "The avatar could not be saved.";
+      this.avatarError = message;
+      this.announce("alert", message);
     }
   }
 

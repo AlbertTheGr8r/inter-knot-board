@@ -869,7 +869,10 @@ export class IkApp extends IkElement {
   };
 
   private onProfileUpdated = (event: CustomEvent<Profile>): void => {
-    this.profile = normalizeProfile(event.detail);
+    const next = normalizeProfile(event.detail);
+    const nameChanged = next.name !== this.profile.name;
+    this.profile = next;
+    if (nameChanged) this.announce("status", "Profile name updated.");
   };
 
   private onMindfulCap = (event: CustomEvent<number>): void => {
@@ -1098,7 +1101,7 @@ export class IkApp extends IkElement {
   }
 
   /** Feed-only write for avatar changes; the article cache is irrelevant. */
-  private persistFeeds(): Promise<void> {
+  private persistFeeds(announceFailure = true): Promise<void> {
     const feeds = this.feeds;
     const write = this.persistChain.then(async () => {
       await saveFeeds(feeds);
@@ -1107,7 +1110,11 @@ export class IkApp extends IkElement {
     const settled = write.then(
       () => this.clearWriteError("state"),
       (error: unknown) => {
-        this.failWrite("state", "Feed data could not be saved.");
+        if (announceFailure) {
+          this.failWrite("state", "Feed data could not be saved.");
+        } else {
+          this.recordWriteError("state", "Feed data could not be saved.");
+        }
         throw error;
       },
     );
@@ -1154,8 +1161,12 @@ export class IkApp extends IkElement {
     this.announce("alert", message);
   }
 
-  private failWrite(kind: WriteKind, message: string): void {
+  private recordWriteError(kind: WriteKind, message: string): void {
     this.writeError = { kind, message };
+  }
+
+  private failWrite(kind: WriteKind, message: string): void {
+    this.recordWriteError(kind, message);
     this.announce("alert", message);
   }
 
@@ -1562,17 +1573,7 @@ export class IkApp extends IkElement {
     );
 
     try {
-      await this.persistFeeds();
-      if (
-        isLatest() &&
-        (this.feeds.find((feed) => feed.id === detail.id)?.customIcon ??
-          undefined) === written
-      ) {
-        this.announce(
-          "status",
-          detail.avatar ? "Source avatar updated." : "Source avatar reset.",
-        );
-      }
+      await this.persistFeeds(false);
       detail.settle?.({ ok: true });
     } catch (error) {
       // Undo only this operation's value; a newer avatar wins.
@@ -1659,10 +1660,11 @@ export class IkApp extends IkElement {
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
 
     try {
-      await this.persistFeeds();
+      await this.persistFeeds(false);
       this.announce("status", `${feed.title} icon refreshed.`);
     } catch {
-      // The write failure was already announced. Restore only if this reset's
+      this.announce("alert", `${feed.title} icon could not be saved.`);
+      // Restore only if this reset's
       // values are still the ones in state; a newer avatar or icon wins.
       this.feeds = this.feeds.map((item) => {
         if (item.id !== id) return item;
