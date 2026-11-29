@@ -70,6 +70,7 @@ interface TestApp {
     body: string;
   }) => Promise<boolean>;
   retryWrite: () => void;
+  flushWrites: () => Promise<void>;
 }
 
 const article = (
@@ -362,5 +363,34 @@ describe("write failures", () => {
     await vi.waitFor(() => {
       expect(app.writeError).toBeNull();
     });
+  });
+});
+
+describe("write flushing", () => {
+  it("waits for a queued write", async () => {
+    const app = new IkApp() as unknown as TestApp;
+    app.articles = [article("a", "2026-01-01")];
+
+    let release!: () => void;
+    vi.mocked(saveReadingState).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    app.markOpened(app.articles[0]!);
+
+    let flushed = false;
+    const flush = app.flushWrites().then(() => {
+      flushed = true;
+    });
+
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+
+    release();
+    await flush;
+    expect(flushed).toBe(true);
   });
 });

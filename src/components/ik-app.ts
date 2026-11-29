@@ -834,6 +834,7 @@ export class IkApp extends IkElement {
     const now = Date.now();
     if (document.visibilityState === "hidden") {
       this.hiddenAt = now;
+      this.flushWrites();
       this.pauseMindful(now);
       return;
     }
@@ -845,8 +846,21 @@ export class IkApp extends IkElement {
   };
 
   private onPageHide = (): void => {
+    this.flushWrites();
     this.pauseMindful();
   };
+
+  /**
+   * Best-effort flush for a tab that is closing. Writes start as soon as state
+   * changes, so this only waits for whatever is already queued.
+   */
+  private flushWrites(): Promise<void> {
+    return Promise.allSettled([
+      this.readingChain,
+      this.journalChain,
+      this.persistChain,
+    ]).then(() => undefined);
+  }
 
   private tickMindful = (): void => {
     const now = Date.now();
