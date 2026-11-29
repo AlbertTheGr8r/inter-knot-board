@@ -58,7 +58,7 @@ form-action 'none';
 
 Why `connect-src 'self' https:`: direct feeds live on arbitrary HTTPS origins,
 so the browser must be allowed to fetch them. Feed HTML is sanitized separately;
-the CSP is not the sanitizer. The v0.3.1 desktop bridge will add its loopback
+the CSP is not the sanitizer. The v0.3.2 desktop bridge will add its loopback
 origin to this list.
 
 Why `style-src 'unsafe-inline'`: the poster and card components set CSS custom
@@ -83,10 +83,10 @@ browser console for violations.
 
 The public site is the UI and fetches CORS-enabled feeds directly in the browser;
 a per-site CORS unblocker covers the rest today. The desktop bridge is planned
-for v0.3.1; once it exists, it runs on the same machine:
+for v0.3.2; once it exists, it runs on the same machine:
 
 ```bash
-# After v0.3.1:
+# After v0.3.2:
 LOCAL_API_TOKEN=... bun run tools/local-api/index.ts
 ```
 
