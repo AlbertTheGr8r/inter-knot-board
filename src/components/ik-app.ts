@@ -65,6 +65,7 @@ import {
   saveCompact,
   saveReadOnScroll,
 } from "../lib/preferences";
+import { loadProfile, normalizeProfile, type Profile } from "../lib/profile";
 import { IkElement } from "../ui/base";
 import { infoIcon } from "../ui/icons";
 import "./ik-board";
@@ -122,6 +123,7 @@ export class IkApp extends IkElement {
     sourceFilter: { state: true },
     openedAt: { state: true },
     mindful: { state: true },
+    profile: { state: true },
     compact: { state: true },
     readOnScroll: { state: true },
     pageSize: { state: true },
@@ -147,6 +149,7 @@ export class IkApp extends IkElement {
   sourceFilter: string | null = null;
   openedAt = new Map<string, number>();
   mindful: MindfulState = loadMindfulState();
+  profile: Profile = loadProfile();
   compact = loadCompact();
   readOnScroll = loadReadOnScroll();
   pageSize = 24;
@@ -261,6 +264,7 @@ export class IkApp extends IkElement {
         <ik-topbar
           .unread=${this.unreadCount}
           .mindful=${this.mindful}
+          .profile=${this.profile}
           .busy=${busy}
           @ik-refresh=${this.onRefresh}
           @ik-open-proxy=${this.onOpenProxy}
@@ -308,6 +312,7 @@ export class IkApp extends IkElement {
         <ik-post-dialog
           .journalEntries=${this.journalEntries}
           .feedAvatars=${this.feedAvatars}
+          .profile=${this.profile}
           @ik-post-closed=${this.onPostClosed}
           @ik-post-closed-complete=${this.onPostClosedComplete}
           @ik-toggle-save=${this.onToggleSave}
@@ -317,6 +322,7 @@ export class IkApp extends IkElement {
 
         <ik-proxy
           .mindful=${this.mindful}
+          .profile=${this.profile}
           .compact=${this.compact}
           .readOnScroll=${this.readOnScroll}
           @ik-mindful-cap=${this.onMindfulCap}
@@ -324,6 +330,7 @@ export class IkApp extends IkElement {
           @ik-mindful-reset=${this.onMindfulReset}
           @ik-density=${this.onDensity}
           @ik-read-on-scroll=${this.onReadOnScroll}
+          @ik-profile-updated=${this.onProfileUpdated}
           @ik-proxy-closed=${this.onProxyClosed}
         ></ik-proxy>
       </ui-tabs>
@@ -842,6 +849,10 @@ export class IkApp extends IkElement {
     this.proxyOpen = false;
     this.lastInteraction = Date.now();
     this.pauseMindful();
+  };
+
+  private onProfileUpdated = (event: CustomEvent<Profile>): void => {
+    this.profile = normalizeProfile(event.detail);
   };
 
   private onMindfulCap = (event: CustomEvent<number>): void => {

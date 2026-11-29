@@ -32,12 +32,15 @@
 }
 
 .ik-proxy__identity h2 {
+  overflow: hidden;
   margin: 0;
   font-size: 19px;
   font-style: italic;
   font-weight: 900;
   letter-spacing: -0.01em;
   line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ik-proxy__identity p {
@@ -211,6 +214,9 @@
 }
 
 .ik-proxy__text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 7px 10px;
   border: 1px solid var(--ik-line-strong);
   border-radius: 7px;
@@ -218,7 +224,112 @@
   color: var(--ik-accent);
   font-size: 11px;
   font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.ik-proxy__text-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#ik-profile-photo:focus-visible + .ik-proxy__text-button {
+  outline: 2px solid var(--ik-accent);
+  outline-offset: 2px;
+}
+
+.ik-profile-edit {
+  margin-top: 4px;
+}
+
+.ik-profile-edit__preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.ik-profile-edit__preview .ik-avatar--profile {
+  width: 54px;
+  height: 54px;
+  border: 2px solid #0b0b0c;
+  box-shadow: 0 0 0 3px #2e2d2d;
+  font-size: 14px;
+}
+
+.ik-profile-edit__photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ik-profile-edit__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 15px;
+}
+
+.ik-profile-edit__field > span {
+  color: var(--ik-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.ik-profile-edit__field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--ik-line-strong);
+  border-radius: 8px;
+  background: #101012;
+  color: var(--ik-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ik-profile-edit__field input:focus-visible {
+  outline: 2px solid var(--ik-accent);
+  outline-offset: 1px;
+}
+
+.ik-profile-edit__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.ik-profile-edit__save {
+  padding: 9px 12px;
+  border: 1px solid var(--ik-accent);
+  border-radius: 8px;
+  background: var(--ik-accent);
+  color: var(--ik-accent-ink);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.ik-profile-edit__save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ik-profile-edit__status {
+  color: var(--ik-cyan);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ik-profile-edit__error {
+  margin: 10px 0 0;
+  color: var(--ik-red-bright);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .ik-proxy__toggle {

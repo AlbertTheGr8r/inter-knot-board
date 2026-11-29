@@ -1,4 +1,5 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
+import { resizeAvatarFile } from "../lib/avatar-image";
 import { BUILD_LABEL, REPO_URL } from "../lib/build-info";
 import {
   MINDFUL_CAP_MINUTES,
@@ -10,6 +11,16 @@ import {
   type MindfulMode,
   type MindfulState,
 } from "../lib/mindful";
+import {
+  DEFAULT_PROFILE_NAME,
+  PROFILE_NAME_MAX,
+  defaultProfile,
+  normalizeProfile,
+  profileInitials,
+  saveProfile,
+  type Profile,
+} from "../lib/profile";
+import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import { closeIcon } from "../ui/icons";
 
@@ -20,13 +31,25 @@ interface DialogElement extends HTMLElement {
 export class IkProxy extends IkElement {
   static properties = {
     mindful: { attribute: false },
+    profile: { attribute: false },
     compact: { type: Boolean },
     readOnScroll: { type: Boolean },
+    draftName: { state: true },
+    draftAvatar: { state: true },
+    profileStatus: { state: true },
+    profileError: { state: true },
+    profileBusy: { state: true },
   };
 
   mindful: MindfulState = createMindfulState();
+  profile: Profile = defaultProfile();
   compact = false;
   readOnScroll = false;
+  draftName = DEFAULT_PROFILE_NAME;
+  draftAvatar?: string;
+  profileStatus = "";
+  profileError = "";
+  profileBusy = false;
 
   private dialogEl: DialogElement | null = null;
 
@@ -42,6 +65,7 @@ export class IkProxy extends IkElement {
   }
 
   async open(): Promise<void> {
+    this.resetDraft();
     await this.updateComplete;
 
     if (!this.dialogEl) {
@@ -52,10 +76,25 @@ export class IkProxy extends IkElement {
     void this.dialogEl?.api?.open();
   }
 
+  private resetDraft(): void {
+    this.draftName = this.profile.name;
+    this.draftAvatar = this.profile.avatar;
+    this.profileStatus = "";
+    this.profileError = "";
+    this.profileBusy = false;
+  }
+
   render(): TemplateResult {
     const ratio = mindfulRatio(this.mindful);
     const empty = isMindfulEmpty(this.mindful);
     const unlimited = this.mindful.mode === "unlimited";
+    const nextProfile = normalizeProfile({
+      name: this.draftName,
+      avatar: this.draftAvatar,
+    });
+    const dirty =
+      nextProfile.name !== this.profile.name ||
+      nextProfile.avatar !== this.profile.avatar;
 
     return html`
       <ui-dialog>
@@ -67,10 +106,16 @@ export class IkProxy extends IkElement {
         >
           <div class="ik-proxy">
             <header class="ik-proxy__head">
-              <span class="ik-avatar ik-avatar--profile">PX</span>
+              ${avatar({
+                name: this.profile.name,
+                src: this.profile.avatar,
+                className: "ik-avatar--profile",
+                fallback: profileInitials(this.profile.name),
+                loading: "eager",
+              })}
               <div class="ik-proxy__identity">
                 <ui-dialog-title as-child>
-                  <h2>Proxy</h2>
+                  <h2>${this.profile.name}</h2>
                 </ui-dialog-title>
                 <p>Local profile · mindful reading</p>
               </div>
@@ -86,6 +131,85 @@ export class IkProxy extends IkElement {
             </header>
 
             <div class="ik-proxy__body">
+              <section class="ik-proxy__section">
+                <div class="ik-proxy__section-head">
+                  <h3>Profile</h3>
+                  <span class="ik-proxy__status">Local only</span>
+                </div>
+
+                <div class="ik-profile-edit">
+                  <div class="ik-profile-edit__preview">
+                    ${avatar({
+                      name: this.draftName,
+                      src: this.draftAvatar,
+                      className: "ik-avatar--profile",
+                      fallback: profileInitials(this.draftName),
+                      loading: "eager",
+                    })}
+                    <div class="ik-profile-edit__photo">
+                      <input
+                        id="ik-profile-photo"
+                        class="ik-sr-only"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                        @change=${this.onPhotoFile}
+                      />
+                      <label
+                        class="ik-proxy__text-button"
+                        for="ik-profile-photo"
+                      >
+                        Choose photo
+                      </label>
+                      <button
+                        class="ik-proxy__text-button"
+                        type="button"
+                        ?disabled=${!this.draftAvatar || this.profileBusy}
+                        @click=${this.removePhoto}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <label class="ik-profile-edit__field">
+                    <span>Display name</span>
+                    <input
+                      type="text"
+                      maxlength=${PROFILE_NAME_MAX}
+                      .value=${this.draftName}
+                      @input=${this.onNameInput}
+                    />
+                  </label>
+
+                  <div class="ik-profile-edit__footer">
+                    <button
+                      class="ik-profile-edit__save"
+                      type="button"
+                      ?disabled=${!dirty || this.profileBusy}
+                      @click=${this.saveDraft}
+                    >
+                      Save profile
+                    </button>
+                    <span class="ik-profile-edit__status" role="status">
+                      ${this.profileStatus}
+                    </span>
+                  </div>
+
+                  ${
+                    this.profileError
+                      ? html`<p class="ik-profile-edit__error" role="alert">
+                          ${this.profileError}
+                        </p>`
+                      : nothing
+                  }
+
+                  <p class="ik-proxy__fine">
+                    Stored only in this browser. The photo is resized here and
+                    never uploaded.
+                  </p>
+                </div>
+              </section>
+
               <section class="ik-proxy__section">
                 <div class="ik-proxy__section-head">
                   <h3>Mindful reading</h3>
@@ -214,6 +338,67 @@ export class IkProxy extends IkElement {
       </ui-dialog>
     `;
   }
+
+  private onNameInput = (event: Event): void => {
+    this.draftName = (event.target as HTMLInputElement).value;
+    this.profileStatus = "";
+    this.profileError = "";
+  };
+
+  private onPhotoFile = async (event: Event): Promise<void> => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    this.profileBusy = true;
+    this.profileError = "";
+    this.profileStatus = "";
+    try {
+      this.draftAvatar = await resizeAvatarFile(file, 256);
+      this.profileStatus = "Photo ready. Save to apply.";
+    } catch (error) {
+      this.profileError =
+        error instanceof Error ? error.message : "The photo could not be read.";
+    } finally {
+      this.profileBusy = false;
+    }
+  };
+
+  private removePhoto = (): void => {
+    this.draftAvatar = undefined;
+    this.profileError = "";
+    this.profileStatus = "Photo removed. Save to apply.";
+  };
+
+  private saveDraft = (): void => {
+    if (this.profileBusy) return;
+
+    const next = normalizeProfile({
+      name: this.draftName,
+      avatar: this.draftAvatar,
+    });
+    try {
+      saveProfile(next);
+      this.draftName = next.name;
+      this.draftAvatar = next.avatar;
+      this.profileError = "";
+      this.profileStatus = "Profile saved.";
+      this.dispatchEvent(
+        new CustomEvent<Profile>("ik-profile-updated", {
+          detail: next,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    } catch (error) {
+      this.profileStatus = "";
+      this.profileError =
+        error instanceof Error
+          ? error.message
+          : "The profile could not be saved in this browser.";
+    }
+  };
 
   private setCap(cap: number): void {
     this.dispatchEvent(

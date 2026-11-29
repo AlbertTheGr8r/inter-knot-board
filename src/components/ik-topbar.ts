@@ -10,17 +10,21 @@ import {
   type MindfulState,
 } from "../lib/mindful";
 import { IkElement } from "../ui/base";
+import { avatar } from "../ui/avatar";
 import { refreshIcon } from "../ui/icons";
+import { defaultProfile, profileInitials, type Profile } from "../lib/profile";
 
 export class IkTopbar extends IkElement {
   static properties = {
     unread: { type: Number },
     mindful: { attribute: false },
+    profile: { attribute: false },
     busy: { type: Boolean },
   };
 
   unread = 0;
   mindful: MindfulState = createMindfulState();
+  profile: Profile = defaultProfile();
   busy = false;
 
   render(): TemplateResult {
@@ -52,9 +56,15 @@ export class IkTopbar extends IkElement {
             title=${mindfulRemainingLabel(this.mindful)}
             @click=${this.openProxy}
           >
-            <span class="ik-avatar ik-avatar--profile">PX</span>
+            ${avatar({
+              name: this.profile.name,
+              src: this.profile.avatar,
+              className: "ik-avatar--profile",
+              fallback: profileInitials(this.profile.name),
+              loading: "eager",
+            })}
             <span class="ik-profile__meta">
-              <span class="ik-profile__name">Proxy</span>
+              <span class="ik-profile__name">${this.profile.name}</span>
               <span
                 class="ik-profile__bar"
                 role="progressbar"

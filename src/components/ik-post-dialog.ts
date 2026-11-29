@@ -8,6 +8,7 @@ import {
   mediaScrollState,
   postLayout,
 } from "../lib/post-layout";
+import { defaultProfile, profileInitials, type Profile } from "../lib/profile";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import {
@@ -50,6 +51,7 @@ export class IkPostDialog extends IkElement {
     article: { attribute: false },
     journalEntries: { attribute: false },
     feedAvatars: { attribute: false },
+    profile: { attribute: false },
     expanded: { state: true },
     saved: { state: true },
     imageFailed: { state: true },
@@ -72,6 +74,7 @@ export class IkPostDialog extends IkElement {
   article: Article | null = null;
   journalEntries: JournalEntry[] = [];
   feedAvatars: Record<string, string> = {};
+  profile: Profile = defaultProfile();
   expanded = false;
   saved = false;
   imageFailed = false;
@@ -628,11 +631,12 @@ export class IkPostDialog extends IkElement {
                 ${entries.map(
                   (entry) => html`
                     <article class="ik-post__rail-item">
-                      <span
-                        class="ik-avatar ik-post__avatar ik-post__avatar--sm"
-                        style="--ik-avatar:#f1d80a"
-                        >PX</span
-                      >
+                      ${avatar({
+                        name: this.profile.name,
+                        src: this.profile.avatar,
+                        className: "ik-post__avatar ik-post__avatar--sm",
+                        fallback: profileInitials(this.profile.name),
+                      })}
                       <div class="ik-post__rail-body">
                         <header>
                           <strong>You</strong>
