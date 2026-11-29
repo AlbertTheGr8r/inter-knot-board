@@ -1032,6 +1032,32 @@ test("uses a declared feed icon for sources, cards, and the post", async ({
   );
 });
 
+async function seedStoredFeed(
+  page: Page,
+  feed: Record<string, unknown>,
+): Promise<void> {
+  await page.goto("/");
+  await page.evaluate(async (value) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("inter-knot-board");
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("feeds")) {
+          request.result.createObjectStore("feeds");
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("feeds", "readwrite");
+        transaction.objectStore("feeds").put([value], "ik.feeds.v1");
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      };
+    });
+  }, feed);
+  await page.reload();
+}
+
 test("uses YouTube's high-resolution platform icon", async ({ page }) => {
   await addSingleFeed(page, YOUTUBE_FEED_URL);
 
@@ -1044,6 +1070,54 @@ test("uses YouTube's high-resolution platform icon", async ({ page }) => {
   await expect(
     page.locator("ik-card .ik-avatar--card .ik-avatar__image"),
   ).toHaveAttribute("src", YOUTUBE_ICON_URL);
+});
+
+test("resets a stale YouTube source icon to the 144px mark", async ({
+  page,
+}) => {
+  await seedStoredFeed(page, {
+    id: "fyoutube",
+    url: YOUTUBE_FEED_URL,
+    title: "YouTube Test Channel",
+    siteUrl: "https://www.youtube.com/channel/UCtest",
+    color: "#f1d80a",
+    addedAt: new Date().toISOString(),
+    lastFetchedAt: new Date().toISOString(),
+    lastCheckedAt: new Date().toISOString(),
+    icon: ICON_URL,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL);
+
+  await page.locator(".ik-source-card__avatar").click();
+  const reset = page.getByRole("button", { name: "Reset to feed icon" });
+  await expect(reset).toBeEnabled();
+  await reset.click();
+
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", YOUTUBE_ICON_URL, { timeout: 15_000 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ iconVersion?: number }>;
+            } | null
+          )?.feeds?.[0]?.iconVersion,
+      ),
+    )
+    .toBe(1);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeDisabled();
 });
 
 test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
@@ -1087,12 +1161,26 @@ test("sets, persists, and resets a custom source avatar", async ({ page }) => {
 
   await page.locator(".ik-source-card__avatar").click();
   await page.getByRole("button", { name: "Reset to feed icon" }).click();
-  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
-    "Using the feed's own icon.",
-  );
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ iconVersion?: number }>;
+            } | null
+          )?.feeds?.[0]?.iconVersion,
+      ),
+    )
+    .toBe(1);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeDisabled();
 });
 
 test("compresses a CORS-enabled custom source avatar URL", async ({ page }) => {
