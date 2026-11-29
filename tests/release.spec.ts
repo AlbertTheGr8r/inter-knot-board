@@ -752,7 +752,7 @@ test("probes only when Sources opens", async ({ page, probes }) => {
   expect(probes).toEqual([]);
 
   await page.locator('ui-tabs-tab[value="sources"] button').click();
-  await expect.poll(() => probes.length).toBeGreaterThan(0);
+  await expect.poll(() => probes.length).toBe(3);
   expect(probes.filter((href) => href === PROBE_URL)).toHaveLength(1);
   expect(probes.filter((href) => href === SECOND_PROBE_URL)).toHaveLength(1);
   expect(probes.filter((href) => href === CONTROL_URL)).toHaveLength(1);

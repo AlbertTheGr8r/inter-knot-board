@@ -120,4 +120,23 @@ describe("probeCorsOverride", () => {
     for (const release of releases.splice(0)) release({} as Response);
     await expect(second).resolves.toBe("readable");
   });
+
+  it("retries after an unknown result", async () => {
+    let controlFails = true;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("api.github.com")) {
+        if (controlFails) {
+          controlFails = false;
+          return Promise.reject(new TypeError("network"));
+        }
+        return Promise.resolve({} as Response);
+      }
+      return Promise.reject(new TypeError("cors"));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(probeCorsOverride()).resolves.toBe("unknown");
+    await expect(probeCorsOverride()).resolves.toBe("blocked");
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
 });
