@@ -1411,8 +1411,11 @@ export class IkApp extends IkElement {
       return { feed: nextFeed };
     } catch (error) {
       const checkedAt = new Date().toISOString();
+      const live = this.feeds.find((item) => item.id === feed.id);
+      if (!live) return { feed };
+
       const nextFeed: Feed = {
-        ...feed,
+        ...live,
         lastCheckedAt: checkedAt,
         lastError: {
           code: errorCode(error),
