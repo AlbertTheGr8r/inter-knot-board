@@ -22,8 +22,11 @@ condition is met.
   JSON Feed is the only format in the current parser that publishes one.
 - **Source:** [FEEDS.md](FEEDS.md#icons-and-avatars), `src/lib/feed/parse.ts`,
   `src/components/ik-card.ts`, `src/components/ik-post-dialog.ts`.
-- **Fallback:** custom source avatar, discovered feed icon, then initials.
-- **Tests:** `src/lib/feed/parse.test.ts`.
+- **Selection order when absent:** custom source avatar, discovered feed icon,
+  then initials. If the chosen image fails to load, the SDK keeps the author
+  initials visible.
+- **Tests:** `src/lib/feed/parse.test.ts` covers parsing; rendering precedence is
+  tracked by issue 008.
 - **Review trigger:** another feed format gains a per-author image, or the board
   gains per-author identity settings.
 - **Removal:** when the reader can choose an author avatar explicitly.
@@ -37,7 +40,8 @@ condition is met.
 - **Rationale:** readers need a manual override for wordmarks, broken icons, and
   platform marks such as YouTube's.
 - **Source:** [FEEDS.md](FEEDS.md#icons-and-avatars).
-- **Fallback:** discovered icon, then initials. A failed write restores the
+- **Selection order when absent:** discovered icon, then initials. If the custom
+  image fails to load, the feed initials remain. A failed write restores the
   previous custom image instead of dropping to initials.
 - **Tests:** `src/components/ik-app.test.ts`, `tests/release.spec.ts`.
 - **Review trigger:** avatars become a per-author setting.
@@ -77,7 +81,7 @@ condition is met.
 
 ### Versioned icon rules and reset
 
-- **Match:** every feed with a stored icon.
+- **Match:** every feed that can offer Reset.
 - **Behavior:** `Feed.iconVersion` records the rule set. A missing or old
   version, or a custom avatar, makes **Reset to feed icon** active. Reset
   refetches, re-probes, and only replaces the avatar when discovery returns a
@@ -87,8 +91,7 @@ condition is met.
 - **Source:** [FEEDS.md](FEEDS.md#icons-and-avatars).
 - **Fallback:** a failed fetch or empty discovery keeps the current avatar and
   leaves Reset available.
-- **Tests:** `src/lib/feed/icon.test.ts`, `src/components/ik-app.test.ts`,
-  `tests/release.spec.ts`.
+- **Tests:** `src/lib/feed/icon.test.ts`, `tests/release.spec.ts`.
 - **Review trigger:** `ICON_RULES_VERSION` changes or reset semantics change.
 - **Removal:** never; the version is the migration mechanism.
 
