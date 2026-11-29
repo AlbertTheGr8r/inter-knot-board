@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import {
+  avatarUrlError,
   normalizeAvatarUrl,
   prepareRemoteAvatar,
   resizeAvatarFile,
@@ -652,7 +653,8 @@ export class IkProxy extends IkElement {
     if (this.photoBusy) return;
     const url = normalizeAvatarUrl(this.photoUrl);
     if (!url) {
-      this.photoError = "Enter a valid image URL.";
+      this.photoError =
+        avatarUrlError(this.photoUrl) ?? "Enter a valid image URL.";
       return;
     }
 

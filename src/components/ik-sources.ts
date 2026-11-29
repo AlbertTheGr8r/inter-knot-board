@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Feed } from "../data/types";
 import {
+  avatarUrlError,
   normalizeAvatarUrl,
   prepareRemoteAvatar,
   resizeAvatarFile,
@@ -582,7 +583,8 @@ export class IkSources extends IkElement {
     if (this.avatarBusy) return;
     const url = normalizeAvatarUrl(this.avatarUrl);
     if (!url) {
-      this.avatarError = "Enter a valid image URL.";
+      this.avatarError =
+        avatarUrlError(this.avatarUrl) ?? "Enter a valid image URL.";
       return;
     }
 

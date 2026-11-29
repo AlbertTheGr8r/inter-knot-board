@@ -62,10 +62,14 @@ function closeBitmap(source: Drawable): void {
   }
 }
 
-export interface RenderedAvatar {
+interface RenderedAvatar {
   dataUrl: string;
   width: number;
   height: number;
+}
+
+function pageUsesHttps(): boolean {
+  return typeof location !== "undefined" && location.protocol === "https:";
 }
 
 /**
@@ -147,9 +151,7 @@ export function normalizeAvatarUrl(raw: string): string | null {
   try {
     const url = new URL(withScheme);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const pageIsHttps =
-      typeof location !== "undefined" && location.protocol === "https:";
-    if (pageIsHttps && url.protocol === "http:") return null;
+    if (pageUsesHttps() && url.protocol === "http:") return null;
     if (url.username || url.password) return null;
     if (!url.hostname) return null;
     url.hash = "";
@@ -157,6 +159,17 @@ export function normalizeAvatarUrl(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A specific reason for a rejected avatar link, for the editor's error copy. */
+export function avatarUrlError(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return "Enter an image URL.";
+  if (normalizeAvatarUrl(value)) return null;
+  if (pageUsesHttps() && /^http:\/\//i.test(value)) {
+    return "Use an HTTPS image link.";
+  }
+  return "Enter a valid image URL.";
 }
 
 export interface PreparedRemoteAvatar {
@@ -167,9 +180,9 @@ export interface PreparedRemoteAvatar {
   height: number;
 }
 
-async function fetchAvatarFile(
-  url: string,
-): Promise<File | "blocked" | "invalid"> {
+type FetchAvatarResult = File | "fallback";
+
+async function fetchAvatarFile(url: string): Promise<FetchAvatarResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AVATAR_FETCH_TIMEOUT_MS);
 
@@ -180,7 +193,7 @@ async function fetchAvatarFile(
       referrerPolicy: "no-referrer",
       signal: controller.signal,
     });
-    if (!response.ok) return "blocked";
+    if (!response.ok) return "fallback";
 
     const blob = await response.blob();
     if (
@@ -189,13 +202,13 @@ async function fetchAvatarFile(
       !blob.type.startsWith("image/") ||
       !SUPPORTED_TYPES.has(blob.type)
     ) {
-      return "invalid";
+      return "fallback";
     }
 
     return new File([blob], "avatar", { type: blob.type });
   } catch {
     // CORS, network, or timeout; validate with one image load instead.
-    return "blocked";
+    return "fallback";
   } finally {
     clearTimeout(timer);
   }
@@ -203,17 +216,16 @@ async function fetchAvatarFile(
 
 /**
  * Prepare a remote avatar with one fetch and decode when the host allows CORS.
- * Hosts that block CORS are validated with a single image load and keep their
- * URL. Unsupported or oversized responses fail instead of being stored.
+ * Hosts or formats that cannot be re-encoded are validated with a single image
+ * load and keep their URL, matching what the browser can actually display.
  */
 export async function prepareRemoteAvatar(
   url: string,
   size = 256,
 ): Promise<PreparedRemoteAvatar | null> {
   const fetched = await fetchAvatarFile(url);
-  if (fetched === "invalid") return null;
 
-  if (fetched !== "blocked") {
+  if (fetched !== "fallback") {
     try {
       const rendered = await renderAvatarFile(fetched, size);
       return {
@@ -223,7 +235,7 @@ export async function prepareRemoteAvatar(
         height: rendered.height,
       };
     } catch {
-      return null;
+      // Oversized data URL or decode failure; the URL may still render.
     }
   }
 
