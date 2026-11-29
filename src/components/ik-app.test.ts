@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Article, JournalEntry } from "../data/types";
 import type { Scope } from "../lib/article-filter";
 import type { ArticleCache, ReadingState } from "../lib/feed/store";
@@ -19,6 +19,11 @@ vi.mock("../lib/feed/store", async (importOriginal) => {
 vi.mock("../lib/journal-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/journal-store")>();
   return { ...actual, saveJournal: vi.fn(async () => {}) };
+});
+
+beforeEach(() => {
+  vi.mocked(saveReadingState).mockReset().mockResolvedValue(undefined);
+  vi.mocked(saveJournal).mockReset().mockResolvedValue(undefined);
 });
 
 Object.defineProperty(window, "matchMedia", {
@@ -72,6 +77,13 @@ interface TestApp {
   }) => Promise<boolean>;
   retryWrite: () => void;
   flushWrites: () => Promise<void>;
+  readingChain: Promise<void>;
+  persistChain: Promise<void>;
+  journalWrite: Promise<void> | null;
+  deleteJournalFromDialog: (detail: {
+    entryId: string;
+    operationId: string;
+  }) => Promise<boolean>;
 }
 
 const article = (
@@ -370,19 +382,21 @@ describe("write failures", () => {
 });
 
 describe("write flushing", () => {
-  it("waits for a queued write", async () => {
+  it("waits for the reading, Journal, and feed chains", async () => {
     const app = new IkApp() as unknown as TestApp;
-    app.articles = [article("a", "2026-01-01")];
 
-    let release!: () => void;
-    vi.mocked(saveReadingState).mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
-
-    app.markOpened(app.articles[0]!);
+    let releaseReading!: () => void;
+    let releaseJournal!: () => void;
+    let releasePersist!: () => void;
+    app.readingChain = new Promise<void>((resolve) => {
+      releaseReading = resolve;
+    });
+    app.persistChain = new Promise<void>((resolve) => {
+      releasePersist = resolve;
+    });
+    app.journalWrite = new Promise<void>((resolve) => {
+      releaseJournal = resolve;
+    });
 
     let flushed = false;
     const flush = app.flushWrites().then(() => {
@@ -392,8 +406,47 @@ describe("write flushing", () => {
     await Promise.resolve();
     expect(flushed).toBe(false);
 
-    release();
+    releaseReading();
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+
+    releaseJournal();
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+
+    releasePersist();
     await flush;
     expect(flushed).toBe(true);
+  });
+
+  it("flushes on visibilitychange and pagehide", async () => {
+    const app = new IkApp();
+    document.body.append(app);
+    await app.updateComplete;
+
+    const flush = vi
+      .spyOn(
+        app as unknown as { flushWrites: () => Promise<void> },
+        "flushWrites",
+      )
+      .mockResolvedValue(undefined);
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(flush).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event("pagehide"));
+    expect(flush).toHaveBeenCalledTimes(2);
+
+    flush.mockRestore();
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    app.remove();
   });
 });
