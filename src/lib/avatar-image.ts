@@ -161,12 +161,27 @@ export function normalizeAvatarUrl(raw: string): string | null {
   }
 }
 
+function isMixedContentAvatar(value: string): boolean {
+  if (/[\s\u0000-\u001f\u007f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "http:" &&
+      Boolean(url.hostname) &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** A specific reason for a rejected avatar link, for the editor's error copy. */
 export function avatarUrlError(raw: string): string | null {
   const value = raw.trim();
   if (!value) return "Enter an image URL.";
   if (normalizeAvatarUrl(value)) return null;
-  if (pageUsesHttps() && /^http:\/\//i.test(value)) {
+  if (pageUsesHttps() && isMixedContentAvatar(value)) {
     return "Use an HTTPS image link.";
   }
   return "Enter a valid image URL.";
@@ -193,6 +208,7 @@ async function fetchAvatarFile(url: string): Promise<FetchAvatarResult> {
       referrerPolicy: "no-referrer",
       signal: controller.signal,
     });
+    // A host can serve the image while failing the CORS fetch; probe instead.
     if (!response.ok) return "fallback";
 
     const blob = await response.blob();

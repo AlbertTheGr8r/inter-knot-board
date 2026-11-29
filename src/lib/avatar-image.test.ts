@@ -17,6 +17,12 @@ describe("avatar URLs", () => {
     expect(normalizeAvatarUrl("https://example.com/a.png")).toBe(
       "https://example.com/a.png",
     );
+    expect(avatarUrlError("http://example.com/a b.png")).toBe(
+      "Enter a valid image URL.",
+    );
+    expect(avatarUrlError("http://user:pass@example.com/a.png")).toBe(
+      "Enter a valid image URL.",
+    );
   });
 
   it("keeps accepting HTTP links on a local HTTP page", () => {
