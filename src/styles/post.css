@@ -319,8 +319,8 @@ ui-dialog-close {
   display: block;
   width: 100%;
   height: auto;
-  min-height: 100%;
-  object-fit: cover;
+  /* Always fit the column width. A short or rectangular image keeps its
+     aspect and leaves space; a tall one scrolls. */
   object-position: 50% 0%;
 }
 

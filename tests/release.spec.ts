@@ -824,3 +824,28 @@ test("announces a refresh that overlaps an add", async ({ page }) => {
     { timeout: 5000 },
   );
 });
+
+test("post images fit the column width", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await expect(page.locator(".ik-post__image")).toBeVisible();
+
+  const box = await page.evaluate(() => {
+    const image = document.querySelector<HTMLImageElement>(".ik-post__image");
+    const pane = document.querySelector<HTMLElement>(".ik-post__media-scroll");
+    if (!image || !pane) return null;
+    const imageBox = image.getBoundingClientRect();
+    const paneBox = pane.getBoundingClientRect();
+    return {
+      rendered: imageBox.width / imageBox.height,
+      natural: image.naturalWidth / image.naturalHeight,
+      widthDelta: Math.abs(imageBox.width - paneBox.width),
+    };
+  });
+
+  expect(box).not.toBeNull();
+  expect(box!.widthDelta).toBeLessThan(1);
+  expect(Math.abs(box!.rendered - box!.natural)).toBeLessThan(0.01);
+  await expect(page.locator(".ik-post__media-arrow.is-down")).toBeHidden();
+});
