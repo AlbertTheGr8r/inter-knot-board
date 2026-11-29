@@ -125,7 +125,8 @@ a tracking request and a hosted dependency.
 Feed icons load directly from the feed's origin, like post images, with
 `referrerpolicy="no-referrer"`. A reader can override any source with an
 uploaded image (center-cropped to 128px WebP) or an image URL. A CORS-enabled
-link is downloaded and compressed locally; otherwise the validated URL is kept.
+link is fetched and decoded once and compressed locally; a host that blocks CORS
+is validated with one image probe and keeps its URL.
 A custom avatar is reported saved only after IndexedDB accepts the feed record,
 and pending work is discarded when its editor closes or switches. The local
 profile photo is separate, stored only in this browser, and never uploaded.
