@@ -22,6 +22,59 @@ interface Harness {
   blocked: string[];
 }
 
+async function installRoutes(page: Page, blocked: string[]): Promise<void> {
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+
+    if (LOOPBACK_HOSTS.has(url.hostname)) {
+      await route.continue();
+      return;
+    }
+
+    if (url.origin === FIXTURE_ORIGIN) {
+      if (url.pathname === "/feed.xml") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/rss+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: FEED_XML,
+        });
+        return;
+      }
+
+      if (url.pathname === "/slow.xml") {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route.fulfill({
+          status: 200,
+          contentType: "application/rss+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: FEED_XML,
+        });
+        return;
+      }
+
+      if (url.pathname === "/cover.png") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          headers: { "access-control-allow-origin": "*" },
+          path: COVER_PNG,
+        });
+        return;
+      }
+    }
+
+    // Playwright fulfills bypass CORS, so abort what should be blocked.
+    if (EXPECTED_BLOCKED.has(url.href)) {
+      await route.abort("failed");
+      return;
+    }
+
+    blocked.push(url.href);
+    await route.abort("blockedbyclient");
+  });
+}
+
 const test = base.extend<Harness>({
   // Catch every request so an unexpected external host fails the test instead
   // of reaching the network. Loopback stays with the preview server; the feed
@@ -29,57 +82,7 @@ const test = base.extend<Harness>({
   blocked: [
     async ({ page }, use) => {
       const blocked: string[] = [];
-
-      await page.route("**/*", async (route) => {
-        const url = new URL(route.request().url());
-
-        if (LOOPBACK_HOSTS.has(url.hostname)) {
-          await route.continue();
-          return;
-        }
-
-        if (url.origin === FIXTURE_ORIGIN) {
-          if (url.pathname === "/feed.xml") {
-            await route.fulfill({
-              status: 200,
-              contentType: "application/rss+xml",
-              headers: { "access-control-allow-origin": "*" },
-              body: FEED_XML,
-            });
-            return;
-          }
-
-          if (url.pathname === "/slow.xml") {
-            await new Promise((resolve) => setTimeout(resolve, 800));
-            await route.fulfill({
-              status: 200,
-              contentType: "application/rss+xml",
-              headers: { "access-control-allow-origin": "*" },
-              body: FEED_XML,
-            });
-            return;
-          }
-
-          if (url.pathname === "/cover.png") {
-            await route.fulfill({
-              status: 200,
-              contentType: "image/png",
-              headers: { "access-control-allow-origin": "*" },
-              path: COVER_PNG,
-            });
-            return;
-          }
-        }
-
-        // Playwright fulfills bypass CORS, so abort what should be blocked.
-        if (EXPECTED_BLOCKED.has(url.href)) {
-          await route.abort("failed");
-          return;
-        }
-
-        blocked.push(url.href);
-        await route.abort("blockedbyclient");
-      });
+      await installRoutes(page, blocked);
 
       await use(blocked);
 
@@ -434,4 +437,51 @@ test("announces repeated status and keeps aria-busy", async ({ page }) => {
   await expect(refresh).toHaveAttribute("aria-busy", "false", {
     timeout: 10_000,
   });
+});
+
+test("guards a dirty Journal draft in the browser", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  const textarea = page.locator("#ik-journal-entry");
+  await textarea.fill("half-written");
+  await textarea.press("Escape");
+
+  const keep = page.getByRole("button", { name: "Keep editing" });
+  await expect(keep).toBeVisible();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  await keep.click();
+  await expect(keep).toBeHidden();
+  await expect(textarea).toBeFocused();
+  await expect(textarea).toHaveValue("half-written");
+
+  await page.mouse.click(5, 5);
+  await expect(keep).toBeVisible();
+
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.locator(".ik-post")).toBeHidden();
+});
+
+test("read state survives a close and reopen", async ({ page, context }) => {
+  await openBoard(page);
+  const id = await articleIdOf(page);
+
+  await cardById(page, id).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await closePost(page);
+  await page.close();
+
+  const reopened = await context.newPage();
+  const blocked: string[] = [];
+  await installRoutes(reopened, blocked);
+  await reopened.goto("/");
+
+  await expect(
+    reopened.locator(`.ik-card[data-article-id="${id}"]`),
+  ).toHaveAttribute("data-read", "true");
+  expect(blocked).toEqual([]);
+  await reopened.close();
 });
