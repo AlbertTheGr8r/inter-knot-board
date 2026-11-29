@@ -1673,6 +1673,9 @@ test("fetches a CORS-enabled avatar once", async ({ page }) => {
   await expect(page.locator(".ik-source-avatar__status")).toHaveText(
     "Custom avatar saved locally.",
   );
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Custom avatar saved locally.",
+  );
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveAttribute("src", /^data:image\/webp/);
@@ -1744,6 +1747,9 @@ test("reverts a source avatar when the feed write fails and retries", async ({
     "The quota has been exceeded.",
   );
   await expect(page.locator(".ik-live--alert")).toContainText(
+    "The quota has been exceeded.",
+  );
+  await expect(page.locator(".ik-write-error")).toContainText(
     "Feed data could not be saved.",
   );
   await expect(
@@ -1763,7 +1769,7 @@ test("reverts a source avatar when the feed write fails and retries", async ({
   ).toHaveAttribute("src", /^data:image\/webp/);
 });
 
-test("exposes avatar editor relationships without duplicate live regions", async ({
+test("exposes avatar editor relationships and one live announcement", async ({
   page,
 }) => {
   await addSingleFeed(page, FEED_URL);
@@ -1776,24 +1782,39 @@ test("exposes avatar editor relationships without duplicate live regions", async
     "aria-controls",
     `ik-source-avatar-${feedId}`,
   );
-  await expect(page.locator(".ik-source-avatar")).toHaveAttribute(
-    "aria-busy",
-    "false",
+  const panel = page.locator(".ik-source-avatar");
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  await expect(panel).not.toHaveAttribute("aria-describedby", /.+/);
+
+  const error = page.locator(".ik-source-avatar__error");
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not an image"),
+  });
+  await expect(error).toHaveText("Choose an image file.");
+  await expect(error).not.toHaveAttribute("role");
+  await expect(panel).toHaveAttribute(
+    "aria-describedby",
+    `ik-avatar-error-${feedId}`,
+  );
+  await expect(page.locator(".ik-live--alert")).toHaveText(
+    "Choose an image file.",
   );
 
   await page.fill('input[id^="ik-avatar-url-"]', "not a url");
   await page.getByRole("button", { name: "Use URL" }).click();
-
-  const error = page.locator(".ik-source-avatar__error");
   await expect(error).toHaveText("Enter a valid image URL.");
-  await expect(error).not.toHaveAttribute("role");
-  await expect(page.locator(".ik-live--alert")).toHaveText(
-    "Enter a valid image URL.",
-  );
-  await expect(page.locator('input[id^="ik-avatar-url-"]')).toHaveAttribute(
+  await expect(panel).toHaveAttribute(
     "aria-describedby",
     `ik-avatar-error-${feedId}`,
   );
+  await expect(page.locator(".ik-live--alert")).toHaveText(
+    "Enter a valid image URL.",
+  );
+
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(trigger).not.toHaveAttribute("aria-controls", /.+/);
 });
 
 test.describe("coarse pointer avatar controls", () => {
@@ -1821,6 +1842,10 @@ test.describe("coarse pointer avatar controls", () => {
       (await page.locator(".ik-source-avatar__button").first().boundingBox())
         ?.height ?? 0,
     ).toBeGreaterThanOrEqual(44);
+    expect(
+      (await page.locator(".ik-source-card__action").first().boundingBox())
+        ?.height ?? 0,
+    ).toBeGreaterThanOrEqual(44);
   });
 
   test("keeps profile avatar targets and inputs usable", async ({ page }) => {
@@ -1831,6 +1856,17 @@ test.describe("coarse pointer avatar controls", () => {
       "opacity",
       "1",
     );
+    await expect(page.locator(".ik-proxy__avatar-pencil")).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    await expect
+      .poll(
+        async () =>
+          (await page.locator(".ik-proxy__name-edit").boundingBox())?.height ??
+          0,
+      )
+      .toBeGreaterThanOrEqual(44);
     const avatarButton = page.locator(".ik-proxy__avatar-edit");
     // Wait out the dialog's opening scale before measuring targets.
     await expect
@@ -2003,6 +2039,9 @@ test("saves and cancels the inline name from the header actions", async ({
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
   await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Profile name updated.",
+  );
 
   await page.reload();
   await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
@@ -2183,7 +2222,7 @@ test("validates a profile photo URL", async ({ page }) => {
   await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
     "Enter a valid image URL.",
   );
-  await expect(page.locator("#ik-profile-photo-url")).toHaveAttribute(
+  await expect(page.locator(".ik-proxy__photo")).toHaveAttribute(
     "aria-describedby",
     "ik-profile-photo-error",
   );
