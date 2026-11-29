@@ -28,6 +28,8 @@ export class IkSources extends IkElement {
     importing: { type: Boolean },
     feedUrl: { state: true },
     fileError: { state: true },
+    pendingRemoveId: { state: true },
+    pendingRemoveFailed: { state: true },
   };
 
   feeds: Feed[] = [];
@@ -38,6 +40,8 @@ export class IkSources extends IkElement {
   importing = false;
   feedUrl = "";
   fileError = "";
+  pendingRemoveId: string | null = null;
+  pendingRemoveFailed = false;
 
   render(): TemplateResult {
     const failed = this.feeds.filter((feed) => feed.lastError);
@@ -163,14 +167,43 @@ export class IkSources extends IkElement {
                   >
                     ${refreshIcon} Retry failed (${failed.length})
                   </button>
-                  <button
-                    class="ik-view__action ik-view__action--danger"
-                    type="button"
-                    ?disabled=${busy}
-                    @click=${this.removeFailed}
-                  >
-                    Remove failed (${failed.length})
-                  </button>
+                  ${
+                    this.pendingRemoveFailed
+                      ? html`
+                          <span
+                            class="ik-source-bulk__confirm"
+                            role="group"
+                            aria-label="Remove failed feeds"
+                          >
+                            <button
+                              class="ik-view__action ik-view__action--danger"
+                              type="button"
+                              data-confirm-remove-failed
+                              @click=${this.confirmRemoveFailed}
+                            >
+                              Remove ${failed.length}
+                            </button>
+                            <button
+                              class="ik-view__action"
+                              type="button"
+                              @click=${this.cancelRemoveFailed}
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        `
+                      : html`
+                          <button
+                            class="ik-view__action ik-view__action--danger"
+                            type="button"
+                            ?disabled=${busy}
+                            data-ask-remove-failed
+                            @click=${this.askRemoveFailed}
+                          >
+                            Remove failed (${failed.length})
+                          </button>
+                        `
+                  }
                 </footer>
               `
             : nothing
@@ -251,26 +284,55 @@ export class IkSources extends IkElement {
         </button>
 
         <span class="ik-source-card__actions">
-          <button
-            class=${`ik-source-card__action${busy ? " is-busy" : ""}`}
-            type="button"
-            aria-label=${`Refresh ${feed.title}`}
-            title=${busy ? "Refreshing…" : "Refresh feed"}
-            ?disabled=${busy}
-            @click=${() => this.refreshFeed(feed.id)}
-          >
-            ${refreshIcon}
-          </button>
-          <button
-            class="ik-source-card__action ik-source-card__action--remove"
-            type="button"
-            aria-label=${`Remove ${feed.title}`}
-            title="Remove feed"
-            ?disabled=${busy}
-            @click=${() => this.removeFeed(feed.id)}
-          >
-            ×
-          </button>
+          ${
+            this.pendingRemoveId === feed.id
+              ? html`
+                  <span
+                    class="ik-source-card__confirm"
+                    role="group"
+                    aria-label=${`Remove ${feed.title}?`}
+                  >
+                    <button
+                      class="ik-source-card__action ik-source-card__action--label ik-source-card__action--danger"
+                      type="button"
+                      data-confirm-remove=${feed.id}
+                      @click=${() => this.confirmRemove(feed.id)}
+                    >
+                      Remove
+                    </button>
+                    <button
+                      class="ik-source-card__action ik-source-card__action--label"
+                      type="button"
+                      @click=${this.cancelRemove}
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                `
+              : html`
+                  <button
+                    class=${`ik-source-card__action${busy ? " is-busy" : ""}`}
+                    type="button"
+                    aria-label=${`Refresh ${feed.title}`}
+                    title=${busy ? "Refreshing…" : "Refresh feed"}
+                    ?disabled=${busy}
+                    @click=${() => this.refreshFeed(feed.id)}
+                  >
+                    ${refreshIcon}
+                  </button>
+                  <button
+                    class="ik-source-card__action ik-source-card__action--remove"
+                    type="button"
+                    aria-label=${`Remove ${feed.title}`}
+                    title="Remove feed"
+                    data-ask-remove=${feed.id}
+                    ?disabled=${busy}
+                    @click=${() => this.askRemove(feed.id)}
+                  >
+                    ×
+                  </button>
+                `
+          }
         </span>
       </li>
     `;
@@ -341,7 +403,28 @@ export class IkSources extends IkElement {
     );
   };
 
-  private removeFeed = (id: string): void => {
+  private askRemove = (id: string): void => {
+    this.pendingRemoveId = id;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        `[data-confirm-remove="${id}"]`,
+      )?.focus();
+    });
+  };
+
+  private cancelRemove = (): void => {
+    const id = this.pendingRemoveId;
+    this.pendingRemoveId = null;
+    if (!id) return;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        `[data-ask-remove="${id}"]`,
+      )?.focus();
+    });
+  };
+
+  private confirmRemove = (id: string): void => {
+    this.pendingRemoveId = null;
     this.dispatchEvent(
       new CustomEvent<string>("ik-remove-feed", {
         detail: id,
@@ -349,17 +432,38 @@ export class IkSources extends IkElement {
         composed: true,
       }),
     );
+    void this.updateComplete.then(() => this.focusAdd());
+  };
+
+  private askRemoveFailed = (): void => {
+    this.pendingRemoveFailed = true;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        "[data-confirm-remove-failed]",
+      )?.focus();
+    });
+  };
+
+  private cancelRemoveFailed = (): void => {
+    this.pendingRemoveFailed = false;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        "[data-ask-remove-failed]",
+      )?.focus();
+    });
+  };
+
+  private confirmRemoveFailed = (): void => {
+    this.pendingRemoveFailed = false;
+    this.dispatchEvent(
+      new CustomEvent("ik-remove-failed", { bubbles: true, composed: true }),
+    );
+    void this.updateComplete.then(() => this.focusAdd());
   };
 
   private retryFailed = (): void => {
     this.dispatchEvent(
       new CustomEvent("ik-retry-failed", { bubbles: true, composed: true }),
-    );
-  };
-
-  private removeFailed = (): void => {
-    this.dispatchEvent(
-      new CustomEvent("ik-remove-failed", { bubbles: true, composed: true }),
     );
   };
 

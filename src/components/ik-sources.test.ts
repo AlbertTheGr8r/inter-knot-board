@@ -1,6 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import type { Feed } from "../data/types";
 import { IkSources } from "./ik-sources";
+
+const feed = (overrides: Partial<Feed> = {}): Feed => ({
+  id: "f1",
+  url: "https://example.com/feed.xml",
+  title: "Example",
+  color: "#b18cff",
+  addedAt: "2026-01-01T00:00:00.000Z",
+  ...overrides,
+});
 
 const submitForm = (sources: IkSources): void => {
   sources
@@ -46,6 +56,98 @@ describe("IkSources add form", () => {
     expect(sources.feedUrl).toBe("");
     expect(input?.value).toBe("");
 
+    sources.remove();
+  });
+});
+
+describe("IkSources removal confirmation", () => {
+  it("asks before removing a feed", async () => {
+    const sources = new IkSources();
+    document.body.append(sources);
+    sources.feeds = [feed()];
+    await sources.updateComplete;
+
+    const removed: string[] = [];
+    sources.addEventListener("ik-remove-feed", (event) => {
+      removed.push((event as CustomEvent<string>).detail);
+    });
+
+    sources.querySelector<HTMLButtonElement>('[data-ask-remove="f1"]')?.click();
+    await sources.updateComplete;
+
+    expect(removed).toEqual([]);
+    expect(sources.querySelector('[data-confirm-remove="f1"]')).not.toBeNull();
+
+    sources
+      .querySelector<HTMLButtonElement>('[data-confirm-remove="f1"]')
+      ?.click();
+    await sources.updateComplete;
+
+    expect(removed).toEqual(["f1"]);
+    sources.remove();
+  });
+
+  it("cancels a feed removal", async () => {
+    const sources = new IkSources();
+    document.body.append(sources);
+    sources.feeds = [feed()];
+    await sources.updateComplete;
+
+    const removed: string[] = [];
+    sources.addEventListener("ik-remove-feed", (event) => {
+      removed.push((event as CustomEvent<string>).detail);
+    });
+
+    sources.querySelector<HTMLButtonElement>('[data-ask-remove="f1"]')?.click();
+    await sources.updateComplete;
+
+    const confirm = sources.querySelector('[data-confirm-remove="f1"]');
+    (
+      confirm?.parentElement?.querySelectorAll("button")[1] as
+        HTMLButtonElement | undefined
+    )?.click();
+    await sources.updateComplete;
+
+    expect(removed).toEqual([]);
+    expect(sources.querySelector('[data-ask-remove="f1"]')).not.toBeNull();
+    sources.remove();
+  });
+
+  it("asks before removing failed feeds", async () => {
+    const sources = new IkSources();
+    document.body.append(sources);
+    sources.feeds = [
+      feed({
+        lastError: {
+          code: "network",
+          message: "offline",
+          at: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+    ];
+    await sources.updateComplete;
+
+    let removals = 0;
+    sources.addEventListener("ik-remove-failed", () => {
+      removals += 1;
+    });
+
+    sources
+      .querySelector<HTMLButtonElement>("[data-ask-remove-failed]")
+      ?.click();
+    await sources.updateComplete;
+
+    expect(removals).toBe(0);
+    expect(
+      sources.querySelector("[data-confirm-remove-failed]"),
+    ).not.toBeNull();
+
+    sources
+      .querySelector<HTMLButtonElement>("[data-confirm-remove-failed]")
+      ?.click();
+    await sources.updateComplete;
+
+    expect(removals).toBe(1);
     sources.remove();
   });
 });

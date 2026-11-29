@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import type { Article, JournalEntry } from "../data/types";
+import { IkPostDialog } from "./ik-post-dialog";
+
+const article = (overrides: Partial<Article> = {}): Article => ({
+  id: "a",
+  feedId: "feed",
+  feedTitle: "Feed",
+  feedColor: "#f1d80a",
+  author: "Author",
+  authorColor: "#f1d80a",
+  title: "Title",
+  excerpt: "Excerpt",
+  content: ["Body"],
+  tag: "Notice",
+  publishedAt: "2026-01-01T00:00:00.000Z",
+  unread: false,
+  starred: false,
+  aspect: 1.2,
+  minutes: 1,
+  image: "https://example.com/a.jpg",
+  comments: [],
+  ...overrides,
+});
+
+const entry = (overrides: Partial<JournalEntry> = {}): JournalEntry => ({
+  id: "e1",
+  articleId: "a",
+  body: "A private note",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  articleTitle: "Title",
+  feedTitle: "Feed",
+  articlePublishedAt: "2026-01-01T00:00:00.000Z",
+  ...overrides,
+});
+
+describe("IkPostDialog journal deletion", () => {
+  it("asks before deleting a journal entry", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    dialog.journalEntries = [entry()];
+    dialog.rail = "journal";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    const deleted: string[] = [];
+    dialog.addEventListener("ik-journal-delete", (event) => {
+      deleted.push((event as CustomEvent<string>).detail);
+    });
+
+    dialog.querySelector<HTMLButtonElement>('[data-ask-delete="e1"]')?.click();
+    await dialog.updateComplete;
+
+    expect(deleted).toEqual([]);
+    expect(dialog.querySelector('[data-confirm-delete="e1"]')).not.toBeNull();
+
+    dialog
+      .querySelector<HTMLButtonElement>('[data-confirm-delete="e1"]')
+      ?.click();
+    await dialog.updateComplete;
+
+    expect(deleted).toEqual(["e1"]);
+    dialog.remove();
+  });
+});

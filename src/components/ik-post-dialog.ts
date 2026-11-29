@@ -47,6 +47,7 @@ export class IkPostDialog extends IkElement {
     rail: { state: true },
     journalDraft: { state: true },
     journalComposerOpen: { state: true },
+    pendingDeleteId: { state: true },
     mediaCanScrollUp: { state: true },
     mediaCanScrollDown: { state: true },
     contentOverflow: { state: true },
@@ -60,6 +61,7 @@ export class IkPostDialog extends IkElement {
   rail: Rail = "comments";
   journalDraft = "";
   journalComposerOpen = false;
+  pendingDeleteId: string | null = null;
   mediaCanScrollUp = false;
   mediaCanScrollDown = false;
   /** null until the clamped content has been measured. */
@@ -130,6 +132,7 @@ export class IkPostDialog extends IkElement {
     this.imageFailed = false;
     this.journalDraft = "";
     this.journalComposerOpen = false;
+    this.pendingDeleteId = null;
     this.mediaCanScrollUp = false;
     this.mediaCanScrollDown = false;
     this.contentOverflow = null;
@@ -436,7 +439,11 @@ export class IkPostDialog extends IkElement {
       this.rail === "journal" && !hasJournal ? "comments" : this.rail;
 
     return html`
-      <aside class="ik-post__rail" aria-label="Post discussion and journal">
+      <aside
+        class="ik-post__rail"
+        tabindex="-1"
+        aria-label="Post discussion and journal"
+      >
         ${
           hasJournal
             ? html`
@@ -577,15 +584,45 @@ export class IkPostDialog extends IkElement {
                           >${relativeLabel(entry.createdAt)}</span
                         >
                       </div>
-                      <button
-                        class="ik-post__delete"
-                        type="button"
-                        aria-label="Delete journal entry"
-                        title="Delete note"
-                        @click=${() => this.deleteJournal(entry.id)}
-                      >
-                        ${trashIcon}
-                      </button>
+                      ${
+                        this.pendingDeleteId === entry.id
+                          ? html`
+                              <span
+                                class="ik-post__delete-confirm"
+                                role="group"
+                                aria-label="Delete journal entry?"
+                              >
+                                <button
+                                  class="ik-post__delete-text is-danger"
+                                  type="button"
+                                  data-confirm-delete=${entry.id}
+                                  @click=${() =>
+                                    this.confirmDeleteJournal(entry.id)}
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  class="ik-post__delete-text"
+                                  type="button"
+                                  @click=${this.cancelDeleteJournal}
+                                >
+                                  Cancel
+                                </button>
+                              </span>
+                            `
+                          : html`
+                              <button
+                                class="ik-post__delete"
+                                type="button"
+                                aria-label="Delete journal entry"
+                                title="Delete note"
+                                data-ask-delete=${entry.id}
+                                @click=${() => this.askDeleteJournal(entry.id)}
+                              >
+                                ${trashIcon}
+                              </button>
+                            `
+                      }
                     </article>
                   `,
                 )}
@@ -689,7 +726,28 @@ export class IkPostDialog extends IkElement {
     this.journalComposerOpen = false;
   };
 
-  private deleteJournal = (id: string): void => {
+  private askDeleteJournal = (id: string): void => {
+    this.pendingDeleteId = id;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        `[data-confirm-delete="${id}"]`,
+      )?.focus();
+    });
+  };
+
+  private cancelDeleteJournal = (): void => {
+    const id = this.pendingDeleteId;
+    this.pendingDeleteId = null;
+    if (!id) return;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        `[data-ask-delete="${id}"]`,
+      )?.focus();
+    });
+  };
+
+  private confirmDeleteJournal = (id: string): void => {
+    this.pendingDeleteId = null;
     this.dispatchEvent(
       new CustomEvent<string>("ik-journal-delete", {
         detail: id,
@@ -697,6 +755,9 @@ export class IkPostDialog extends IkElement {
         composed: true,
       }),
     );
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLElement>(".ik-post__rail")?.focus();
+    });
   };
 
   private toggleExpanded = (): void => {

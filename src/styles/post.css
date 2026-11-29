@@ -1339,3 +1339,27 @@ ui-dialog-close {
     justify-content: center;
   }
 }
+
+.ik-post__delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ik-post__delete-text {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ik-line-strong);
+  border-radius: 7px;
+  background: transparent;
+  color: #b9b7b0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ik-post__delete-text.is-danger {
+  border-color: rgba(255, 74, 43, 0.34);
+  color: var(--ik-red-bright);
+}
