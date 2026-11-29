@@ -4,14 +4,26 @@ import { fileURLToPath } from "node:url";
 
 const FIXTURE_ORIGIN = "https://fixtures.test";
 const FEED_URL = `${FIXTURE_ORIGIN}/feed.xml`;
+const ICON_FEED_URL = `${FIXTURE_ORIGIN}/feed-icon.xml`;
+const WORDMARK_FEED_URL = "https://wordmark.test/feed-wordmark.xml";
 const COVER_URL = `${FIXTURE_ORIGIN}/cover.png`;
+const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
 const FEED_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed.xml", import.meta.url)),
+  "utf8",
+);
+const ICON_XML = readFileSync(
+  fileURLToPath(new URL("./fixtures/feed-icon.xml", import.meta.url)),
+  "utf8",
+);
+const WORDMARK_XML = readFileSync(
+  fileURLToPath(new URL("./fixtures/feed-wordmark.xml", import.meta.url)),
   "utf8",
 );
 const COVER_PNG = fileURLToPath(
   new URL("./fixtures/cover.png", import.meta.url),
 );
+const ICON_PNG = fileURLToPath(new URL("./fixtures/icon.png", import.meta.url));
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const PROBE_URL = "https://example.com/";
 const SECOND_PROBE_URL = "https://example.org/";
@@ -77,6 +89,62 @@ async function installRoutes(
           headers: { "access-control-allow-origin": "*" },
           path: COVER_PNG,
         });
+        return;
+      }
+
+      if (url.pathname === "/feed-icon.xml") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/rss+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: ICON_XML,
+        });
+        return;
+      }
+
+      if (url.pathname === "/icon.png") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          headers: { "access-control-allow-origin": "*" },
+          path: ICON_PNG,
+        });
+        return;
+      }
+
+      // The main fixture has no icon; its favicon probe should fail.
+      if (url.pathname === "/favicon.ico") {
+        await route.fulfill({ status: 404, body: "" });
+        return;
+      }
+
+      if (url.pathname === "/missing.png") {
+        await route.fulfill({ status: 404, body: "" });
+        return;
+      }
+    }
+
+    if (url.origin === "https://wordmark.test") {
+      if (url.pathname === "/feed-wordmark.xml") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/rss+xml",
+          headers: { "access-control-allow-origin": "*" },
+          body: WORDMARK_XML,
+        });
+        return;
+      }
+      if (url.pathname === "/cover.png") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          headers: { "access-control-allow-origin": "*" },
+          path: COVER_PNG,
+        });
+        return;
+      }
+      if (url.pathname === "/favicon.ico") {
+        await route.fulfill({ status: 404, body: "" });
         return;
       }
     }
@@ -852,4 +920,172 @@ test("post images fit the column width", async ({ page }) => {
   expect(Math.abs(box!.rendered - box!.natural)).toBeLessThan(0.01);
   expect(box!.centerDelta).toBeLessThan(1);
   await expect(page.locator(".ik-post__media-arrow.is-down")).toBeHidden();
+});
+
+test("keeps the square top-right post corner", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  const radii = await page.evaluate(() => {
+    const dialog = document.querySelector('[data-slot="dialog-content"]');
+    const post = document.querySelector(".ik-post");
+    return {
+      dialog: dialog ? getComputedStyle(dialog).borderTopRightRadius : "",
+      post: post ? getComputedStyle(post).borderTopRightRadius : "",
+    };
+  });
+
+  expect(radii.dialog).toBe("0px");
+  expect(radii.post).toBe("0px");
+});
+
+async function addSingleFeed(page: Page, url: string): Promise<void> {
+  await page.goto("/");
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.fill("#ik-feed-url", url);
+  await page.getByRole("button", { name: "Add feed" }).click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1, {
+    timeout: 15_000,
+  });
+  await expect(page.locator(".ik-source-card__meta")).toContainText("post", {
+    timeout: 15_000,
+  });
+}
+
+test("uses a declared feed icon for sources, cards, and the post", async ({
+  page,
+}) => {
+  await addSingleFeed(page, ICON_FEED_URL);
+
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL);
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(page.locator("ik-card")).toHaveCount(1);
+  await expect(
+    page.locator("ik-card .ik-avatar--card .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL);
+
+  await page.locator("ik-card .ik-card").click();
+  await expect(page.locator(".ik-post__bar .ik-avatar__image")).toHaveAttribute(
+    "src",
+    ICON_URL,
+  );
+});
+
+test("rejects a wordmark feed icon and keeps initials", async ({ page }) => {
+  const wordmarkProbe = page.waitForRequest("https://wordmark.test/cover.png");
+  await addSingleFeed(page, WORDMARK_FEED_URL);
+  await wordmarkProbe;
+
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__initials"),
+  ).toHaveText("WF");
+});
+
+test("sets, persists, and resets a custom source avatar", async ({ page }) => {
+  await addSingleFeed(page, FEED_URL);
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveCount(0);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+
+  await page.reload();
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Using the feed's own icon.",
+  );
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveCount(0);
+});
+
+test("accepts a custom source avatar URL", async ({ page }) => {
+  await addSingleFeed(page, FEED_URL);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.fill('input[id^="ik-avatar-url-"]', ICON_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL);
+});
+
+test("edits the local name in place and the photo from the header avatar", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+
+  await page.locator(".ik-proxy__title").click();
+  await page.fill(".ik-proxy__name-input", "Albert");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
+  await expect(page.locator(".ik-proxy__identity h2")).toContainText("Albert");
+  await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
+
+  await page.locator(".ik-proxy__avatar-edit").click();
+  await page.locator("#ik-profile-photo").setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
+    "Photo saved.",
+  );
+  await expect(
+    page.locator(".ik-proxy__head .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+  await expect(page.locator(".ik-profile .ik-avatar__image")).toHaveAttribute(
+    "src",
+    /^data:image\/webp/,
+  );
+
+  await page.reload();
+  await expect(page.locator(".ik-profile__name")).toHaveText("Albert");
+  await expect(page.locator(".ik-profile .ik-avatar__image")).toHaveCount(1);
+
+  await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__avatar-edit").click();
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
+    "Photo removed.",
+  );
+  await expect(page.locator(".ik-proxy__head .ik-avatar__image")).toHaveCount(
+    0,
+  );
+});
+
+test("validates a profile photo URL", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__avatar-edit").click();
+
+  await page.fill("#ik-profile-photo-url", "not a url");
+  await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
+    "Enter a valid image URL.",
+  );
+
+  await page.fill("#ik-profile-photo-url", `${FIXTURE_ORIGIN}/missing.png`);
+  await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
+    "That image could not be loaded.",
+  );
 });

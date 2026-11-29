@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Wordmark Feed</title>
+    <link>https://wordmark.test/</link>
+    <description>A feed whose channel image is a wide wordmark.</description>
+    <image>
+      <url>https://wordmark.test/cover.png</url>
+      <title>Wordmark Feed</title>
+      <link>https://wordmark.test/</link>
+    </image>
+    <item>
+      <title>Wordmark post</title>
+      <link>https://wordmark.test/post</link>
+      <guid isPermaLink="false">wordmark-post</guid>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
+      <description><![CDATA[<p>A post from the wordmark feed.</p>]]></description>
+    </item>
+  </channel>
+</rss>

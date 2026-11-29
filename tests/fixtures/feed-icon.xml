@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Icon Feed</title>
+    <link>https://fixtures.test/</link>
+    <description>A feed with a square channel icon.</description>
+    <image>
+      <url>https://fixtures.test/icon.png</url>
+      <title>Icon Feed</title>
+      <link>https://fixtures.test/</link>
+    </image>
+    <item>
+      <title>Icon post</title>
+      <link>https://fixtures.test/icon-post</link>
+      <guid isPermaLink="false">icon-post</guid>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
+      <category>Notice</category>
+      <description><![CDATA[<p>A post from the icon feed.</p>]]></description>
+    </item>
+  </channel>
+</rss>
