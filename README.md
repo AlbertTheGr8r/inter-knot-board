@@ -81,7 +81,7 @@ it stays a queue.
 - **Feed and source avatars.** Square feed icons are read from RSS, Atom,
   WebFeeds, iTunes artwork, and JSON Feed metadata, with a site favicon fallback.
   Wordmarks and tiny icons keep their initials. Each source can also take an
-  uploaded image or an image URL.
+  uploaded image or an image URL; CORS-enabled links are compressed locally.
 - **Local profile.** Edit the display name in place and set a photo from the
   Proxy header. Photos are center-cropped, resized, and stored in this browser;
   the topbar and Journal notes use them.

@@ -24,9 +24,10 @@ Feed icons are discovered from feed metadata and a root `/favicon.ico` probe,
 then gated to square-ish images at least 32px. The effective icon is shared
 through a `feedAvatars` map so an avatar is not copied into every cached
 article. Readers can override a source with an upload or image URL; uploads are
-center-cropped to 128px WebP and stored on the feed. A local profile name and
-photo (uploaded data URL or validated remote URL) live in `localStorage`, and
-the same profile appears in the topbar, Proxy header, and Journal notes.
+center-cropped to 128px WebP and stored on the feed, and CORS-enabled links are
+compressed the same way. A local profile name and photo (uploaded data URL or
+validated remote URL) live in `localStorage`, and the same profile appears in
+the topbar, Proxy header, and Journal notes.
 
 The post dialog chooses two columns by default and a three-column layout when
 comments or journal notes exist. Comments are not populated by RSS yet; the rail
