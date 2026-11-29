@@ -725,6 +725,11 @@
   .ik-source-avatar__url input {
     min-height: 44px;
   }
+
+  .ik-source-card__action {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .ik-source-avatar__hint {

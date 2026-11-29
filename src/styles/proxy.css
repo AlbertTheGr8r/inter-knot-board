@@ -513,16 +513,24 @@
 }
 
 @media (pointer: coarse) {
-  .ik-proxy__name-edit {
+  .ik-proxy__name-edit,
+  .ik-proxy__avatar-pencil {
     opacity: 1;
   }
 
-  .ik-proxy__avatar-edit {
+  .ik-proxy__avatar-edit,
+  .ik-proxy__close {
     min-width: 44px;
     min-height: 44px;
   }
 
-  .ik-proxy__text-button {
+  .ik-proxy__name-edit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ik-proxy__text-button,
+  .ik-proxy__name-action {
     min-height: 44px;
   }
 
