@@ -121,6 +121,7 @@ export async function resizeAvatarFile(
 export function normalizeAvatarUrl(raw: string): string | null {
   const value = raw.trim();
   if (!value) return null;
+  if (/[\s\u0000-\u001f\u007f]/.test(value)) return null;
 
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
     ? value

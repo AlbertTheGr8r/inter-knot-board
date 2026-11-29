@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { resizeAvatarFile } from "../lib/avatar-image";
+import { normalizeAvatarUrl, resizeAvatarFile } from "../lib/avatar-image";
 import { BUILD_LABEL, REPO_URL } from "../lib/build-info";
 import {
   MINDFUL_CAP_MINUTES,
@@ -20,9 +20,10 @@ import {
   saveProfile,
   type Profile,
 } from "../lib/profile";
+import { probeImage } from "../lib/image";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { closeIcon } from "../ui/icons";
+import { closeIcon, penIcon } from "../ui/icons";
 
 interface DialogElement extends HTMLElement {
   api?: { open: (options?: unknown) => Promise<unknown> };
@@ -34,22 +35,28 @@ export class IkProxy extends IkElement {
     profile: { attribute: false },
     compact: { type: Boolean },
     readOnScroll: { type: Boolean },
+    nameEditing: { state: true },
     draftName: { state: true },
-    draftAvatar: { state: true },
-    profileStatus: { state: true },
-    profileError: { state: true },
-    profileBusy: { state: true },
+    nameError: { state: true },
+    photoOpen: { state: true },
+    photoUrl: { state: true },
+    photoStatus: { state: true },
+    photoError: { state: true },
+    photoBusy: { state: true },
   };
 
   mindful: MindfulState = createMindfulState();
   profile: Profile = defaultProfile();
   compact = false;
   readOnScroll = false;
+  nameEditing = false;
   draftName = DEFAULT_PROFILE_NAME;
-  draftAvatar?: string;
-  profileStatus = "";
-  profileError = "";
-  profileBusy = false;
+  nameError = "";
+  photoOpen = false;
+  photoUrl = "";
+  photoStatus = "";
+  photoError = "";
+  photoBusy = false;
 
   private dialogEl: DialogElement | null = null;
 
@@ -65,7 +72,7 @@ export class IkProxy extends IkElement {
   }
 
   async open(): Promise<void> {
-    this.resetDraft();
+    this.resetEditors();
     await this.updateComplete;
 
     if (!this.dialogEl) {
@@ -76,25 +83,21 @@ export class IkProxy extends IkElement {
     void this.dialogEl?.api?.open();
   }
 
-  private resetDraft(): void {
+  private resetEditors(): void {
+    this.nameEditing = false;
     this.draftName = this.profile.name;
-    this.draftAvatar = this.profile.avatar;
-    this.profileStatus = "";
-    this.profileError = "";
-    this.profileBusy = false;
+    this.nameError = "";
+    this.photoOpen = false;
+    this.photoUrl = "";
+    this.photoStatus = "";
+    this.photoError = "";
+    this.photoBusy = false;
   }
 
   render(): TemplateResult {
     const ratio = mindfulRatio(this.mindful);
     const empty = isMindfulEmpty(this.mindful);
     const unlimited = this.mindful.mode === "unlimited";
-    const nextProfile = normalizeProfile({
-      name: this.draftName,
-      avatar: this.draftAvatar,
-    });
-    const dirty =
-      nextProfile.name !== this.profile.name ||
-      nextProfile.avatar !== this.profile.avatar;
 
     return html`
       <ui-dialog>
@@ -106,18 +109,85 @@ export class IkProxy extends IkElement {
         >
           <div class="ik-proxy">
             <header class="ik-proxy__head">
-              ${avatar({
-                name: this.profile.name,
-                src: this.profile.avatar,
-                className: "ik-avatar--profile",
-                fallback: profileInitials(this.profile.name),
-                loading: "eager",
-              })}
+              <button
+                class="ik-proxy__avatar-edit"
+                type="button"
+                aria-label="Change profile photo"
+                aria-expanded=${this.photoOpen ? "true" : "false"}
+                aria-controls="ik-profile-photo-editor"
+                @click=${this.togglePhotoEditor}
+              >
+                ${avatar({
+                  name: this.profile.name,
+                  src: this.profile.avatar,
+                  className: "ik-avatar--profile",
+                  fallback: profileInitials(this.profile.name),
+                  loading: "eager",
+                })}
+                <span class="ik-proxy__avatar-pencil" aria-hidden="true">
+                  ${penIcon}
+                </span>
+              </button>
               <div class="ik-proxy__identity">
                 <ui-dialog-title as-child>
-                  <h2>${this.profile.name}</h2>
+                  <h2
+                    class=${`ik-proxy__title${this.nameEditing ? " is-editing" : ""}`}
+                    @click=${this.onTitleClick}
+                  >
+                    ${
+                      this.nameEditing
+                        ? html`
+                            <span class="ik-sr-only">${this.profile.name}</span>
+                            <span class="ik-proxy__name-editor">
+                              <input
+                                class="ik-proxy__name-input"
+                                type="text"
+                                maxlength=${PROFILE_NAME_MAX}
+                                aria-label="Display name"
+                                .value=${this.draftName}
+                                @input=${this.onNameInput}
+                                @keydown=${this.onNameKeydown}
+                              />
+                              <button
+                                class="ik-proxy__name-action"
+                                type="button"
+                                @click=${this.saveName}
+                              >
+                                Save
+                              </button>
+                              <button
+                                class="ik-proxy__name-action"
+                                type="button"
+                                @click=${this.cancelName}
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          `
+                        : html`
+                            <span class="ik-proxy__name-text"
+                              >${this.profile.name}</span
+                            >
+                            <button
+                              class="ik-proxy__name-edit"
+                              type="button"
+                              aria-label="Edit display name"
+                              @click=${this.startNameEdit}
+                            >
+                              ${penIcon}
+                            </button>
+                          `
+                    }
+                  </h2>
                 </ui-dialog-title>
                 <p>Local profile · mindful reading</p>
+                ${
+                  this.nameError
+                    ? html`<p class="ik-proxy__name-error" role="alert">
+                        ${this.nameError}
+                      </p>`
+                    : nothing
+                }
               </div>
               <ui-dialog-close>
                 <button
@@ -130,86 +200,95 @@ export class IkProxy extends IkElement {
               </ui-dialog-close>
             </header>
 
-            <div class="ik-proxy__body">
-              <section class="ik-proxy__section">
-                <div class="ik-proxy__section-head">
-                  <h3>Profile</h3>
-                  <span class="ik-proxy__status">Local only</span>
-                </div>
-
-                <div class="ik-profile-edit">
-                  <div class="ik-profile-edit__preview">
-                    ${avatar({
-                      name: this.draftName,
-                      src: this.draftAvatar,
-                      className: "ik-avatar--profile",
-                      fallback: profileInitials(this.draftName),
-                      loading: "eager",
-                    })}
-                    <div class="ik-profile-edit__photo">
-                      <input
-                        id="ik-profile-photo"
-                        class="ik-sr-only"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                        @change=${this.onPhotoFile}
-                      />
-                      <label
-                        class="ik-proxy__text-button"
-                        for="ik-profile-photo"
-                      >
-                        Choose photo
-                      </label>
-                      <button
-                        class="ik-proxy__text-button"
-                        type="button"
-                        ?disabled=${!this.draftAvatar || this.profileBusy}
-                        @click=${this.removePhoto}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-
-                  <label class="ik-profile-edit__field">
-                    <span>Display name</span>
-                    <input
-                      type="text"
-                      maxlength=${PROFILE_NAME_MAX}
-                      .value=${this.draftName}
-                      @input=${this.onNameInput}
-                    />
-                  </label>
-
-                  <div class="ik-profile-edit__footer">
-                    <button
-                      class="ik-profile-edit__save"
-                      type="button"
-                      ?disabled=${!dirty || this.profileBusy}
-                      @click=${this.saveDraft}
+            ${
+              this.photoOpen
+                ? html`
+                    <div
+                      class="ik-proxy__photo"
+                      id="ik-profile-photo-editor"
+                      role="group"
+                      aria-label="Profile photo"
                     >
-                      Save profile
-                    </button>
-                    <span class="ik-profile-edit__status" role="status">
-                      ${this.profileStatus}
-                    </span>
-                  </div>
+                      <div class="ik-proxy__photo-row">
+                        <input
+                          id="ik-profile-photo"
+                          class="ik-sr-only"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                          @change=${this.onPhotoFile}
+                        />
+                        <label
+                          class="ik-proxy__text-button"
+                          for="ik-profile-photo"
+                        >
+                          Choose photo
+                        </label>
+                        <button
+                          class="ik-proxy__text-button"
+                          type="button"
+                          ?disabled=${!this.profile.avatar || this.photoBusy}
+                          @click=${this.removePhoto}
+                        >
+                          Remove photo
+                        </button>
+                        <button
+                          class="ik-proxy__text-button"
+                          type="button"
+                          @click=${this.closePhotoEditor}
+                        >
+                          Close
+                        </button>
+                      </div>
 
-                  ${
-                    this.profileError
-                      ? html`<p class="ik-profile-edit__error" role="alert">
-                          ${this.profileError}
-                        </p>`
-                      : nothing
-                  }
+                      <div class="ik-proxy__photo-url">
+                        <label class="ik-sr-only" for="ik-profile-photo-url">
+                          Photo URL
+                        </label>
+                        <input
+                          id="ik-profile-photo-url"
+                          type="url"
+                          placeholder="https://…/avatar.png"
+                          .value=${this.photoUrl}
+                          @input=${this.onPhotoUrlInput}
+                        />
+                        <button
+                          class="ik-proxy__text-button"
+                          type="button"
+                          ?disabled=${!this.photoUrl.trim() || this.photoBusy}
+                          @click=${this.applyPhotoUrl}
+                        >
+                          Use URL
+                        </button>
+                      </div>
 
-                  <p class="ik-proxy__fine">
-                    Stored only in this browser. The photo is resized here and
-                    never uploaded.
-                  </p>
-                </div>
-              </section>
+                      ${
+                        this.photoError
+                          ? html`<p class="ik-proxy__photo-error" role="alert">
+                              ${this.photoError}
+                            </p>`
+                          : nothing
+                      }
+                      ${
+                        this.photoStatus
+                          ? html`<p
+                              class="ik-proxy__photo-status"
+                              role="status"
+                            >
+                              ${this.photoStatus}
+                            </p>`
+                          : nothing
+                      }
 
+                      <p class="ik-proxy__fine">
+                        Uploaded images are resized here and stay on this
+                        device. An image URL loads from its site.
+                      </p>
+                    </div>
+                  `
+                : nothing
+            }
+
+            <div class="ik-proxy__body">
               <section class="ik-proxy__section">
                 <div class="ik-proxy__section-head">
                   <h3>Mindful reading</h3>
@@ -339,10 +418,94 @@ export class IkProxy extends IkElement {
     `;
   }
 
+  private onTitleClick = (): void => {
+    if (!this.nameEditing) this.startNameEdit();
+  };
+
+  private startNameEdit = (): void => {
+    if (this.nameEditing) return;
+
+    this.photoOpen = false;
+    this.draftName = this.profile.name;
+    this.nameError = "";
+    this.nameEditing = true;
+    void this.updateComplete.then(() => {
+      const input = this.querySelector<HTMLInputElement>(
+        ".ik-proxy__name-input",
+      );
+      input?.focus();
+      input?.select();
+    });
+  };
+
   private onNameInput = (event: Event): void => {
     this.draftName = (event.target as HTMLInputElement).value;
-    this.profileStatus = "";
-    this.profileError = "";
+    this.nameError = "";
+  };
+
+  private onNameKeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      this.saveName();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelName();
+    }
+  };
+
+  private saveName = (): void => {
+    const next = normalizeProfile({ ...this.profile, name: this.draftName });
+    try {
+      saveProfile(next);
+      this.nameEditing = false;
+      this.draftName = next.name;
+      this.nameError = "";
+      this.emitProfile(next);
+    } catch (error) {
+      this.nameError =
+        error instanceof Error
+          ? error.message
+          : "The profile could not be saved in this browser.";
+    }
+  };
+
+  private cancelName = (): void => {
+    this.nameEditing = false;
+    this.draftName = this.profile.name;
+    this.nameError = "";
+  };
+
+  private togglePhotoEditor = (): void => {
+    if (this.photoOpen) {
+      this.closePhotoEditor();
+      return;
+    }
+
+    this.photoOpen = true;
+    this.nameEditing = false;
+    this.photoUrl = "";
+    this.photoStatus = "";
+    this.photoError = "";
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLInputElement>("#ik-profile-photo")?.focus();
+    });
+  };
+
+  private closePhotoEditor = (): void => {
+    this.photoOpen = false;
+    this.photoUrl = "";
+    this.photoStatus = "";
+    this.photoError = "";
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(".ik-proxy__avatar-edit")?.focus();
+    });
+  };
+
+  private onPhotoUrlInput = (event: Event): void => {
+    this.photoUrl = (event.target as HTMLInputElement).value;
+    this.photoError = "";
+    this.photoStatus = "";
   };
 
   private onPhotoFile = async (event: Event): Promise<void> => {
@@ -351,54 +514,78 @@ export class IkProxy extends IkElement {
     input.value = "";
     if (!file) return;
 
-    this.profileBusy = true;
-    this.profileError = "";
-    this.profileStatus = "";
+    this.photoBusy = true;
+    this.photoError = "";
+    this.photoStatus = "";
     try {
-      this.draftAvatar = await resizeAvatarFile(file, 256);
-      this.profileStatus = "Photo ready. Save to apply.";
+      const dataUrl = await resizeAvatarFile(file, 256);
+      this.applyPhoto(dataUrl, "Photo saved.");
     } catch (error) {
-      this.profileError =
+      this.photoError =
         error instanceof Error ? error.message : "The photo could not be read.";
     } finally {
-      this.profileBusy = false;
+      this.photoBusy = false;
+    }
+  };
+
+  private applyPhotoUrl = async (): Promise<void> => {
+    const url = normalizeAvatarUrl(this.photoUrl);
+    if (!url) {
+      this.photoError = "Enter a valid image URL.";
+      return;
+    }
+
+    this.photoBusy = true;
+    this.photoError = "";
+    this.photoStatus = "";
+    try {
+      const size = await probeImage(url);
+      if (!size) {
+        this.photoError = "That image could not be loaded.";
+        return;
+      }
+
+      this.photoUrl = "";
+      this.applyPhoto(
+        url,
+        size.width >= 32 && size.height >= 32
+          ? "Photo saved."
+          : "Photo saved. The image is small and may look soft.",
+      );
+    } finally {
+      this.photoBusy = false;
     }
   };
 
   private removePhoto = (): void => {
-    this.draftAvatar = undefined;
-    this.profileError = "";
-    this.profileStatus = "Photo removed. Save to apply.";
+    this.applyPhoto(undefined, "Photo removed.");
   };
 
-  private saveDraft = (): void => {
-    if (this.profileBusy) return;
-
-    const next = normalizeProfile({
-      name: this.draftName,
-      avatar: this.draftAvatar,
-    });
+  private applyPhoto(avatar: string | undefined, status: string): void {
+    const next = normalizeProfile({ ...this.profile, avatar });
     try {
       saveProfile(next);
-      this.draftName = next.name;
-      this.draftAvatar = next.avatar;
-      this.profileError = "";
-      this.profileStatus = "Profile saved.";
-      this.dispatchEvent(
-        new CustomEvent<Profile>("ik-profile-updated", {
-          detail: next,
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      this.photoError = "";
+      this.photoStatus = status;
+      this.emitProfile(next);
     } catch (error) {
-      this.profileStatus = "";
-      this.profileError =
+      this.photoStatus = "";
+      this.photoError =
         error instanceof Error
           ? error.message
           : "The profile could not be saved in this browser.";
     }
-  };
+  }
+
+  private emitProfile(profile: Profile): void {
+    this.dispatchEvent(
+      new CustomEvent<Profile>("ik-profile-updated", {
+        detail: profile,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
 
   private setCap(cap: number): void {
     this.dispatchEvent(

@@ -1,4 +1,4 @@
-import { AVATAR_MAX_DATA_URL_BYTES } from "./avatar-image";
+import { AVATAR_MAX_DATA_URL_BYTES, normalizeAvatarUrl } from "./avatar-image";
 import { initials } from "./format";
 
 export interface Profile {
@@ -28,14 +28,17 @@ export function normalizeProfile(value: unknown): Profile {
       ? (value as Record<string, unknown>)
       : {};
   const name = normalizeProfileName(record.name);
-  const avatar =
-    typeof record.avatar === "string" &&
-    record.avatar.startsWith("data:image/") &&
-    record.avatar.length <= AVATAR_MAX_DATA_URL_BYTES
-      ? record.avatar
-      : undefined;
+  const avatar = normalizeProfileAvatar(record.avatar);
 
   return avatar ? { name, avatar } : { name };
+}
+
+function normalizeProfileAvatar(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  if (value.startsWith("data:image/")) {
+    return value.length <= AVATAR_MAX_DATA_URL_BYTES ? value : undefined;
+  }
+  return normalizeAvatarUrl(value) ?? undefined;
 }
 
 export function loadProfile(): Profile {

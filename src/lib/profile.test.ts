@@ -26,7 +26,7 @@ describe("profile", () => {
     expect(normalizeProfileName("x".repeat(60))).toHaveLength(40);
   });
 
-  it("keeps only local image avatars", () => {
+  it("keeps local image data URLs and validated remote avatars", () => {
     const avatar = "data:image/webp;base64,abc";
     expect(normalizeProfile({ name: "Ada", avatar })).toEqual({
       name: "Ada",
@@ -34,6 +34,9 @@ describe("profile", () => {
     });
     expect(
       normalizeProfile({ name: "Ada", avatar: "https://example.com/a.png" }),
+    ).toEqual({ name: "Ada", avatar: "https://example.com/a.png" });
+    expect(
+      normalizeProfile({ name: "Ada", avatar: "javascript:alert(1)" }),
     ).toEqual({ name: "Ada" });
   });
 
@@ -71,11 +74,13 @@ describe("normalizeAvatarUrl", () => {
     );
   });
 
-  it("rejects non-http and credentialed links", () => {
+  it("rejects non-http, credentialed, and whitespace links", () => {
     expect(normalizeAvatarUrl("javascript:alert(1)")).toBeNull();
     expect(
       normalizeAvatarUrl("https://user:pass@example.com/a.png"),
     ).toBeNull();
+    expect(normalizeAvatarUrl("not a url")).toBeNull();
+    expect(normalizeAvatarUrl("https://example.com/a b.png")).toBeNull();
     expect(normalizeAvatarUrl("")).toBeNull();
   });
 });
