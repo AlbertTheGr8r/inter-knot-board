@@ -316,8 +316,7 @@ async function openBoard(page: Page): Promise<void> {
 }
 
 async function startNameEdit(page: Page): Promise<void> {
-  await page.locator(".ik-proxy__name-line").hover();
-  await page.locator(".ik-proxy__name-edit").click();
+  await page.getByRole("button", { name: "Edit display name" }).click();
 }
 
 async function settleFrames(page: Page): Promise<void> {
@@ -1872,6 +1871,7 @@ test("keeps the dialog title stable and restores name-edit focus", async ({
   ).toHaveCount(0);
 
   await page.fill(".ik-proxy__name-input", "Albert");
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Proxy");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
   await expect(page.locator(".ik-proxy__name-edit")).toBeFocused();
@@ -1881,6 +1881,11 @@ test("keeps the dialog title stable and restores name-edit focus", async ({
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".ik-proxy__name-edit")).toBeFocused();
   await expect(page.locator(".ik-proxy__name-text")).toHaveText("Albert");
+
+  // The name itself remains a large edit target, not only the pencil.
+  await page.locator(".ik-proxy__name-text").click();
+  await expect(page.locator(".ik-proxy__name-input")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("blocks accidental dismissal of dirty profile drafts", async ({
@@ -1891,9 +1896,15 @@ test("blocks accidental dismissal of dirty profile drafts", async ({
   await startNameEdit(page);
   await page.fill(".ik-proxy__name-input", "Draft name");
 
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ik-proxy__name-input")).toBeVisible();
+  await expect(page.locator(".ik-proxy__name-guard")).toHaveText(
+    "Save or cancel the name before closing.",
+  );
+
   await page.mouse.click(4, 4);
   await expect(page.locator(".ik-proxy")).toBeVisible();
-  await expect(page.locator(".ik-proxy__name-error")).toHaveText(
+  await expect(page.locator(".ik-proxy__name-guard")).toHaveText(
     "Save or cancel the name before closing.",
   );
 
@@ -1903,6 +1914,8 @@ test("blocks accidental dismissal of dirty profile drafts", async ({
   await expect(page.locator(".ik-proxy")).toBeHidden();
 
   await page.locator(".ik-profile").click();
+  await expect(page.locator(".ik-proxy__name-input")).toHaveCount(0);
+  await expect(page.locator(".ik-proxy__name-guard")).toHaveCount(0);
   await page.locator(".ik-proxy__avatar-edit").click();
   await page.fill("#ik-profile-photo-url", "https://example.com/photo.png");
   await page.keyboard.press("Escape");
@@ -1910,6 +1923,77 @@ test("blocks accidental dismissal of dirty profile drafts", async ({
   await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
     "Save or clear the photo URL before closing.",
   );
+  await page.getByRole("button", { name: "Close Proxy menu" }).click();
+  await expect(page.locator(".ik-proxy")).toBeHidden();
+});
+
+test("keeps a failed name save in the editor with its error", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await startNameEdit(page);
+  await page.fill(".ik-proxy__name-input", "Albert");
+
+  await page.evaluate(() => {
+    const proto = Storage.prototype;
+    const original = proto.setItem;
+    proto.setItem = function (key: string, value: string): void {
+      if (key === "ik.profile.v1") {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      }
+      original.call(this, key, value);
+    };
+  });
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".ik-proxy__name-input")).toBeVisible();
+  await expect(page.locator(".ik-proxy__name-error")).toHaveText(
+    "The profile could not be saved in this browser.",
+  );
+  await expect(page.locator(".ik-proxy__name-input")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.locator(".ik-proxy__name-input")).toHaveAttribute(
+    "aria-describedby",
+    "ik-profile-name-error",
+  );
+  await expect(page.locator(".ik-proxy__name-input")).toBeFocused();
+  await expect(page.locator(".ik-profile__name")).toHaveText("Proxy");
+});
+
+test("blocks dismissal while a photo is still being prepared", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__avatar-edit").click();
+
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      createImageBitmap: (...args: unknown[]) => Promise<ImageBitmap>;
+      __releaseBitmap?: () => void;
+    };
+    const original = w.createImageBitmap.bind(window);
+    w.createImageBitmap = (...args: unknown[]) =>
+      new Promise<ImageBitmap>((resolve) => {
+        w.__releaseBitmap = () => resolve(original(...args));
+      });
+  });
+
+  await page.locator("#ik-profile-photo").setInputFiles(ICON_PNG);
+  await expect(page.locator("#ik-profile-photo")).toBeDisabled();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ik-proxy")).toBeVisible();
+  await expect(page.locator(".ik-proxy__photo-error")).toHaveText(
+    "The photo is still saving. Use Close to discard it.",
+  );
+
+  await page.evaluate(() => {
+    (window as unknown as { __releaseBitmap?: () => void }).__releaseBitmap?.();
+  });
   await page.getByRole("button", { name: "Close Proxy menu" }).click();
   await expect(page.locator(".ik-proxy")).toBeHidden();
 });
