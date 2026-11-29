@@ -107,7 +107,7 @@ interface FeedAvatarUpdate {
   id: string;
   avatar: string | null;
   opId?: number;
-  settle?: (result: { ok: boolean; error?: string }) => void;
+  settle?: (result: { ok: boolean; error?: string }) => boolean;
 }
 
 function withCustomIcon(feed: Feed, customIcon: string | undefined): Feed {
@@ -1574,7 +1574,13 @@ export class IkApp extends IkElement {
 
     try {
       await this.persistFeeds(false);
-      detail.settle?.({ ok: true });
+      const handled = detail.settle?.({ ok: true }) ?? false;
+      if (!handled) {
+        this.announce(
+          "status",
+          detail.avatar ? "Source avatar updated." : "Source avatar reset.",
+        );
+      }
     } catch (error) {
       // Undo only this operation's value; a newer avatar wins.
       this.feeds = this.feeds.map((feed) =>
@@ -1584,13 +1590,12 @@ export class IkApp extends IkElement {
           ? withCustomIcon(feed, previousIcon)
           : feed,
       );
-      detail.settle?.({
-        ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "The avatar could not be saved.",
-      });
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The avatar could not be saved.";
+      const handled = detail.settle?.({ ok: false, error: message }) ?? false;
+      if (!handled) this.announce("alert", message);
     }
   }
 

@@ -1867,6 +1867,22 @@ test.describe("coarse pointer avatar controls", () => {
           0,
       )
       .toBeGreaterThanOrEqual(44);
+
+    await page.locator(".ik-proxy__name-edit").click();
+    const save = page.getByRole("button", { name: "Save" });
+    await expect
+      .poll(async () => (await save.boundingBox())?.width ?? 0)
+      .toBeGreaterThanOrEqual(44);
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    expect(
+      (
+        await page
+          .getByRole("button", { name: "Close Proxy menu" })
+          .boundingBox()
+      )?.height ?? 0,
+    ).toBeGreaterThanOrEqual(44);
+
     const avatarButton = page.locator(".ik-proxy__avatar-edit");
     // Wait out the dialog's opening scale before measuring targets.
     await expect
@@ -2225,6 +2241,10 @@ test("validates a profile photo URL", async ({ page }) => {
   await expect(page.locator(".ik-proxy__photo")).toHaveAttribute(
     "aria-describedby",
     "ik-profile-photo-error",
+  );
+  await expect(page.locator("#ik-profile-photo-url")).not.toHaveAttribute(
+    "aria-describedby",
+    /.+/,
   );
 
   await page.fill("#ik-profile-photo-url", `${FIXTURE_ORIGIN}/missing.png`);

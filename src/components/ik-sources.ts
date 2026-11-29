@@ -675,7 +675,7 @@ export class IkSources extends IkElement {
         id: string;
         avatar: string | null;
         opId: number;
-        settle: (result: { ok: boolean; error?: string }) => void;
+        settle: (result: { ok: boolean; error?: string }) => boolean;
       }>("ik-set-feed-avatar", {
         detail: {
           id: feed.id,
@@ -695,8 +695,8 @@ export class IkSources extends IkElement {
     result: { ok: boolean; error?: string },
     successMessage: string,
     onSuccess?: () => void,
-  ): void {
-    if (opId !== this.avatarOp) return;
+  ): boolean {
+    if (opId !== this.avatarOp) return false;
     this.avatarBusy = false;
     if (result.ok) {
       this.avatarStatus = successMessage;
@@ -709,6 +709,7 @@ export class IkSources extends IkElement {
       this.avatarError = message;
       this.announce("alert", message);
     }
+    return true;
   }
 
   private onFeedUrlInput = (event: Event): void => {

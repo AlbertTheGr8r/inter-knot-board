@@ -316,9 +316,6 @@ export class IkProxy extends IkElement {
                           id="ik-profile-photo-url"
                           type="url"
                           placeholder="https://…/avatar.png"
-                          aria-describedby=${
-                            this.photoError ? "ik-profile-photo-error" : nothing
-                          }
                           .value=${this.photoUrl}
                           @input=${this.onPhotoUrlInput}
                         />
