@@ -11,6 +11,7 @@
       <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
       <category>Notice</category>
       <description><![CDATA[<p>The row opens at six. Bring your own stall plate.</p><p>Questions go to the notice board.</p>]]></description>
+      <enclosure url="https://fixtures.test/cover.png" type="image/png" width="640" height="360" />
       <content:encoded><![CDATA[<p>The row opens at six. Bring your own stall plate.</p><p>Questions go to the notice board.</p>]]></content:encoded>
     </item>
     <item>
@@ -38,6 +39,7 @@
       <pubDate>Sun, 29 Nov 2026 09:00:00 +0000</pubDate>
       <category>Important</category>
       <description><![CDATA[<p>The eastern edge is hazy through the afternoon. Keep your lamp charged.</p>]]></description>
+      <enclosure url="https://fixtures.test/cover.png" type="image/png" width="640" height="360" />
       <content:encoded><![CDATA[<p>The eastern edge is hazy through the afternoon. Keep your lamp charged.</p>]]></content:encoded>
     </item>
     <item>
@@ -56,6 +58,7 @@
       <pubDate>Sun, 29 Nov 2026 07:00:00 +0000</pubDate>
       <category>Notice</category>
       <description><![CDATA[<p>Last seen near the east stair. It plays three notes when wound.</p>]]></description>
+      <enclosure url="https://fixtures.test/cover.png" type="image/png" width="640" height="360" />
       <content:encoded><![CDATA[<p>Last seen near the east stair. It plays three notes when wound.</p>]]></content:encoded>
     </item>
     <item>

@@ -1,35 +1,71 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const FEED_URL = "https://fixtures.test/feed.xml";
+const FIXTURE_ORIGIN = "https://fixtures.test";
+const FEED_URL = `${FIXTURE_ORIGIN}/feed.xml`;
 const FEED_XML = readFileSync(
   fileURLToPath(new URL("./fixtures/feed.xml", import.meta.url)),
   "utf8",
 );
+const COVER_PNG = fileURLToPath(
+  new URL("./fixtures/cover.png", import.meta.url),
+);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-async function routeFixtures(page: Page): Promise<void> {
-  await page.route("https://fixtures.test/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-
-    if (path === "/feed.xml") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/rss+xml",
-        headers: { "access-control-allow-origin": "*" },
-        body: FEED_XML,
-      });
-      return;
-    }
-
-    await route.fulfill({
-      status: 404,
-      contentType: "text/plain",
-      headers: { "access-control-allow-origin": "*" },
-      body: "not found",
-    });
-  });
+interface Harness {
+  blocked: string[];
 }
+
+const test = base.extend<Harness>({
+  // Catch every request so an unexpected external host fails the test instead
+  // of reaching the network. Loopback stays with the preview server; the feed
+  // and its image come from committed fixtures.
+  blocked: [
+    async ({ page }, use) => {
+      const blocked: string[] = [];
+
+      await page.route("**/*", async (route) => {
+        const url = new URL(route.request().url());
+
+        if (LOOPBACK_HOSTS.has(url.hostname)) {
+          await route.continue();
+          return;
+        }
+
+        if (url.origin === FIXTURE_ORIGIN) {
+          if (url.pathname === "/feed.xml") {
+            await route.fulfill({
+              status: 200,
+              contentType: "application/rss+xml",
+              headers: { "access-control-allow-origin": "*" },
+              body: FEED_XML,
+            });
+            return;
+          }
+
+          if (url.pathname === "/cover.png") {
+            await route.fulfill({
+              status: 200,
+              contentType: "image/png",
+              headers: { "access-control-allow-origin": "*" },
+              path: COVER_PNG,
+            });
+            return;
+          }
+        }
+
+        blocked.push(url.href);
+        await route.abort("blockedbyclient");
+      });
+
+      await use(blocked);
+
+      expect(blocked, "the harness must not reach the network").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 async function openBoard(page: Page): Promise<void> {
   await page.goto("/");
@@ -41,6 +77,17 @@ async function openBoard(page: Page): Promise<void> {
   });
   await page.locator('ui-tabs-tab[value="board"] button').click();
   await expect(page.locator("ik-card")).toHaveCount(8, { timeout: 10_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const image =
+            document.querySelector<HTMLImageElement>(".ik-card__image");
+          return image?.complete ? image.naturalWidth : 0;
+        }),
+      { message: "the routed cover image should decode" },
+    )
+    .toBeGreaterThan(0);
 }
 
 async function chooseScope(page: Page, label: string): Promise<void> {
@@ -71,10 +118,6 @@ async function focusedCardId(page: Page): Promise<string | null> {
 async function openCount(page: Page): Promise<number> {
   return page.evaluate(() => (window as { __opens?: number }).__opens ?? 0);
 }
-
-test.beforeEach(async ({ page }) => {
-  await routeFixtures(page);
-});
 
 test("#13 opens a History post once", async ({ page }) => {
   await openBoard(page);
