@@ -88,6 +88,7 @@ async function openBoard(page: Page): Promise<void> {
       { message: "the routed cover image should decode" },
     )
     .toBeGreaterThan(0);
+  await boardUpdate(page);
 }
 
 async function settleFrames(page: Page): Promise<void> {
@@ -104,13 +105,21 @@ async function boardUpdate(page: Page): Promise<void> {
     interface Updatable {
       updateComplete: Promise<unknown>;
     }
+    const frame = () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const app = document.querySelector("ik-app");
-    if (!app) throw new Error("ik-app is missing");
-    await (app as unknown as Updatable).updateComplete;
-
     const board = document.querySelector("ik-board");
-    await (board as unknown as Updatable | null)?.updateComplete;
+    if (!app || !board) throw new Error("the app or board is missing");
+
+    const appEl = app as unknown as Updatable;
+    const boardEl = board as unknown as Updatable;
+
+    await appEl.updateComplete;
+    await boardEl.updateComplete; // commits the new article list
+    await frame(); // IkBoard.layout() computes the masonry columns
+    await boardEl.updateComplete; // commits those columns
+    await frame(); // settles the block positions before a measurement
   });
 }
 
