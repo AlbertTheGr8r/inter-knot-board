@@ -203,8 +203,11 @@ svg {
   object-fit: cover;
 }
 
-.ik-avatar__image:not([hidden]) + .ik-avatar__initials {
-  visibility: hidden;
+.ik-avatar__initials {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
 }
 
 .ik-avatar--profile {

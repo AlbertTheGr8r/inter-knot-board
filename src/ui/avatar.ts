@@ -11,17 +11,10 @@ export interface AvatarOptions {
   loading?: "eager" | "lazy";
 }
 
-function hideBrokenImage(event: Event): void {
-  (event.currentTarget as HTMLImageElement).hidden = true;
-}
-
-function revealLoadedImage(event: Event): void {
-  (event.currentTarget as HTMLImageElement).hidden = false;
-}
-
 /**
- * Render an avatar with an initials fallback. The image sits above the
- * initials; an error hides it and reveals them without a broken-image icon.
+ * Render an avatar with the UI SDK's loading and fallback contract. The SDK
+ * keeps the initials visible until the image loads and restores them if it
+ * fails, so there is no local load/error visibility workaround.
  */
 export function avatar({
   name,
@@ -32,7 +25,7 @@ export function avatar({
   loading = "lazy",
 }: AvatarOptions): TemplateResult {
   return html`
-    <span
+    <ui-avatar
       class=${`ik-avatar ${className}`.trim()}
       style=${color ? `--ik-avatar:${color}` : nothing}
       aria-hidden="true"
@@ -46,14 +39,15 @@ export function avatar({
                 alt=""
                 loading=${loading}
                 decoding="async"
+                fetchpriority=${loading === "lazy" ? "low" : "auto"}
                 referrerpolicy="no-referrer"
-                @load=${revealLoadedImage}
-                @error=${hideBrokenImage}
               />
             `
           : nothing
       }
-      <span class="ik-avatar__initials">${fallback ?? initials(name)}</span>
-    </span>
+      <ui-avatar-fallback class="ik-avatar__initials"
+        >${fallback ?? initials(name)}</ui-avatar-fallback
+      >
+    </ui-avatar>
   `;
 }
