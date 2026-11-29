@@ -116,7 +116,8 @@ a special case in the display layer. A failed fetch or a probe that finds
 nothing keeps the current avatar, shows the exact error or outcome, and leaves
 Reset available. A normal refresh that leaves the feed with no icon at all
 leaves the stored rules version alone, so Reset can still retry after the site
-adds artwork. An
+adds artwork. A normal refresh also skips discovery while a custom avatar owns
+the display; Reset re-discovers on demand. An
 avatar chosen while the reset is running wins over the reset. Success is
 announced after discovery finishes, not when the feed body parses.
 
