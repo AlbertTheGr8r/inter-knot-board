@@ -182,6 +182,8 @@ export class IkApp extends IkElement {
   private timerId = 0;
   private iconJobs = new Map<string, Promise<string | undefined>>();
   private avatarOps = new Map<string, number>();
+  private committedIcons = new Map<string, string | undefined>();
+  private iconSeq = new Map<string, number>();
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -776,6 +778,10 @@ export class IkApp extends IkElement {
     ]);
 
     this.feeds = feeds;
+    this.committedIcons.clear();
+    for (const feed of feeds) {
+      this.committedIcons.set(feed.id, feed.customIcon);
+    }
     this.cache = cache;
     this.reading = reading;
     this.journalEntries = journal;
@@ -1523,9 +1529,9 @@ export class IkApp extends IkElement {
     feedId: string,
     parsed: ParsedFeed,
     feed: Feed,
-  ): Promise<string | undefined> {
-    const existing = this.iconJobs.get(feedId);
-    if (existing) return existing;
+  ): Promise<{ icon?: string; seq: number }> {
+    const seq = (this.iconSeq.get(feedId) ?? 0) + 1;
+    this.iconSeq.set(feedId, seq);
 
     const job = discoverFeedIcon(parsed, feed).catch(() => undefined);
 
@@ -1534,7 +1540,7 @@ export class IkApp extends IkElement {
       if (this.iconJobs.get(feedId) === job) this.iconJobs.delete(feedId);
     };
     void job.then(release, release);
-    return job;
+    return job.then((icon) => ({ icon, seq }));
   }
 
   private async resolveFeedIcon(
@@ -1543,9 +1549,12 @@ export class IkApp extends IkElement {
     feed: Feed,
     options: { apply?: boolean } = {},
   ): Promise<string | undefined> {
-    const icon = await this.discoverIcon(feedId, parsed, feed);
+    const { icon, seq } = await this.discoverIcon(feedId, parsed, feed);
 
     if (options.apply === false) return icon;
+
+    // A newer refresh owns the icon now; do not apply an older parse.
+    if (this.iconSeq.get(feedId) !== seq) return icon;
 
     // The feed may have been removed while the icon probe was in flight.
     const current = this.feeds.find((item) => item.id === feedId);
@@ -1605,6 +1614,7 @@ export class IkApp extends IkElement {
 
     const previousIcon = current.customIcon;
     const written = detail.avatar || undefined;
+    const revision = (current.avatarRevision ?? 0) + 1;
     if (detail.opId !== undefined) {
       this.avatarOps.set(detail.id, detail.opId);
     }
@@ -1613,13 +1623,16 @@ export class IkApp extends IkElement {
       this.avatarOps.get(detail.id) === detail.opId;
 
     this.feeds = this.feeds.map((feed) =>
-      feed.id === detail.id ? withCustomIcon(feed, written) : feed,
+      feed.id === detail.id
+        ? withCustomIcon({ ...feed, avatarRevision: revision }, written)
+        : feed,
     );
 
     try {
       await this.persistFeeds(false);
+      this.committedIcons.set(detail.id, written);
       const handled = detail.settle?.({ ok: true }) ?? false;
-      if (!handled) {
+      if (!handled && isLatest()) {
         this.announce(
           "status",
           detail.avatar ? "Source avatar updated." : "Source avatar reset.",
@@ -1627,19 +1640,27 @@ export class IkApp extends IkElement {
       }
     } catch (error) {
       // Undo only this operation's value; a newer avatar wins.
-      this.feeds = this.feeds.map((feed) =>
-        feed.id === detail.id &&
-        isLatest() &&
-        (feed.customIcon ?? undefined) === written
-          ? withCustomIcon(feed, previousIcon)
-          : feed,
-      );
+      this.feeds = this.feeds.map((feed) => {
+        if (
+          feed.id !== detail.id ||
+          !isLatest() ||
+          (feed.customIcon ?? undefined) !== written
+        ) {
+          return feed;
+        }
+        return withCustomIcon(
+          feed,
+          this.committedIcons.has(detail.id)
+            ? this.committedIcons.get(detail.id)
+            : previousIcon,
+        );
+      });
       const message =
         error instanceof Error
           ? error.message
           : "The avatar could not be saved.";
       const handled = detail.settle?.({ ok: false, error: message }) ?? false;
-      if (!handled) this.announce("alert", message);
+      if (!handled && isLatest()) this.announce("alert", message);
     }
   }
 
@@ -1659,6 +1680,7 @@ export class IkApp extends IkElement {
     if (!feed) return;
 
     const expectedAvatar = feed.customIcon;
+    const expectedRevision = feed.avatarRevision ?? 0;
     this.announce("status", `Refreshing ${feed.title} icon…`);
 
     const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
@@ -1681,7 +1703,10 @@ export class IkApp extends IkElement {
       return;
     }
 
-    if (current.customIcon !== expectedAvatar) {
+    if (
+      current.customIcon !== expectedAvatar ||
+      (current.avatarRevision ?? 0) !== expectedRevision
+    ) {
       this.announce(
         "status",
         `${feed.title} icon reset was skipped because the avatar changed.`,
@@ -1701,12 +1726,14 @@ export class IkApp extends IkElement {
       ...current,
       icon: discoveredIcon,
       iconVersion: ICON_RULES_VERSION,
+      avatarRevision: (current.avatarRevision ?? 0) + 1,
     };
     delete next.customIcon;
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
 
     try {
       await this.persistFeeds(false);
+      this.committedIcons.set(id, undefined);
       this.announce("status", `${feed.title} icon refreshed.`);
     } catch {
       this.announce("alert", `${feed.title} icon could not be saved.`);
@@ -1737,6 +1764,8 @@ export class IkApp extends IkElement {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
     delete this.cache[id];
     this.avatarOps.delete(id);
+    this.committedIcons.delete(id);
+    this.iconSeq.delete(id);
     const clearedSource = this.sourceFilter === id;
     if (clearedSource) this.sourceFilter = null;
     this.syncArticlesFromState();

@@ -87,6 +87,8 @@ export interface Feed {
   iconVersion?: number;
   /** Local override chosen by the reader; wins over the discovered icon. */
   customIcon?: string;
+  /** Increments on every avatar choice so reset can detect a newer one. */
+  avatarRevision?: number;
   /** Preserved from OPML imports; folders are not shown yet. */
   folder?: string;
   addedAt: string;
