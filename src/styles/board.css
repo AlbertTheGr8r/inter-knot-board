@@ -238,8 +238,8 @@ ik-card:has(.ik-card__open:focus-visible) {
 }
 
 .ik-card__star svg {
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
 }
 
 .ik-card__star[data-saved="true"] {
@@ -256,38 +256,50 @@ ik-card:has(.ik-card__open:focus-visible) {
 .ik-card__journal {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 7px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    var(--ik-journal-top),
-    var(--ik-journal-bottom)
-  );
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(to top, var(--ik-journal-bottom), var(--ik-journal-top))
+      padding-box,
+    linear-gradient(
+        to top,
+        var(--ik-journal-border-bottom),
+        var(--ik-journal-border-top)
+      )
+      border-box;
   color: #fff;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.1em;
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: padding 0.16s ease;
+  transition:
+    width 0.16s ease,
+    padding 0.16s ease,
+    border-radius 0.16s ease;
 }
 
 .ik-card__journal svg {
   flex: 0 0 auto;
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
 }
 
 .ik-card__journal span {
   display: none;
   margin-left: 6px;
+  -webkit-text-stroke: 0.5px var(--ik-journal-text-stroke);
 }
 
 .ik-card__journal:hover {
-  padding-inline: 9px 11px;
+  width: auto;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
 }
 
 .ik-card__journal:hover span {
@@ -378,7 +390,7 @@ ik-card:has(.ik-card__open:focus-visible) {
 }
 
 .ik-board-foot__button:hover:not(:disabled) {
-  border-color: var(--ik-button-border-hover);
+  border-color: var(--ik-accent);
   background-color: var(--ik-button-fill-hover);
   color: var(--ik-accent);
 }
@@ -521,9 +533,9 @@ ik-app.is-syncing .ik-board {
   flex: 0 0 auto;
   width: 0;
   height: 0;
-  border-right: clamp(7px, 0.55vw, 10px) solid transparent;
-  border-left: clamp(7px, 0.55vw, 10px) solid transparent;
-  border-top: clamp(8px, 0.65vw, 12px) solid #fff;
+  border-right: clamp(9px, 0.65vw, 12px) solid transparent;
+  border-left: clamp(9px, 0.65vw, 12px) solid transparent;
+  border-top: clamp(10px, 0.78vw, 15px) solid currentColor;
   transition: transform 0.18s ease;
 }
 
@@ -692,7 +704,7 @@ ik-app.is-syncing .ik-board {
 }
 
 .ik-empty__button:hover {
-  border-color: var(--ik-button-border-hover);
+  border-color: var(--ik-accent);
   background-color: var(--ik-button-fill-hover);
   color: var(--ik-accent);
 }
