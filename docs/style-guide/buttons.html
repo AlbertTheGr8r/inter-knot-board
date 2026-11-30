@@ -1,0 +1,2501 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inter-Knot Board — Button state guide</title>
+    <style>
+      :root {
+        --ik-bg: #0d0d0f;
+        --ik-bg-soft: #131316;
+        --ik-surface: #1b1b1e;
+        --ik-surface-2: #232327;
+        --ik-surface-3: #2b2b30;
+        --ik-line: rgba(255, 255, 255, 0.07);
+        --ik-line-strong: rgba(255, 255, 255, 0.14);
+        --ik-text: #f4f3ee;
+        --ik-text-soft: #c9c8c2;
+        --ik-muted: #9b9aa0;
+        --ik-dim: #6c6b71;
+        --ik-accent: #f1d80a;
+        --ik-accent-ink: #0b0b0c;
+        --ik-accent-soft: #fff27a;
+        --ik-red: #c22a12;
+        --ik-red-bright: #ff4a2b;
+        --ik-cyan: #addfff;
+        --ik-blue: #6bd0ff;
+
+        --ik-button-fill: #1a1b1b;
+        --ik-button-fill-hover: #202020;
+        --ik-button-border: #6b6b6b;
+        --ik-button-border-hover: #9a9a9a;
+        --ik-button-content: #fff;
+        --ik-danger-fill: #0b0b0b;
+        --ik-danger-border: var(--ik-red-bright);
+        --ik-danger-content: var(--ik-red-bright);
+        --ik-danger-fill-hover: var(--ik-red-bright);
+        --ik-danger-content-hover: var(--ik-accent-ink);
+        --ik-journal-top: #9be6ff;
+        --ik-journal-bottom: #3e9bc4;
+        --ik-target: 44px;
+        --ik-font-ui: "Barlow", "Inter", system-ui, sans-serif;
+        --ik-font-display: "Anton", "Arial Narrow", sans-serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: var(--ik-bg);
+        color: var(--ik-text);
+        font-family: var(--ik-font-ui);
+        line-height: 1.4;
+        background-image:
+          radial-gradient(1100px 680px at 50% -10%, #242426 0, transparent 62%),
+          repeating-linear-gradient(
+            112deg,
+            rgba(255, 255, 255, 0.015) 0 1px,
+            transparent 1px 4px
+          );
+      }
+
+      a {
+        color: var(--ik-accent);
+      }
+
+      .guide {
+        width: min(1320px, 100% - 40px);
+        margin: 0 auto;
+        padding: 48px 0 80px;
+      }
+
+      .guide-head {
+        display: grid;
+        gap: 12px;
+        padding-bottom: 28px;
+        border-bottom: 1px solid var(--ik-line-strong);
+      }
+
+      .eyebrow {
+        margin: 0;
+        color: var(--ik-muted);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 820px;
+        margin-bottom: 0;
+        font-family: var(--ik-font-display);
+        font-size: clamp(42px, 6vw, 76px);
+        font-weight: 400;
+        letter-spacing: 0.01em;
+        line-height: 0.92;
+        text-transform: uppercase;
+      }
+
+      .lede {
+        max-width: 760px;
+        margin-bottom: 0;
+        color: var(--ik-text-soft);
+        font-size: 17px;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--ik-muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .meta a {
+        text-decoration: none;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        margin: 24px 0 8px;
+        color: var(--ik-muted);
+        font-size: 12px;
+      }
+
+      .legend strong {
+        color: var(--ik-text);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        min-height: 20px;
+        padding: 2px 7px;
+        border: 1px solid var(--ik-line-strong);
+        border-radius: 999px;
+        color: var(--ik-muted);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .badge.is-sdk {
+        border-color: rgba(107, 208, 255, 0.35);
+        color: var(--ik-blue);
+      }
+
+      .group {
+        margin-top: 42px;
+      }
+
+      .group > h2 {
+        margin-bottom: 6px;
+        font-family: var(--ik-font-display);
+        font-size: 30px;
+        font-weight: 400;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .group > p {
+        max-width: 820px;
+        margin-bottom: 0;
+        color: var(--ik-muted);
+        font-size: 13px;
+      }
+
+      .component {
+        margin-top: 16px;
+        overflow: hidden;
+        border: 1px solid var(--ik-line-strong);
+        border-radius: 16px;
+        background: var(--ik-bg-soft);
+      }
+
+      .component-head {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--ik-line);
+      }
+
+      .component-head h3 {
+        margin-bottom: 3px;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+
+      .component-sub {
+        margin-bottom: 0;
+        color: var(--ik-muted);
+        font-size: 12px;
+      }
+
+      .component-meta {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .info {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--ik-line-strong);
+        border-radius: 50%;
+        background: transparent;
+        color: var(--ik-muted);
+        cursor: pointer;
+      }
+
+      .info:hover,
+      .info[aria-expanded="true"] {
+        border-color: var(--ik-accent);
+        color: var(--ik-accent);
+      }
+
+      .info:focus-visible {
+        outline: 2px solid var(--ik-accent);
+        outline-offset: 2px;
+      }
+
+      .info svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .states {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(112px, 1fr));
+        gap: 12px;
+        padding: 16px 18px 18px;
+        overflow-x: auto;
+      }
+
+      .state {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        align-items: flex-start;
+        min-width: 0;
+      }
+
+      .state-label {
+        color: var(--ik-dim);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .sample {
+        display: flex;
+        align-items: center;
+        min-height: 54px;
+      }
+
+      .usage {
+        padding: 14px 18px 18px;
+        border-top: 1px solid var(--ik-line);
+        background: #101012;
+        color: var(--ik-text-soft);
+        font-size: 13px;
+      }
+
+      .usage[hidden] {
+        display: none;
+      }
+
+      .usage dl {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 6px 14px;
+        margin: 0;
+      }
+
+      .usage dt {
+        color: var(--ik-dim);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .usage dd {
+        margin: 0;
+      }
+
+      .usage code {
+        color: var(--ik-cyan);
+        font-size: 12px;
+      }
+
+      /* Pills */
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 54px;
+        padding: 7px 22px;
+        border: 2px solid var(--ik-button-border);
+        border-radius: 999px;
+        background-color: var(--ik-button-fill);
+        background-image:
+          radial-gradient(circle, #000 1.2px, transparent 1.4px),
+          radial-gradient(circle, #000 1.2px, transparent 1.4px);
+        background-position:
+          0 0,
+          3px 3px;
+        background-size: 6px 6px;
+        color: var(--ik-button-content);
+        font-family: var(--ik-font-ui);
+        font-size: 16px;
+        font-style: italic;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        line-height: 1.05;
+        text-align: center;
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+
+      .pill:hover,
+      .pill[data-state="hover"] {
+        border-color: var(--ik-button-border-hover);
+        background-color: var(--ik-button-fill-hover);
+        color: var(--ik-accent);
+      }
+
+      .pill:focus-visible,
+      .pill[data-state="focus"] {
+        outline: 2px solid var(--ik-accent);
+        outline-offset: 3px;
+      }
+
+      .pill[data-state="pressed"] {
+        border-color: var(--ik-accent);
+        background-color: var(--ik-accent-soft);
+        color: var(--ik-accent-ink);
+      }
+
+      .pill[data-state="selected"] {
+        border-color: var(--ik-accent);
+        background: var(--ik-accent);
+        background-image: none;
+        color: var(--ik-accent-ink);
+      }
+
+      .pill[data-state="disabled"],
+      .pill:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+
+      .pill[data-state="pending"] {
+        color: var(--ik-text-soft);
+      }
+
+      .pill .spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+
+      .pill.is-filter {
+        justify-content: space-between;
+        width: 100%;
+        min-height: 52px;
+        font-size: 15px;
+        font-style: normal;
+        letter-spacing: 0.04em;
+      }
+
+      .pill.is-danger {
+        border-color: var(--ik-danger-border);
+        background-color: var(--ik-danger-fill);
+        color: var(--ik-danger-content);
+      }
+
+      .pill.is-danger:hover,
+      .pill.is-danger[data-state="hover"] {
+        border-color: var(--ik-danger-border);
+        background: var(--ik-danger-fill-hover);
+        background-image: none;
+        color: var(--ik-danger-content-hover);
+      }
+
+      .pill.is-danger[data-state="pressed"] {
+        border-color: var(--ik-danger-border);
+        background: var(--ik-red);
+        background-image: none;
+        color: var(--ik-accent-ink);
+      }
+
+      .pill.is-danger[data-state="selected"] {
+        border-color: var(--ik-accent);
+        background: var(--ik-accent);
+        background-image: none;
+        color: var(--ik-accent-ink);
+      }
+
+      .chev {
+        width: 0;
+        height: 0;
+        border-top: 7px solid transparent;
+        border-bottom: 7px solid transparent;
+        border-left: 10px solid currentColor;
+        transform: rotate(90deg);
+      }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0;
+        border: 4px solid #000;
+        border-radius: 999px;
+        background-color: var(--ik-button-fill);
+        background-image:
+          radial-gradient(circle, #000 1.2px, transparent 1.4px),
+          radial-gradient(circle, #000 1.2px, transparent 1.4px);
+        background-position:
+          0 0,
+          3px 3px;
+        background-size: 6px 6px;
+        box-shadow:
+          inset 0 2px 0 #4b4b4b,
+          inset 0 0 0 8px #313130;
+      }
+
+      .tab {
+        min-height: 46px;
+        padding: 10px 20px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #f5f4ef;
+        font: inherit;
+        font-size: 15px;
+        font-style: italic;
+        font-weight: 900;
+        cursor: pointer;
+      }
+
+      .tab:hover,
+      .tab[data-state="hover"] {
+        color: var(--ik-accent);
+      }
+
+      .tab[data-state="selected"],
+      .tab[aria-selected="true"] {
+        background: var(--ik-accent);
+        color: var(--ik-accent-ink);
+      }
+
+      .tab:focus-visible,
+      .tab[data-state="focus"] {
+        outline: 2px solid var(--ik-accent);
+        outline-offset: 2px;
+      }
+
+      /* Circular icon buttons */
+      .icon-btn {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border: 1px solid var(--ik-line-strong);
+        border-radius: 50%;
+        background: rgba(18, 18, 20, 0.72);
+        color: var(--ik-text-soft);
+        cursor: pointer;
+        transition:
+          color 0.15s ease,
+          border-color 0.15s ease,
+          background 0.15s ease;
+      }
+
+      .icon-btn svg {
+        width: 19px;
+        height: 19px;
+      }
+
+      .icon-btn:hover,
+      .icon-btn[data-state="hover"] {
+        border-color: rgba(241, 216, 10, 0.45);
+        color: var(--ik-accent);
+      }
+
+      .icon-btn:focus-visible,
+      .icon-btn[data-state="focus"] {
+        outline: 2px solid var(--ik-accent);
+        outline-offset: 3px;
+      }
+
+      .icon-btn[data-state="pressed"] {
+        background: var(--ik-accent-soft);
+        color: var(--ik-accent-ink);
+      }
+
+      .icon-btn[data-state="selected"] {
+        border-color: var(--ik-accent);
+        background: var(--ik-accent);
+        color: var(--ik-accent-ink);
+      }
+
+      .icon-btn[data-state="disabled"],
+      .icon-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .icon-btn.is-danger {
+        border-color: var(--ik-danger-border);
+        background: var(--ik-danger-fill);
+        color: var(--ik-danger-content);
+      }
+
+      .icon-btn.is-danger:hover,
+      .icon-btn.is-danger[data-state="hover"] {
+        border-color: var(--ik-danger-border);
+        background: var(--ik-danger-fill-hover);
+        color: var(--ik-danger-content-hover);
+      }
+
+      .icon-btn.is-danger[data-state="pressed"] {
+        border-color: var(--ik-danger-border);
+        background: var(--ik-red);
+        color: var(--ik-accent-ink);
+      }
+
+      .icon-btn.is-danger[data-state="selected"] {
+        border-color: var(--ik-accent);
+        background: var(--ik-accent);
+        color: var(--ik-accent-ink);
+      }
+
+      .icon-btn.is-star {
+        border-color: var(--ik-line-strong);
+        background: #0b0b0c;
+        color: #fff;
+      }
+
+      .icon-btn.is-star[data-state="saved"] {
+        border-color: var(--ik-accent);
+      }
+
+      .icon-btn.is-star[data-state="saved"] svg path {
+        fill: var(--ik-accent);
+        stroke: #000;
+        stroke-width: 1.6;
+        paint-order: stroke;
+      }
+
+      .target {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--ik-muted);
+        font-size: 12px;
+      }
+
+      .target .icon-btn {
+        width: var(--ik-target);
+        height: var(--ik-target);
+      }
+
+      /* Inline edit */
+      .inline-demo {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+        color: var(--ik-text);
+        font-size: 18px;
+        font-style: italic;
+        font-weight: 900;
+      }
+
+      .inline-edit {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--ik-muted);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        cursor: pointer;
+      }
+
+      .inline-edit svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .inline-demo:hover .inline-edit,
+      .inline-demo[data-state="parent-hover"] .inline-edit,
+      .inline-demo:focus-within .inline-edit,
+      .inline-demo[data-state="focus"] .inline-edit {
+        color: var(--ik-accent);
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+
+      .inline-edit:focus-visible,
+      .inline-demo[data-state="focus"] .inline-edit {
+        outline: 2px solid var(--ik-accent);
+        outline-offset: 1px;
+      }
+
+      /* Avatar edit */
+      .avatar-demo {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 88px;
+        height: 88px;
+        border: 3px solid #000;
+        border-radius: 50%;
+        background: #f04e32;
+        color: #111;
+        font-size: 24px;
+        font-weight: 900;
+        font-style: italic;
+      }
+
+      .avatar-edit {
+        position: absolute;
+        right: -6px;
+        bottom: -6px;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 1px solid var(--ik-line-strong);
+        border-radius: 50%;
+        background: #0b0b0c;
+        color: #fff;
+        box-shadow: 0 0 0 2px #000;
+        cursor: pointer;
+      }
+
+      .avatar-edit svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .avatar-demo:hover .avatar-edit,
+      .avatar-demo[data-state="hover"] .avatar-edit {
+        border-color: var(--ik-accent);
+        color: var(--ik-accent);
+      }
+
+      .avatar-edit:focus-visible,
+      .avatar-demo[data-state="focus"] .avatar-edit {
+        outline: 2px solid var(--ik-accent);
+        outline-offset: 2px;
+      }
+
+      /* Card affordances */
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(180px, 1fr));
+        gap: 16px;
+        padding: 18px;
+        overflow-x: auto;
+      }
+
+      .card-demo {
+        position: relative;
+        min-width: 180px;
+        aspect-ratio: 4 / 5;
+        overflow: hidden;
+        border: 5px solid #000;
+        border-radius: 18px 18px 0 18px;
+        background:
+          linear-gradient(140deg, rgba(107, 208, 255, 0.32), transparent 60%),
+          linear-gradient(20deg, #161616, #2b2b2b);
+        color: #fff;
+      }
+
+      .card-demo::after {
+        content: "card artwork";
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        color: rgba(255, 255, 255, 0.32);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .card-time {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: #fff;
+        font-size: 11px;
+        font-style: italic;
+        font-weight: 800;
+        text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
+      }
+
+      .card-time svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .card-stack {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: flex-end;
+      }
+
+      .card-stack .icon-btn {
+        width: 34px;
+        height: 34px;
+        background: rgba(8, 8, 9, 0.86);
+      }
+
+      .card-stack .icon-btn svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .journal {
+        display: inline-flex;
+        align-items: center;
+        gap: 0;
+        height: 28px;
+        padding: 0 7px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        background: linear-gradient(
+          180deg,
+          var(--ik-journal-top),
+          var(--ik-journal-bottom)
+        );
+        color: #fff;
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+        transition: padding 0.16s ease;
+      }
+
+      .journal svg {
+        flex: 0 0 auto;
+        width: 15px;
+        height: 15px;
+      }
+
+      .journal span {
+        display: none;
+        margin-left: 6px;
+      }
+
+      .journal.is-expanded {
+        padding-inline: 9px 11px;
+      }
+
+      .journal.is-expanded span,
+      .journal:hover span {
+        display: inline;
+      }
+
+      .journal:hover {
+        padding-inline: 9px 11px;
+      }
+
+      .card-caption {
+        margin: 8px 0 0;
+        color: var(--ik-muted);
+        font-size: 11px;
+        line-height: 1.35;
+      }
+
+      .card-caption strong {
+        display: block;
+        color: var(--ik-text);
+        font-size: 12px;
+      }
+
+      .muted {
+        color: var(--ik-dim);
+      }
+
+      .footer {
+        margin-top: 48px;
+        padding-top: 18px;
+        border-top: 1px solid var(--ik-line-strong);
+        color: var(--ik-muted);
+        font-size: 12px;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (max-width: 900px) {
+        .states {
+          grid-template-columns: repeat(7, minmax(108px, 1fr));
+        }
+
+        .card-grid {
+          grid-template-columns: repeat(4, minmax(170px, 1fr));
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="guide">
+      <header class="guide-head">
+        <p class="eyebrow">Inter-Knot Board / Style guide</p>
+        <h1>Button and card affordance states</h1>
+        <p class="lede">
+          Proposed 0.3.4 system. Every state is shown as a static specimen; the
+          live app uses the same classes and tokens. Hover and focus are
+          highlights, never transforms.
+        </p>
+        <div class="meta">
+          <span
+            >Last updated <time datetime="2026-11-30">30 Nov 2026</time></span
+          >
+          <a href="./tokens.html">Token reference →</a>
+        </div>
+      </header>
+
+      <div class="legend">
+        <span><strong>Native</strong> — a plain button or link.</span>
+        <span
+          ><strong>ui-button</strong> — wrapped for pending, disabled, and
+          announcement behavior.</span
+        >
+        <span><strong>(i)</strong> — opens the usage note.</span>
+      </div>
+
+      <section class="group">
+        <h2>Action and filter pills</h2>
+        <p>
+          Reuses the current tab treatment: dark dotted fill, white content,
+          accent fill and black content when selected. No crosshatch, no
+          checkerboard, no lift.
+        </p>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Primary action pill</h3>
+              <p class="component-sub">
+                Open Original, Write to Journal, Load more, empty CTA
+              </p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-primary-pill"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <button class="pill">Open Original</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <button class="pill" data-state="hover">Open Original</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <button class="pill" data-state="focus">Open Original</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample">
+                <button class="pill" data-state="pressed">Open Original</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Selected</span>
+              <div class="sample">
+                <button class="pill" data-state="selected">
+                  Open Original
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample">
+                <button class="pill" disabled>Open Original</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pending</span>
+              <div class="sample">
+                <button class="pill" data-state="pending" aria-busy="true">
+                  <span class="spinner" aria-hidden="true"></span>
+                  Saving…
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="usage" id="usage-primary-pill" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>
+                Post original link, Write to Journal, Load more, empty-state
+                CTA.
+              </dd>
+              <dt>Rule</dt>
+              <dd>
+                Border and text brighten on hover; the button never moves.
+              </dd>
+              <dt>Selected</dt>
+              <dd>
+                Accent fill, black content. Use for a persistent chosen action,
+                not a momentary press.
+              </dd>
+              <dt>Pending</dt>
+              <dd>
+                Wrap with <code>ui-button</code> and pass the save promise to
+                <code>waitUntil()</code>.
+              </dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Filter pill</h3>
+              <p class="component-sub">
+                Board All/Unread/Read; Saved All/Starred/Journals
+              </p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-filter-pill"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <button class="pill is-filter">
+                  All Feeds <span class="chev" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <button class="pill is-filter" data-state="hover">
+                  All Feeds <span class="chev" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <button class="pill is-filter" data-state="focus">
+                  All Feeds <span class="chev" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Open</span>
+              <div class="sample">
+                <button class="pill is-filter" data-state="pressed">
+                  All Feeds <span class="chev" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Selected</span>
+              <div class="sample">
+                <button class="pill is-filter" data-state="selected">
+                  Starred <span class="chev" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample">
+                <button class="pill is-filter" disabled>
+                  All Feeds <span class="chev" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pending</span>
+              <div class="sample muted">—</div>
+            </div>
+          </div>
+          <div class="usage" id="usage-filter-pill" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>Board and Saved bottom-right filter summary.</dd>
+              <dt>Rule</dt>
+              <dd>
+                The summary uses the pill treatment; the menu options keep their
+                list layout.
+              </dd>
+              <dt>Selected</dt>
+              <dd>
+                The summary shows the current value, not a selected state. The
+                menu option uses the accent check.
+              </dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Text danger</h3>
+              <p class="component-sub">
+                Remove failed, Delete confirmation, destructive actions
+              </p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-text-danger"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <button class="pill is-danger">Remove</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <button class="pill is-danger" data-state="hover">
+                  Remove
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <button class="pill is-danger" data-state="focus">
+                  Remove
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Armed</span>
+              <div class="sample">
+                <button class="pill is-danger" data-state="selected">
+                  Remove
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample">
+                <button class="pill is-danger" data-state="pressed">
+                  Remove
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample">
+                <button class="pill is-danger" disabled>Remove</button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pending</span>
+              <div class="sample muted">—</div>
+            </div>
+          </div>
+          <div class="usage" id="usage-text-danger" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>
+                Remove failed, delete confirmation, and other text destructive
+                actions.
+              </dd>
+              <dt>Default</dt>
+              <dd>Black fill, red border, red content.</dd>
+              <dt>Hover</dt>
+              <dd>Red fill, black content.</dd>
+              <dt>Armed</dt>
+              <dd>
+                Accent border and fill, black content. Click activates the
+                confirmation.
+              </dd>
+            </dl>
+          </div>
+        </article>
+      </section>
+
+      <section class="group">
+        <h2>Tabs</h2>
+        <p>
+          The current topbar tab treatment is the canonical tab style. It stays
+          as-is; Comments/Journal can adopt it later.
+        </p>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Section tab</h3>
+              <p class="component-sub">Board / Saved / Sources / History</p>
+            </div>
+            <div class="component-meta">
+              <span class="badge is-sdk">ui-tabs</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-tab"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <div class="tabs"><button class="tab">Board</button></div>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <div class="tabs">
+                  <button class="tab" data-state="hover">Board</button>
+                </div>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Selected</span>
+              <div class="sample">
+                <div class="tabs">
+                  <button class="tab" data-state="selected">Board</button>
+                </div>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <div class="tabs">
+                  <button class="tab" data-state="focus">Board</button>
+                </div>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pending</span>
+              <div class="sample muted">—</div>
+            </div>
+          </div>
+          <div class="usage" id="usage-tab" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>
+                Top-level sections. Comments/Journal rail can adopt the same tab
+                treatment.
+              </dd>
+              <dt>Rule</dt>
+              <dd>
+                Selected tab uses the accent fill and black content; hover uses
+                accent text.
+              </dd>
+              <dt>Wrapper</dt>
+              <dd>
+                <code>ui-tabs</code> owns selection and keyboard behavior.
+              </dd>
+            </dl>
+          </div>
+        </article>
+      </section>
+
+      <section class="group">
+        <h2>Circular icon buttons</h2>
+        <p>
+          One circle, one icon, one action. 40px on fine pointers, 44px on
+          coarse pointers. Hover changes the icon and border to accent.
+        </p>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Neutral icon button</h3>
+              <p class="component-sub">
+                Media open, media arrows, source refresh
+              </p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-icon-neutral"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <button class="icon-btn" aria-label="Refresh source">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"></path>
+                    <path d="M13.2 2.8v3.4H9.8"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <button
+                  class="icon-btn"
+                  data-state="hover"
+                  aria-label="Refresh source"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"></path>
+                    <path d="M13.2 2.8v3.4H9.8"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <button
+                  class="icon-btn"
+                  data-state="focus"
+                  aria-label="Refresh source"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"></path>
+                    <path d="M13.2 2.8v3.4H9.8"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample">
+                <button
+                  class="icon-btn"
+                  data-state="pressed"
+                  aria-label="Refresh source"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"></path>
+                    <path d="M13.2 2.8v3.4H9.8"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Selected</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample">
+                <button class="icon-btn" disabled aria-label="Refresh source">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"></path>
+                    <path d="M13.2 2.8v3.4H9.8"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Coarse</span>
+              <div class="sample">
+                <span class="target">
+                  <button class="icon-btn" aria-label="Refresh source">
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7"></path>
+                      <path d="M13.2 2.8v3.4H9.8"></path>
+                    </svg>
+                  </button>
+                  44px
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="usage" id="usage-icon-neutral" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>Media open, media arrows, source refresh.</dd>
+              <dt>Rule</dt>
+              <dd>
+                Hover turns the icon and border accent. It never turns white or
+                lifts.
+              </dd>
+              <dt>Target</dt>
+              <dd>40px fine pointer, 44px coarse pointer.</dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Danger icon button</h3>
+              <p class="component-sub">Post close, source remove, delete</p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-icon-danger"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <button class="icon-btn is-danger" aria-label="Close post">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-danger"
+                  data-state="hover"
+                  aria-label="Close post"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-danger"
+                  data-state="focus"
+                  aria-label="Close post"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Armed</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-danger"
+                  data-state="selected"
+                  aria-label="Confirm remove"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-danger"
+                  data-state="pressed"
+                  aria-label="Close post"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-danger"
+                  disabled
+                  aria-label="Close post"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Coarse</span>
+              <div class="sample">
+                <span class="target">
+                  <button class="icon-btn is-danger" aria-label="Close post">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                    >
+                      <path d="M6 6l12 12M18 6 6 18"></path>
+                    </svg>
+                  </button>
+                  44px
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="usage" id="usage-icon-danger" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>Post close, source remove, journal delete.</dd>
+              <dt>Default</dt>
+              <dd>Black fill, red border, red content.</dd>
+              <dt>Hover</dt>
+              <dd>Red fill, black content.</dd>
+              <dt>Armed</dt>
+              <dd>Accent border and fill, black content. Click activates.</dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Star toggle</h3>
+              <p class="component-sub">Card star, post star</p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-star"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Hidden</span>
+              <div class="sample muted">not rendered until hover/focus</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-star"
+                  aria-label="Save (F)"
+                  title="Save (F)"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-star"
+                  data-state="focus"
+                  aria-label="Save (F)"
+                  title="Save (F)"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Saved</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-star"
+                  data-state="saved"
+                  aria-label="Unsave (F)"
+                  title="Unsave (F)"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Saved hover</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-star"
+                  data-state="saved"
+                  aria-label="Unsave (F)"
+                  title="Unsave (F)"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Touch</span>
+              <div class="sample">
+                <button
+                  class="icon-btn is-star"
+                  aria-label="Save (F)"
+                  title="Save (F)"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Coarse</span>
+              <div class="sample">
+                <span class="target">
+                  <button
+                    class="icon-btn is-star"
+                    aria-label="Save (F)"
+                    title="Save (F)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="currentColor"
+                    >
+                      <path
+                        d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                      ></path>
+                    </svg>
+                  </button>
+                  44px
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="usage" id="usage-star" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>Card star and post header star.</dd>
+              <dt>Hidden</dt>
+              <dd>
+                Unsaved star appears on card hover or focus. Saved star is
+                always visible.
+              </dd>
+              <dt>Keybind</dt>
+              <dd>
+                <code>F</code> toggles the focused/hovered card or the open
+                post. Ignore when an input is focused.
+              </dd>
+              <dt>Tooltip</dt>
+              <dd><code>Save (F)</code> or <code>Unsave (F)</code>.</dd>
+              <dt>Touch</dt>
+              <dd>
+                Visible per card when the card is fully visible, using the
+                existing full-visibility rule.
+              </dd>
+            </dl>
+          </div>
+        </article>
+      </section>
+
+      <section class="group">
+        <h2>Inline and avatar edits</h2>
+        <p>
+          Inline edits are chrome-free and appear on parent hover/focus. Avatar
+          edits are circular white-icon buttons.
+        </p>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Inline edit</h3>
+              <p class="component-sub">Proxy username, source rename</p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-inline"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Hidden</span>
+              <div class="sample">
+                <span class="inline-demo"
+                  >Proxy
+                  <button
+                    class="inline-edit"
+                    aria-label="Edit display name"
+                    tabindex="-1"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Parent hover</span>
+              <div class="sample">
+                <span class="inline-demo" data-state="parent-hover"
+                  >Proxy
+                  <button class="inline-edit" aria-label="Edit display name">
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <span class="inline-demo" data-state="focus"
+                  >Proxy
+                  <button class="inline-edit" aria-label="Edit display name">
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Selected</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pending</span>
+              <div class="sample muted">—</div>
+            </div>
+          </div>
+          <div class="usage" id="usage-inline" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>
+                Proxy username and source rename. Not the source/profile photo
+                affordance.
+              </dd>
+              <dt>Rule</dt>
+              <dd>
+                No border, no fill, no circle. The pencil appears on parent
+                hover/focus-within and turns accent.
+              </dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Avatar edit</h3>
+              <p class="component-sub">Source avatar, profile photo</p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-avatar"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="states">
+            <div class="state">
+              <span class="state-label">Default</span>
+              <div class="sample">
+                <span class="avatar-demo"
+                  >RS<button
+                    class="avatar-edit"
+                    aria-label="Change source avatar"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Hover</span>
+              <div class="sample">
+                <span class="avatar-demo" data-state="hover"
+                  >RS<button
+                    class="avatar-edit"
+                    aria-label="Change source avatar"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Focus</span>
+              <div class="sample">
+                <span class="avatar-demo" data-state="focus"
+                  >RS<button
+                    class="avatar-edit"
+                    aria-label="Change source avatar"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Expanded</span>
+              <div class="sample">
+                <span class="avatar-demo" data-state="hover"
+                  >RS<button
+                    class="avatar-edit"
+                    aria-expanded="true"
+                    aria-label="Change source avatar"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"
+                      ></path>
+                    </svg></button
+                ></span>
+              </div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pressed</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Disabled</span>
+              <div class="sample muted">—</div>
+            </div>
+            <div class="state">
+              <span class="state-label">Pending</span>
+              <div class="sample muted">—</div>
+            </div>
+          </div>
+          <div class="usage" id="usage-avatar" hidden>
+            <dl>
+              <dt>Used by</dt>
+              <dd>Source avatar edit and profile photo edit.</dd>
+              <dt>Rule</dt>
+              <dd>
+                Circular white pencil button over the avatar. Hover/focus turns
+                the pencil and border accent.
+              </dd>
+            </dl>
+          </div>
+        </article>
+      </section>
+
+      <section class="group">
+        <h2>Card affordances</h2>
+        <p>
+          Journal is an indicator; the star is the action. Both live in a
+          top-right stack. The date stays top-left and the profile picture stays
+          bottom-left.
+        </p>
+
+        <article class="component">
+          <header class="component-head">
+            <div>
+              <h3>Journal badge and star stack</h3>
+              <p class="component-sub">
+                Journal collapses to an icon and expands on badge hover
+              </p>
+            </div>
+            <div class="component-meta">
+              <span class="badge">native</span>
+              <button
+                class="info"
+                type="button"
+                aria-label="Style usage"
+                aria-expanded="false"
+                aria-controls="usage-card-stack"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                >
+                  <circle cx="10" cy="10" r="7.4"></circle>
+                  <path d="M10 9v4.4"></path>
+                  <circle
+                    cx="10"
+                    cy="6.3"
+                    r=".9"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+          <div class="card-grid">
+            <div>
+              <div class="card-demo">
+                <span class="card-time">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M8 4.6V8l2.3 1.4"></path>
+                  </svg>
+                  1d
+                </span>
+                <div class="card-stack">
+                  <span
+                    class="journal"
+                    role="img"
+                    aria-label="Has journal entries"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M2.5 3.2h4.2c.7 0 1.3.6 1.3 1.3v8.1c0-.6-.6-1.1-1.3-1.1H2.5V3.2Z"
+                      ></path>
+                      <path
+                        d="M13.5 3.2H9.3c-.7 0-1.3.6-1.3 1.3v8.1c0-.6.6-1.1 1.3-1.1h4.2V3.2Z"
+                      ></path>
+                    </svg>
+                    <span>Journal</span>
+                  </span>
+                </div>
+              </div>
+              <p class="card-caption">
+                <strong>Journal only</strong>Icon at the top of the stack.
+              </p>
+            </div>
+
+            <div>
+              <div class="card-demo">
+                <span class="card-time">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M8 4.6V8l2.3 1.4"></path>
+                  </svg>
+                  1d
+                </span>
+                <div class="card-stack">
+                  <button
+                    class="icon-btn is-star"
+                    aria-label="Save (F)"
+                    title="Save (F)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="currentColor"
+                    >
+                      <path
+                        d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                      ></path>
+                    </svg>
+                  </button>
+                  <span
+                    class="journal"
+                    role="img"
+                    aria-label="Has journal entries"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M2.5 3.2h4.2c.7 0 1.3.6 1.3 1.3v8.1c0-.6-.6-1.1-1.3-1.1H2.5V3.2Z"
+                      ></path>
+                      <path
+                        d="M13.5 3.2H9.3c-.7 0-1.3.6-1.3 1.3v8.1c0-.6.6-1.1 1.3-1.1h4.2V3.2Z"
+                      ></path>
+                    </svg>
+                    <span>Journal</span>
+                  </span>
+                </div>
+              </div>
+              <p class="card-caption">
+                <strong>Hover, unsaved</strong>Star appears above Journal and
+                pushes it down.
+              </p>
+            </div>
+
+            <div>
+              <div class="card-demo">
+                <span class="card-time">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M8 4.6V8l2.3 1.4"></path>
+                  </svg>
+                  1d
+                </span>
+                <div class="card-stack">
+                  <button
+                    class="icon-btn is-star"
+                    data-state="saved"
+                    aria-label="Unsave (F)"
+                    title="Unsave (F)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="currentColor"
+                    >
+                      <path
+                        d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                      ></path>
+                    </svg>
+                  </button>
+                  <span
+                    class="journal"
+                    role="img"
+                    aria-label="Has journal entries"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M2.5 3.2h4.2c.7 0 1.3.6 1.3 1.3v8.1c0-.6-.6-1.1-1.3-1.1H2.5V3.2Z"
+                      ></path>
+                      <path
+                        d="M13.5 3.2H9.3c-.7 0-1.3.6-1.3 1.3v8.1c0-.6.6-1.1 1.3-1.1h4.2V3.2Z"
+                      ></path>
+                    </svg>
+                    <span>Journal</span>
+                  </span>
+                </div>
+              </div>
+              <p class="card-caption">
+                <strong>Saved</strong>Star stays on top; Journal stays below.
+              </p>
+            </div>
+
+            <div>
+              <div class="card-demo">
+                <span class="card-time">
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
+                    <circle cx="8" cy="8" r="6"></circle>
+                    <path d="M8 4.6V8l2.3 1.4"></path>
+                  </svg>
+                  1d
+                </span>
+                <div class="card-stack">
+                  <button
+                    class="icon-btn is-star"
+                    data-state="saved"
+                    aria-label="Unsave (F)"
+                    title="Unsave (F)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      fill="currentColor"
+                    >
+                      <path
+                        d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
+                      ></path>
+                    </svg>
+                  </button>
+                  <span
+                    class="journal is-expanded"
+                    role="img"
+                    aria-label="Has journal entries"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M2.5 3.2h4.2c.7 0 1.3.6 1.3 1.3v8.1c0-.6-.6-1.1-1.3-1.1H2.5V3.2Z"
+                      ></path>
+                      <path
+                        d="M13.5 3.2H9.3c-.7 0-1.3.6-1.3 1.3v8.1c0-.6.6-1.1 1.3-1.1h4.2V3.2Z"
+                      ></path>
+                    </svg>
+                    <span>Journal</span>
+                  </span>
+                </div>
+              </div>
+              <p class="card-caption">
+                <strong>Saved, Journal hover</strong>Journal expands leftward;
+                the stack stays right-aligned.
+              </p>
+            </div>
+          </div>
+          <div class="usage" id="usage-card-stack" hidden>
+            <dl>
+              <dt>Journal</dt>
+              <dd>
+                Indicator only. <code>role="img"</code> with an accessible name;
+                the text expansion is visual and does not open the post.
+              </dd>
+              <dt>Star</dt>
+              <dd>
+                Card hover/focus or saved; <code>F</code> toggles;
+                <code>tabindex="-1"</code> keeps the board’s one roving stop.
+              </dd>
+              <dt>Touch</dt>
+              <dd>
+                Star is visible per card when the card is fully visible, using
+                the existing full-visibility rule.
+              </dd>
+              <dt>Collision</dt>
+              <dd>
+                Date stays top-left; profile picture stays bottom-left; the
+                stack stays top-right.
+              </dd>
+            </dl>
+          </div>
+        </article>
+      </section>
+
+      <footer class="footer">
+        Last updated <time datetime="2026-11-30">30 Nov 2026</time> · Proposed
+        for 0.3.4 · <a href="./tokens.html">Token reference</a>
+      </footer>
+    </main>
+
+    <script>
+      for (const button of document.querySelectorAll(".info")) {
+        button.addEventListener("click", () => {
+          const panel = document.getElementById(
+            button.getAttribute("aria-controls"),
+          );
+          if (!panel) return;
+          const open = button.getAttribute("aria-expanded") === "true";
+          button.setAttribute("aria-expanded", String(!open));
+          panel.hidden = open;
+        });
+      }
+    </script>
+  </body>
+</html>
