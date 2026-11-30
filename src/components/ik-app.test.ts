@@ -1034,6 +1034,163 @@ describe("feed avatar persistence", () => {
     );
   });
 
+  it("keeps both cross-feed avatars when overlapping writes succeed", async () => {
+    const app = makeApp();
+    const oneCommitted = "data:image/webp;base64,one-committed";
+    const twoCommitted = "data:image/webp;base64,two-committed";
+    app.feeds = [
+      { ...feed(), id: "f1", customIcon: oneCommitted, avatarRevision: 1 },
+      {
+        ...feed(),
+        id: "f2",
+        title: "Second",
+        url: "https://example.com/second.xml",
+        customIcon: twoCommitted,
+        avatarRevision: 1,
+      },
+    ];
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f1", oneCommitted);
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f2", twoCommitted);
+
+    const saved: Feed[][] = [];
+    vi.mocked(saveFeeds).mockImplementation(async (feeds: Feed[]) => {
+      saved.push(feeds);
+    });
+
+    // f2 lands first; f1's snapshot must not revert it to the old value.
+    const two = app.setFeedAvatar({
+      id: "f2",
+      avatar: "data:image/webp;base64,two",
+      opId: 1,
+    });
+    const one = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,one",
+      opId: 1,
+    });
+    await Promise.all([two, one]);
+    await app.persistChain;
+
+    const last = saved.at(-1) ?? [];
+    expect(last.find((feed) => feed.id === "f2")?.customIcon).toBe(
+      "data:image/webp;base64,two",
+    );
+    expect(app.feeds.find((feed) => feed.id === "f2")?.customIcon).toBe(
+      "data:image/webp;base64,two",
+    );
+  });
+
+  it("does not let a sibling write restore a reset avatar", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    const secondCommitted = "data:image/webp;base64,second-committed";
+    app.feeds = [
+      { ...feed(), id: "f1", customIcon: committed, avatarRevision: 1 },
+      {
+        ...feed(),
+        id: "f2",
+        title: "Second",
+        url: "https://example.com/second.xml",
+        customIcon: secondCommitted,
+        avatarRevision: 1,
+      },
+    ];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      resetFeedIcon: (id: string) => Promise<void>;
+      refreshFeedWithResult: (
+        feed: Feed,
+        options?: { awaitIcon?: boolean },
+      ) => Promise<{ feed: Feed; discoveredIcon?: string }>;
+    };
+    internal.committedIcons.set("f1", committed);
+    internal.committedIcons.set("f2", secondCommitted);
+    internal.refreshFeedWithResult = async () => ({
+      feed: app.feeds[0]!,
+      discoveredIcon: "https://example.com/icon.png",
+    });
+
+    const saved: Feed[][] = [];
+    let releaseReset: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      saved.push(feeds);
+      if (releaseReset === undefined) {
+        return new Promise<void>((resolve) => {
+          releaseReset = resolve;
+        });
+      }
+      return Promise.resolve();
+    });
+
+    const reset = internal.resetFeedIcon("f1");
+    await vi.waitFor(() => expect(releaseReset).toBeDefined());
+    const two = app.setFeedAvatar({
+      id: "f2",
+      avatar: "data:image/webp;base64,two",
+      opId: 1,
+    });
+    releaseReset?.();
+    await reset;
+    await two;
+    await app.persistChain;
+
+    const last = saved.at(-1) ?? [];
+    expect(last.find((feed) => feed.id === "f1")?.customIcon).toBeUndefined();
+    expect(
+      app.feeds.find((feed) => feed.id === "f1")?.customIcon,
+    ).toBeUndefined();
+  });
+
+  it("restores the avatar when a failed reset loses the icon race", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    app.feeds = [{ ...feed(), customIcon: committed, avatarRevision: 1 }];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      resetFeedIcon: (id: string) => Promise<void>;
+      refreshFeedWithResult: (
+        feed: Feed,
+        options?: { awaitIcon?: boolean },
+      ) => Promise<{ feed: Feed; discoveredIcon?: string }>;
+    };
+    internal.committedIcons.set("f1", committed);
+    internal.refreshFeedWithResult = async () => ({
+      feed: app.feeds[0]!,
+      discoveredIcon: "https://example.com/icon.png",
+    });
+
+    let rejectReset: ((error: Error) => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectReset = reject;
+        }),
+    );
+
+    const reset = internal.resetFeedIcon("f1");
+    await vi.waitFor(() => expect(rejectReset).toBeDefined());
+
+    // A concurrent refresh wins the icon fields while the reset write is open.
+    app.feeds = app.feeds.map((feed) =>
+      feed.id === "f1"
+        ? { ...feed, icon: "https://example.com/new.png", iconVersion: 99 }
+        : feed,
+    );
+    rejectReset?.(new Error("disk"));
+    await reset;
+
+    expect(app.feeds[0]?.customIcon).toBe(committed);
+    expect(app.feeds[0]?.icon).toBe("https://example.com/new.png");
+  });
+
   it("keeps the last successful write after a later failure", async () => {
     const app = makeApp();
     app.feeds = [feed()];

@@ -1100,14 +1100,22 @@ export class IkApp extends IkElement {
     return { token, baseline: effective };
   }
 
-  /** Queue one full save after the last avatar transaction settles. */
-  private endAvatarTransaction(id: string, token: symbol): void {
+  /**
+   * Finish a transaction inside its save slot, before the next slot takes its
+   * snapshot. Queue one full save after the last transaction settles.
+   */
+  private finishAvatarTransaction(id: string, token: symbol): void {
     if (this.pendingAvatarFeeds.get(id)?.token === token) {
       this.pendingAvatarFeeds.delete(id);
     }
     if (this.pendingAvatarFeeds.size > 0 || !this.feedSaveDeferred) return;
     this.feedSaveDeferred = false;
     void this.persistState();
+  }
+
+  /** Safety net for paths that never reached a feed write. */
+  private endAvatarTransaction(id: string, token: symbol): void {
+    this.finishAvatarTransaction(id, token);
   }
 
   /**
@@ -1131,7 +1139,14 @@ export class IkApp extends IkElement {
       }
       const pending = this.pendingAvatarFeeds.get(feed.id);
       if (!pending) return feed;
-      return withCustomIcon(feed, pending.baseline);
+      // The latest landed value, not the oldest pre-window baseline: a
+      // sibling may have committed while this feed was still pending.
+      return withCustomIcon(
+        feed,
+        this.committedIcons.has(feed.id)
+          ? this.committedIcons.get(feed.id)
+          : pending.baseline,
+      );
     });
   }
 
@@ -1214,7 +1229,13 @@ export class IkApp extends IkElement {
   private persistFeeds(
     announceFailure = true,
     rollback?: () => void,
-    owner?: { id: string; feed: Feed; instance: number },
+    owner?: {
+      id: string;
+      feed: Feed;
+      instance: number;
+      token: symbol;
+      commit: () => void;
+    },
   ): Promise<void> {
     const write = this.persistChain.then(async () => {
       try {
@@ -1222,7 +1243,15 @@ export class IkApp extends IkElement {
       } catch (error) {
         // Roll back before the next queued save reads state.
         rollback?.();
+        if (owner) this.finishAvatarTransaction(owner.id, owner.token);
         throw error;
+      }
+      if (owner) {
+        // A removed or re-added source must not commit this instance.
+        if ((this.feedInstances.get(owner.id) ?? 0) === owner.instance) {
+          owner.commit();
+        }
+        this.finishAvatarTransaction(owner.id, owner.token);
       }
     });
     this.persistChain = write.catch(() => undefined);
@@ -1774,11 +1803,16 @@ export class IkApp extends IkElement {
       await this.persistFeeds(
         false,
         rollback,
-        ownedFeed ? { id: detail.id, feed: ownedFeed, instance } : undefined,
+        ownedFeed
+          ? {
+              id: detail.id,
+              feed: ownedFeed,
+              instance,
+              token: transaction.token,
+              commit: () => this.committedIcons.set(detail.id, written),
+            }
+          : undefined,
       );
-      // A successful write is the committed value even if a newer operation
-      // has started; a later failure rolls back to it.
-      if (isCurrent()) this.committedIcons.set(detail.id, written);
       const handled = detail.settle?.({ ok: true }) ?? false;
       if (!handled && isLatest() && isCurrent()) {
         this.announce(
@@ -1878,20 +1912,23 @@ export class IkApp extends IkElement {
       if (!isCurrent()) return;
       this.feeds = this.feeds.map((item) => {
         if (item.id !== id) return item;
-        if (
-          item.icon !== discoveredIcon ||
-          item.iconVersion !== ICON_RULES_VERSION ||
-          item.customIcon ||
-          item.avatarRevision !== appliedRevision
-        ) {
+        // A newer avatar or reset wins completely.
+        if (item.customIcon || item.avatarRevision !== appliedRevision) {
           return item;
         }
+        // A newer refresh may have taken the icon fields; the failed reset
+        // must still restore the user's avatar.
+        const iconIsOurs =
+          item.icon === discoveredIcon &&
+          item.iconVersion === ICON_RULES_VERSION;
         return withCustomIcon(
-          {
-            ...item,
-            icon: current.icon,
-            iconVersion: current.iconVersion,
-          },
+          iconIsOurs
+            ? {
+                ...item,
+                icon: current.icon,
+                iconVersion: current.iconVersion,
+              }
+            : item,
           current.customIcon,
         );
       });
@@ -1905,9 +1942,10 @@ export class IkApp extends IkElement {
         id,
         feed: next,
         instance,
+        token: transaction.token,
+        commit: () => this.committedIcons.set(id, undefined),
       });
       if (isCurrent()) {
-        this.committedIcons.set(id, undefined);
         this.announce("status", `${feed.title} icon refreshed.`);
       }
     } catch {
