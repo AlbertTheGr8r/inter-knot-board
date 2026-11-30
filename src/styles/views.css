@@ -875,6 +875,9 @@
   }
 
   .ik-source-card__name-edit {
+    width: var(--ik-target);
+    height: var(--ik-target);
+    margin: -10px -10px -10px 0;
     opacity: 1;
     visibility: visible;
     pointer-events: auto;

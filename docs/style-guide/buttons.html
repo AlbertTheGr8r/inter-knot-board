@@ -617,8 +617,8 @@
       .inline-edit {
         display: grid;
         place-items: center;
-        width: 28px;
-        height: 28px;
+        width: 24px;
+        height: 24px;
         padding: 0;
         border: 0;
         border-radius: 50%;
@@ -631,8 +631,8 @@
       }
 
       .inline-edit svg {
-        width: 15px;
-        height: 15px;
+        width: 18px;
+        height: 18px;
       }
 
       .inline-demo:hover .inline-edit,
@@ -673,8 +673,8 @@
         bottom: -6px;
         display: grid;
         place-items: center;
-        width: 34px;
-        height: 34px;
+        width: 30px;
+        height: 30px;
         padding: 0;
         border: 1px solid var(--ik-line-strong);
         border-radius: 50%;
@@ -685,8 +685,8 @@
       }
 
       .avatar-edit svg {
-        width: 15px;
-        height: 15px;
+        width: 18px;
+        height: 18px;
       }
 
       .avatar-demo:hover .avatar-edit,
@@ -805,14 +805,16 @@
             )
             border-box;
         color: #fff;
-        font-size: 9px;
+        font-size: 10px;
         font-weight: 900;
         letter-spacing: 0.1em;
         line-height: 1;
         text-transform: uppercase;
         white-space: nowrap;
+        max-width: 30px;
+        overflow: hidden;
         transition:
-          width 0.16s ease,
+          max-width 0.16s ease,
           padding 0.16s ease,
           border-radius 0.16s ease;
       }
@@ -826,16 +828,19 @@
       .journal span {
         display: none;
         margin-left: 6px;
-        -webkit-text-stroke: 0.5px var(--ik-journal-text-stroke);
+        -webkit-text-stroke: 0.7px var(--ik-journal-text-stroke);
       }
 
-      .journal:hover {
+      .journal:hover,
+      .journal.is-expanded {
         width: auto;
+        max-width: 200px;
         padding: 0 10px 0 8px;
         border-radius: 999px;
       }
 
-      .journal:hover span {
+      .journal:hover span,
+      .journal.is-expanded span {
         display: inline;
       }
 
@@ -1715,8 +1720,9 @@
               <dd>Red fill, black content.</dd>
               <dt>Armed</dt>
               <dd>
-                Accent border and fill, black content. Click activates. Used by
-                confirmation flows; close and remove show default and hover.
+                Accent border and fill, black content. Reserved for a future
+                confirmation state; current close and remove use default and
+                hover.
               </dd>
             </dl>
           </div>
@@ -2444,6 +2450,8 @@
               <dd>
                 Indicator only. <code>role="img"</code> with an accessible name;
                 the text expansion is visual and does not open the post.
+                White-on-blue is a deliberate brand exception to AA contrast;
+                the label keeps its #035DFF outline.
               </dd>
               <dt>Star</dt>
               <dd>

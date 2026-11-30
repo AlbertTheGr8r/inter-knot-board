@@ -278,8 +278,10 @@ ik-card:has(.ik-card__open:focus-visible) {
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
+  max-width: 30px;
+  overflow: hidden;
   transition:
-    width 0.16s ease,
+    max-width 0.16s ease,
     padding 0.16s ease,
     border-radius 0.16s ease;
 }
@@ -293,11 +295,12 @@ ik-card:has(.ik-card__open:focus-visible) {
 .ik-card__journal span {
   display: none;
   margin-left: 6px;
-  -webkit-text-stroke: 0.5px var(--ik-journal-text-stroke);
+  -webkit-text-stroke: 0.7px var(--ik-journal-text-stroke);
 }
 
 .ik-card__journal:hover {
   width: auto;
+  max-width: 200px;
   padding: 0 10px 0 8px;
   border-radius: 999px;
 }

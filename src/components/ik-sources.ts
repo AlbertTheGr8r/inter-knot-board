@@ -18,7 +18,7 @@ import { feedHost } from "../lib/feed/url";
 import { relativeTime } from "../lib/format";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { penIcon, refreshIcon } from "../ui/icons";
+import { closeIcon, penIcon, refreshIcon } from "../ui/icons";
 
 export interface SourceSummary {
   id: string;
@@ -458,7 +458,7 @@ export class IkSources extends IkElement {
                     ?disabled=${busy}
                     @click=${() => this.askRemove(feed.id)}
                   >
-                    ×
+                    ${closeIcon}
                   </button>
                 `
           }

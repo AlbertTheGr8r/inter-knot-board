@@ -3220,6 +3220,9 @@ test("#56 card star and journal affordances", async ({ page }) => {
   );
   await closePost(page);
 
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
   await page.mouse.move(0, 0);
   const journal = secondCard.locator(".ik-card__journal");
   await expect(journal).toBeVisible();

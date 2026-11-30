@@ -417,7 +417,7 @@ ui-dialog-close {
 
 .ik-post__media-arrow:hover,
 .ik-post__scroll-arrow:hover {
-  border-color: rgba(241, 216, 10, 0.45);
+  border-color: var(--ik-accent);
   color: var(--ik-accent);
 }
 
@@ -480,7 +480,7 @@ ui-dialog-close {
 }
 
 .ik-post__media-open:hover {
-  border-color: #3a3a3a;
+  border-color: var(--ik-accent);
   background: #111;
   color: var(--ik-accent);
 }
