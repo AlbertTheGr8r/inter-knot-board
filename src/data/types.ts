@@ -79,6 +79,8 @@ export interface Feed {
   id: string;
   url: string;
   title: string;
+  /** Local display name chosen by the reader; falls back to title. */
+  customTitle?: string;
   siteUrl?: string;
   color: string;
   /** Validated icon discovered from the feed or its site. */

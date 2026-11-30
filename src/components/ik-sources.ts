@@ -9,6 +9,11 @@ import {
 import { probeCorsOverride, type CorsProbe } from "../lib/cors-probe";
 import { parseOpml, type OpmlResult } from "../lib/feed/opml";
 import { needsIconRefresh } from "../lib/feed/icon";
+import {
+  FEED_TITLE_MAX,
+  feedDisplayTitle,
+  normalizeFeedTitle,
+} from "../lib/feed/title";
 import { feedHost } from "../lib/feed/url";
 import { relativeTime } from "../lib/format";
 import { avatar } from "../ui/avatar";
@@ -44,6 +49,10 @@ export class IkSources extends IkElement {
     avatarStatus: { state: true },
     avatarError: { state: true },
     avatarBusy: { state: true },
+    titleEditId: { state: true },
+    titleDraft: { state: true },
+    titleError: { state: true },
+    titleBusy: { state: true },
     corsProbe: { state: true },
   };
 
@@ -62,10 +71,15 @@ export class IkSources extends IkElement {
   avatarStatus = "";
   avatarError = "";
   avatarBusy = false;
+  titleEditId: string | null = null;
+  titleDraft = "";
+  titleError = "";
+  titleBusy = false;
   corsProbe: CorsProbe = "unknown";
 
-  /** Invalidates in-flight work when the editor changes or closes. */
+  /** Invalidate in-flight work when an editor changes or closes. */
   private avatarOp = 0;
+  private titleOp = 0;
 
   render(): TemplateResult {
     const failed = this.feeds.filter((feed) => feed.lastError);
@@ -316,7 +330,7 @@ export class IkSources extends IkElement {
         <button
           class="ik-source-card__avatar"
           type="button"
-          aria-label=${`Change avatar for ${feed.title}`}
+          aria-label=${`Change avatar for ${feedDisplayTitle(feed)}`}
           aria-expanded=${this.avatarEditId === feed.id ? "true" : "false"}
           aria-controls=${
             this.avatarEditId === feed.id
@@ -327,7 +341,7 @@ export class IkSources extends IkElement {
           @click=${() => this.toggleAvatar(feed.id)}
         >
           ${avatar({
-            name: feed.title,
+            name: feedDisplayTitle(feed),
             color: feed.color,
             src: feed.customIcon ?? feed.icon,
             className: "ik-avatar--source",
@@ -340,11 +354,11 @@ export class IkSources extends IkElement {
         <button
           class="ik-source-card__open"
           type="button"
-          aria-label=${`Open the board filtered to ${feed.title}`}
+          aria-label=${`Open the board filtered to ${feedDisplayTitle(feed)}`}
           @click=${() => this.openSource(feed.id)}
         >
           <span class="ik-source-card__body">
-            <strong>${feed.title}</strong>
+            <strong>${feedDisplayTitle(feed)}</strong>
             <span class="ik-source-card__url"
               >${feedHost(feed.siteUrl ?? feed.url)}</span
             >
@@ -385,7 +399,7 @@ export class IkSources extends IkElement {
                   <span
                     class="ik-source-card__confirm"
                     role="group"
-                    aria-label=${`Remove ${feed.title}?`}
+                    aria-label=${`Remove ${feedDisplayTitle(feed)}?`}
                   >
                     <button
                       class="ik-source-card__action ik-source-card__action--label ik-source-card__action--danger"
@@ -406,9 +420,26 @@ export class IkSources extends IkElement {
                 `
               : html`
                   <button
+                    class="ik-source-card__action"
+                    type="button"
+                    aria-label=${`Rename ${feedDisplayTitle(feed)}`}
+                    title="Rename source"
+                    aria-expanded=${this.titleEditId === feed.id ? "true" : "false"}
+                    aria-controls=${
+                      this.titleEditId === feed.id
+                        ? `ik-source-title-${feed.id}`
+                        : nothing
+                    }
+                    data-rename-feed=${feed.id}
+                    ?disabled=${busy}
+                    @click=${() => this.toggleTitleEditor(feed)}
+                  >
+                    ${penIcon}
+                  </button>
+                  <button
                     class=${`ik-source-card__action${busy ? " is-busy" : ""}`}
                     type="button"
-                    aria-label=${`Refresh ${feed.title}`}
+                    aria-label=${`Refresh ${feedDisplayTitle(feed)}`}
                     title=${busy ? "Refreshing…" : "Refresh feed"}
                     ?disabled=${busy}
                     @click=${() => this.refreshFeed(feed.id)}
@@ -418,7 +449,7 @@ export class IkSources extends IkElement {
                   <button
                     class="ik-source-card__action ik-source-card__action--remove"
                     type="button"
-                    aria-label=${`Remove ${feed.title}`}
+                    aria-label=${`Remove ${feedDisplayTitle(feed)}`}
                     title="Remove feed"
                     data-ask-remove=${feed.id}
                     ?disabled=${busy}
@@ -434,6 +465,7 @@ export class IkSources extends IkElement {
             ? this.renderAvatarEditor(feed)
             : nothing
         }
+        ${this.titleEditId === feed.id ? this.renderTitleEditor(feed) : nothing}
       </li>
     `;
   }
@@ -449,7 +481,7 @@ export class IkSources extends IkElement {
         class="ik-source-avatar"
         id=${`ik-source-avatar-${feed.id}`}
         role="group"
-        aria-label=${`Avatar for ${feed.title}`}
+        aria-label=${`Avatar for ${feedDisplayTitle(feed)}`}
         aria-busy=${this.avatarBusy ? "true" : "false"}
         aria-describedby=${
           this.avatarError ? `ik-avatar-error-${feed.id}` : nothing
@@ -457,7 +489,7 @@ export class IkSources extends IkElement {
       >
         <div class="ik-source-avatar__preview">
           ${avatar({
-            name: feed.title,
+            name: feedDisplayTitle(feed),
             color: feed.color,
             src: sourceIcon,
             className: "ik-avatar--lg",
@@ -549,12 +581,178 @@ export class IkSources extends IkElement {
     `;
   }
 
+  private renderTitleEditor(feed: Feed): TemplateResult {
+    const inputId = `ik-title-input-${feed.id}`;
+    return html`
+      <form
+        class="ik-source-title"
+        id=${`ik-source-title-${feed.id}`}
+        @submit=${(event: Event) => this.saveTitle(event, feed)}
+      >
+        <label class="ik-source-title__label" for=${inputId}
+          >Display name</label
+        >
+        <div class="ik-source-title__row">
+          <input
+            class="ik-source-title__input"
+            id=${inputId}
+            type="text"
+            .value=${this.titleDraft}
+            maxlength=${FEED_TITLE_MAX}
+            placeholder=${feed.title}
+            ?disabled=${this.titleBusy}
+            @input=${this.onTitleInput}
+          />
+          <button
+            class="ik-source-title__button"
+            type="submit"
+            ?disabled=${this.titleBusy}
+          >
+            Save
+          </button>
+          <button
+            class="ik-source-title__button"
+            type="button"
+            ?disabled=${this.titleBusy}
+            @click=${this.closeTitleEditor}
+          >
+            Cancel
+          </button>
+          ${
+            feed.customTitle
+              ? html`
+                  <button
+                    class="ik-source-title__button"
+                    type="button"
+                    data-clear-title
+                    ?disabled=${this.titleBusy}
+                    @click=${() => this.submitTitle(feed, null)}
+                  >
+                    Use feed title
+                  </button>
+                `
+              : nothing
+          }
+        </div>
+        <p class="ik-source-title__hint">
+          Shown in Sources and on the board. Feed title:
+          <strong>${feed.title}</strong>.
+        </p>
+        ${
+          this.titleError
+            ? html`<p class="ik-source-title__error" role="alert">
+                ${this.titleError}
+              </p>`
+            : nothing
+        }
+      </form>
+    `;
+  }
+
+  private toggleTitleEditor(feed: Feed): void {
+    if (this.titleEditId === feed.id) {
+      this.closeTitleEditor();
+      return;
+    }
+
+    this.avatarOp += 1;
+    this.avatarEditId = null;
+    this.avatarUrl = "";
+    this.avatarStatus = "";
+    this.avatarError = "";
+    this.avatarBusy = false;
+    this.titleEditId = feed.id;
+    this.titleDraft = feed.customTitle ?? "";
+    this.titleError = "";
+    this.titleBusy = false;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLInputElement>(
+        `#ik-title-input-${feed.id}`,
+      )?.focus();
+    });
+  }
+
+  private closeTitleEditor = (): void => {
+    const id = this.titleEditId;
+    this.titleOp += 1;
+    this.titleEditId = null;
+    this.titleDraft = "";
+    this.titleError = "";
+    this.titleBusy = false;
+    if (!id) return;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLButtonElement>(
+        `[data-rename-feed="${id}"]`,
+      )?.focus();
+    });
+  };
+
+  private onTitleInput = (event: Event): void => {
+    this.titleDraft = (event.target as HTMLInputElement).value;
+    this.titleError = "";
+  };
+
+  private saveTitle(event: Event, feed: Feed): void {
+    event.preventDefault();
+    this.submitTitle(feed, normalizeFeedTitle(this.titleDraft) || null);
+  }
+
+  private submitTitle(feed: Feed, title: string | null): void {
+    if (this.titleBusy) return;
+    const opId = ++this.titleOp;
+    this.titleBusy = true;
+    this.titleError = "";
+    this.dispatchEvent(
+      new CustomEvent<{
+        id: string;
+        title: string | null;
+        settle: (result: { ok: boolean; error?: string }) => boolean;
+      }>("ik-rename-feed", {
+        detail: {
+          id: feed.id,
+          title,
+          settle: (result) => this.settleTitle(opId, result),
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private settleTitle(
+    opId: number,
+    result: { ok: boolean; error?: string },
+  ): boolean {
+    if (opId !== this.titleOp) return false;
+    this.titleBusy = false;
+    if (result.ok) {
+      this.titleError = "";
+      this.closeTitleEditor();
+      return true;
+    }
+
+    this.titleError = result.error ?? "The source name could not be saved.";
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLInputElement>(
+        `#ik-title-input-${this.titleEditId}`,
+      )?.focus();
+    });
+    return true;
+  }
+
   private toggleAvatar(id: string): void {
     if (this.avatarEditId === id) {
       this.closeAvatarEditor();
       return;
     }
 
+    if (this.titleEditId) {
+      this.titleOp += 1;
+      this.titleEditId = null;
+      this.titleDraft = "";
+      this.titleError = "";
+      this.titleBusy = false;
+    }
     this.avatarOp += 1;
     this.avatarEditId = id;
     this.avatarUrl = "";

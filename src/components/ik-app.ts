@@ -11,6 +11,7 @@ import { normalizeFeed } from "../lib/feed/normalize";
 import { ICON_RULES_VERSION, discoverFeedIcon } from "../lib/feed/icon";
 import type { OpmlResult } from "../lib/feed/opml";
 import { parseFeed } from "../lib/feed/parse";
+import { feedDisplayTitle, normalizeFeedTitle } from "../lib/feed/title";
 import type { ParsedFeed } from "../lib/feed/parse-types";
 import {
   isFeedStale,
@@ -110,10 +111,23 @@ interface FeedAvatarUpdate {
   settle?: (result: { ok: boolean; error?: string }) => boolean;
 }
 
+interface FeedRenameUpdate {
+  id: string;
+  title: string | null;
+  settle?: (result: { ok: boolean; error?: string }) => boolean;
+}
+
 function withCustomIcon(feed: Feed, customIcon: string | undefined): Feed {
   const next = { ...feed };
   if (customIcon) next.customIcon = customIcon;
   else delete next.customIcon;
+  return next;
+}
+
+function withCustomTitle(feed: Feed, customTitle: string | undefined): Feed {
+  const next = { ...feed };
+  if (customTitle) next.customTitle = customTitle;
+  else delete next.customTitle;
   return next;
 }
 
@@ -326,6 +340,7 @@ export class IkApp extends IkElement {
               @ik-remove-failed=${this.onRemoveFailed}
               @ik-open-source=${this.onOpenSource}
               @ik-set-feed-avatar=${this.onSetFeedAvatar}
+              @ik-rename-feed=${this.onRenameFeed}
               @ik-reset-feed-icon=${this.onResetFeedIcon}
               @ik-announce=${this.onAnnounce}
             ></ik-sources>
@@ -709,7 +724,7 @@ export class IkApp extends IkElement {
     for (const feed of this.feeds) {
       sources.set(feed.id, {
         id: feed.id,
-        title: feed.title,
+        title: feedDisplayTitle(feed),
         color: feed.color,
         unread: 0,
         total: 0,
@@ -742,8 +757,9 @@ export class IkApp extends IkElement {
 
   private get filterLabel(): string {
     if (this.sourceFilter) {
+      const feed = this.feeds.find((item) => item.id === this.sourceFilter);
       return (
-        this.feeds.find((feed) => feed.id === this.sourceFilter)?.title ??
+        (feed ? feedDisplayTitle(feed) : undefined) ??
         this.articles.find((article) => article.feedId === this.sourceFilter)
           ?.feedTitle ??
         "Source"
@@ -1428,6 +1444,8 @@ export class IkApp extends IkElement {
         duplicates += 1;
         continue;
       }
+      // The outline text is the reader's curated name; keep it across refresh.
+      feed.customTitle = normalizeFeedTitle(seed.title) || undefined;
       existing.add(feed.url);
       imported.push(feed);
     }
@@ -1486,10 +1504,10 @@ export class IkApp extends IkElement {
       if (updated.lastError) {
         this.announce(
           "alert",
-          `${feed.title} could not refresh: ${updated.lastError.message}`,
+          `${feedDisplayTitle(feed)} could not refresh: ${updated.lastError.message}`,
         );
       } else {
-        this.announce("status", `${feed.title} updated.`);
+        this.announce("status", `${feedDisplayTitle(feed)} updated.`);
       }
     });
   };
@@ -1576,41 +1594,39 @@ export class IkApp extends IkElement {
         throw new FeedError("empty", "The feed returned no posts.");
       }
 
+      // The feed may have been removed or renamed while the request was in
+      // flight; use the current record for the display name.
+      const live = this.feeds.find((item) => item.id === feed.id);
+      if (!live) return { feed };
+
+      const parsedTitle =
+        parsed.title && parsed.title !== "Untitled feed"
+          ? parsed.title
+          : live.title;
+      const displayTitle = feedDisplayTitle({ ...live, title: parsedTitle });
       const articles = normalizeFeed(
         parsed,
-        {
-          ...feed,
-          title:
-            parsed.title && parsed.title !== "Untitled feed"
-              ? parsed.title
-              : feed.title,
-        },
+        { ...live, title: displayTitle },
         response.fetchedAt,
       );
       if (articles.length === 0) {
         throw new FeedError("empty", "The feed returned no readable posts.");
       }
 
-      // The feed may have been removed or edited while the request was in
-      // flight; merge into the current record so a newer avatar choice wins.
-      const live = this.feeds.find((item) => item.id === feed.id);
-      if (!live) return { feed };
-
-      this.cache = {
-        ...this.cache,
-        [feed.id]: mergeArticles(
-          this.cache[feed.id] ?? [],
-          articles,
-          this.retainedIds(),
-        ),
-      };
+      const merged = mergeArticles(
+        this.cache[feed.id] ?? [],
+        articles,
+        this.retainedIds(),
+      ).map((article) =>
+        article.feedTitle === displayTitle
+          ? article
+          : { ...article, feedTitle: displayTitle },
+      );
+      this.cache = { ...this.cache, [feed.id]: merged };
 
       const nextFeed: Feed = {
         ...live,
-        title:
-          parsed.title && parsed.title !== "Untitled feed"
-            ? parsed.title
-            : live.title,
+        title: parsedTitle,
         siteUrl: parsed.siteUrl ?? live.siteUrl,
         lastFetchedAt: response.fetchedAt,
         lastCheckedAt: response.fetchedAt,
@@ -1836,6 +1852,83 @@ export class IkApp extends IkElement {
     }
   }
 
+  private onRenameFeed = (event: CustomEvent<FeedRenameUpdate>): void => {
+    void this.renameFeed(event.detail);
+  };
+
+  private async renameFeed(detail: FeedRenameUpdate): Promise<void> {
+    if (!detail?.id) {
+      detail?.settle?.({
+        ok: false,
+        error: "The source could not be renamed.",
+      });
+      return;
+    }
+
+    const feed = this.feeds.find((item) => item.id === detail.id);
+    if (!feed) {
+      detail.settle?.({ ok: false, error: "That source no longer exists." });
+      return;
+    }
+
+    const customTitle = normalizeFeedTitle(detail.title) || undefined;
+    if ((feed.customTitle ?? undefined) === customTitle) {
+      detail.settle?.({ ok: true });
+      return;
+    }
+
+    const previousTitle = feed.customTitle;
+    const previousCache = this.cache[feed.id];
+    const nextFeed = withCustomTitle(feed, customTitle);
+    const displayTitle = feedDisplayTitle(nextFeed);
+    this.feeds = this.feeds.map((item) =>
+      item.id === feed.id ? nextFeed : item,
+    );
+    this.applyFeedTitleToCache(feed.id, displayTitle);
+
+    try {
+      await this.persistState();
+      detail.settle?.({ ok: true });
+      this.announce(
+        "status",
+        customTitle ? "Source renamed." : "Source name reset.",
+      );
+    } catch (error) {
+      this.feeds = this.feeds.map((item) =>
+        item.id === feed.id ? withCustomTitle(item, previousTitle) : item,
+      );
+      const cache = { ...this.cache };
+      if (previousCache) cache[feed.id] = previousCache;
+      else delete cache[feed.id];
+      this.cache = cache;
+      this.syncArticlesFromState();
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The source name could not be saved.";
+      detail.settle?.({ ok: false, error: message });
+    }
+  }
+
+  private applyFeedTitleToCache(feedId: string, title: string): void {
+    const cached = this.cache[feedId];
+    if (cached) {
+      this.cache = {
+        ...this.cache,
+        [feedId]: cached.map((article) =>
+          article.feedTitle === title
+            ? article
+            : { ...article, feedTitle: title },
+        ),
+      };
+    }
+    this.articles = this.articles.map((article) =>
+      article.feedId === feedId && article.feedTitle !== title
+        ? { ...article, feedTitle: title }
+        : article,
+    );
+  }
+
   private onResetFeedIcon = (event: CustomEvent<string>): void => {
     void this.resetFeedIcon(event.detail);
   };
@@ -1856,7 +1949,7 @@ export class IkApp extends IkElement {
     const instance = this.feedInstances.get(id) ?? 0;
     const isCurrent = (): boolean =>
       (this.feedInstances.get(id) ?? 0) === instance;
-    this.announce("status", `Refreshing ${feed.title} icon…`);
+    this.announce("status", `Refreshing ${feedDisplayTitle(feed)} icon…`);
 
     const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
       feed,
@@ -1866,7 +1959,7 @@ export class IkApp extends IkElement {
     if (updated.lastError) {
       this.announce(
         "alert",
-        `${feed.title} icon could not refresh: ${updated.lastError.message}`,
+        `${feedDisplayTitle(feed)} icon could not refresh: ${updated.lastError.message}`,
       );
       return;
     }
@@ -1874,7 +1967,10 @@ export class IkApp extends IkElement {
     // The feed may have been removed or edited while discovery was running.
     const current = this.feeds.find((item) => item.id === id);
     if (!current) {
-      this.announce("status", `${feed.title} icon refresh cancelled.`);
+      this.announce(
+        "status",
+        `${feedDisplayTitle(feed)} icon refresh cancelled.`,
+      );
       return;
     }
 
@@ -1885,7 +1981,7 @@ export class IkApp extends IkElement {
     ) {
       this.announce(
         "status",
-        `${feed.title} icon reset was skipped because the avatar changed.`,
+        `${feedDisplayTitle(feed)} icon reset was skipped because the avatar changed.`,
       );
       return;
     }
@@ -1893,7 +1989,7 @@ export class IkApp extends IkElement {
     if (!discoveredIcon) {
       this.announce(
         "status",
-        `${feed.title} has no usable feed icon; the current avatar was kept.`,
+        `${feedDisplayTitle(feed)} has no usable feed icon; the current avatar was kept.`,
       );
       return;
     }
@@ -1949,10 +2045,13 @@ export class IkApp extends IkElement {
         commit: () => this.committedIcons.set(id, undefined),
       });
       if (isCurrent()) {
-        this.announce("status", `${feed.title} icon refreshed.`);
+        this.announce("status", `${feedDisplayTitle(feed)} icon refreshed.`);
       }
     } catch {
-      this.announce("alert", `${feed.title} icon could not be saved.`);
+      this.announce(
+        "alert",
+        `${feedDisplayTitle(feed)} icon could not be saved.`,
+      );
     } finally {
       this.endAvatarTransaction(id, transaction.token);
     }

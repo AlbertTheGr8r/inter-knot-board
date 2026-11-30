@@ -2860,3 +2860,35 @@ test("validates a profile photo URL", async ({ page }) => {
     page.locator(".ik-proxy__head .ik-avatar__image"),
   ).toHaveAttribute("src", /^data:image\/webp/);
 });
+
+test("#47 keeps a custom feed name across reload", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.locator("[data-rename-feed]").first().click();
+
+  const input = page.locator(".ik-source-title__input");
+  await expect(input).toBeFocused();
+  await input.fill("My source");
+  await page
+    .locator(".ik-source-title__row")
+    .getByRole("button", { name: "Save" })
+    .click();
+
+  await expect(page.locator(".ik-source-card__body strong").first()).toHaveText(
+    "My source",
+  );
+  await expect(page.locator(".ik-live--status")).toContainText(
+    "Source renamed.",
+  );
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await page.locator(".ik-card").first().click();
+  await expect(page.locator(".ik-post__meta strong")).toHaveText("My source");
+  await closePost(page);
+
+  await page.reload();
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card__body strong").first()).toHaveText(
+    "My source",
+  );
+});

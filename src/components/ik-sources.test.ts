@@ -185,3 +185,94 @@ describe("IkSources announcements", () => {
     sources.remove();
   });
 });
+
+describe("IkSources display names", () => {
+  const mount = async (feeds: Feed[]): Promise<IkSources> => {
+    const sources = new IkSources();
+    sources.feeds = feeds;
+    document.body.append(sources);
+    await sources.updateComplete;
+    return sources;
+  };
+
+  const openEditor = async (sources: IkSources): Promise<HTMLInputElement> => {
+    sources
+      .querySelector<HTMLButtonElement>('[data-rename-feed="f1"]')
+      ?.click();
+    await sources.updateComplete;
+    return sources.querySelector<HTMLInputElement>("#ik-title-input-f1")!;
+  };
+
+  const collect = (sources: IkSources): Array<Record<string, unknown>> => {
+    const details: Array<Record<string, unknown>> = [];
+    sources.addEventListener("ik-rename-feed", (event) => {
+      details.push((event as CustomEvent<Record<string, unknown>>).detail);
+    });
+    return details;
+  };
+
+  const submit = (sources: IkSources): void => {
+    sources
+      .querySelector("form.ik-source-title")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  };
+
+  it("dispatches a trimmed name and closes on success", async () => {
+    const sources = await mount([feed()]);
+    const details = collect(sources);
+    const input = await openEditor(sources);
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+
+    input.value = "  My   source  ";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    submit(sources);
+
+    expect(details).toHaveLength(1);
+    expect(details[0]).toMatchObject({ id: "f1", title: "My source" });
+    (details[0]!.settle as (result: { ok: boolean }) => boolean)({
+      ok: true,
+    });
+    await sources.updateComplete;
+
+    expect(sources.querySelector("#ik-title-input-f1")).toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        sources.querySelector('[data-rename-feed="f1"]'),
+      ),
+    );
+    sources.remove();
+  });
+
+  it("clears the custom name", async () => {
+    const sources = await mount([{ ...feed(), customTitle: "Mine" }]);
+    const details = collect(sources);
+    await openEditor(sources);
+
+    sources.querySelector<HTMLButtonElement>("[data-clear-title]")?.click();
+
+    expect(details).toHaveLength(1);
+    expect(details[0]).toMatchObject({ id: "f1", title: null });
+    sources.remove();
+  });
+
+  it("keeps the editor open and shows an error when saving fails", async () => {
+    const sources = await mount([feed()]);
+    const details = collect(sources);
+    await openEditor(sources);
+    submit(sources);
+
+    (
+      details[0]!.settle as (result: { ok: boolean; error?: string }) => boolean
+    )({
+      ok: false,
+      error: "disk",
+    });
+    await sources.updateComplete;
+
+    expect(
+      sources.querySelector(".ik-source-title__error")?.textContent,
+    ).toContain("disk");
+    expect(sources.querySelector("#ik-title-input-f1")).not.toBeNull();
+    sources.remove();
+  });
+});
