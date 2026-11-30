@@ -195,7 +195,42 @@ export interface PreparedRemoteAvatar {
   height: number;
 }
 
-type FetchAvatarResult = File | "fallback";
+type FetchAvatarResult = File | "fallback" | "too-large";
+
+/** Read at most `limit` bytes, cancelling the stream as soon as it is exceeded. */
+export async function readCappedBody(
+  body: ReadableStream<Uint8Array> | null,
+  limit = AVATAR_MAX_INPUT_BYTES,
+): Promise<Uint8Array | "too-large" | null> {
+  if (!body) return null;
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        return "too-large";
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
 
 async function fetchAvatarFile(url: string): Promise<FetchAvatarResult> {
   const controller = new AbortController();
@@ -209,19 +244,34 @@ async function fetchAvatarFile(url: string): Promise<FetchAvatarResult> {
       signal: controller.signal,
     });
     // A host can serve the image while failing the CORS fetch; probe instead.
-    if (!response.ok) return "fallback";
-
-    const blob = await response.blob();
-    if (
-      blob.size <= 0 ||
-      blob.size > AVATAR_MAX_INPUT_BYTES ||
-      !blob.type.startsWith("image/") ||
-      !SUPPORTED_TYPES.has(blob.type)
-    ) {
+    if (!response.ok) {
+      await response.body?.cancel();
       return "fallback";
     }
 
-    return new File([blob], "avatar", { type: blob.type });
+    const length = Number(response.headers.get("content-length"));
+    if (Number.isFinite(length) && length > AVATAR_MAX_INPUT_BYTES) {
+      await response.body?.cancel();
+      return "too-large";
+    }
+
+    const contentType = response.headers
+      .get("content-type")
+      ?.split(";")[0]
+      .trim()
+      .toLowerCase();
+    if (!contentType || !SUPPORTED_TYPES.has(contentType)) {
+      await response.body?.cancel();
+      return "fallback";
+    }
+
+    const bytes = await readCappedBody(response.body);
+    if (bytes === "too-large") return bytes;
+    if (!bytes || bytes.byteLength === 0) return "fallback";
+
+    return new File([bytes as unknown as BlobPart], "avatar", {
+      type: contentType,
+    });
   } catch {
     // CORS, network, or timeout; validate with one image load instead.
     return "fallback";
@@ -240,6 +290,7 @@ export async function prepareRemoteAvatar(
   size = 256,
 ): Promise<PreparedRemoteAvatar | null> {
   const fetched = await fetchAvatarFile(url);
+  if (fetched === "too-large") return null;
 
   if (fetched !== "fallback") {
     try {

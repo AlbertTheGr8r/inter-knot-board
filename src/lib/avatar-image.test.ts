@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { avatarUrlError, normalizeAvatarUrl } from "./avatar-image";
+import {
+  avatarUrlError,
+  normalizeAvatarUrl,
+  readCappedBody,
+} from "./avatar-image";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,5 +40,33 @@ describe("avatar URLs", () => {
   it("reports empty and malformed values", () => {
     expect(avatarUrlError("")).toBe("Enter an image URL.");
     expect(avatarUrlError("not a url")).toBe("Enter a valid image URL.");
+  });
+});
+
+describe("avatar body limits", () => {
+  it("aborts a streamed body over the limit", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(6));
+        controller.enqueue(new Uint8Array(6));
+        controller.close();
+      },
+    });
+
+    await expect(readCappedBody(stream, 8)).resolves.toBe("too-large");
+  });
+
+  it("returns bytes under the limit", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2, 3]));
+        controller.enqueue(new Uint8Array([4, 5, 6]));
+        controller.close();
+      },
+    });
+
+    const body = await readCappedBody(stream, 8);
+    expect(body).toBeInstanceOf(Uint8Array);
+    expect(Array.from(body as Uint8Array)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
