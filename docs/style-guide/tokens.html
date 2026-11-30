@@ -604,11 +604,159 @@
       </section>
 
       <section class="group">
-        <h2>0.3.4 additions</h2>
+        <h2>Post reader and shadows</h2>
         <p>
-          Proposed button, danger, journal, and target tokens. These are not in
-          <code>tokens.css</code> yet; they land with the component migration.
+          Reader-specific sizes and the two elevation shadows. These are current
+          tokens, not 0.3.4 additions.
         </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Value</th>
+                <th>Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>--ik-post-font</code></td>
+                <td>Barlow</td>
+                <td>Reader text</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-title-size</code></td>
+                <td>25px</td>
+                <td>Post title</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-title-weight</code></td>
+                <td>800</td>
+                <td>Post title</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-title-tracking</code></td>
+                <td>0.1em</td>
+                <td>Post title</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-title-leading</code></td>
+                <td>1.2</td>
+                <td>Post title</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-body-size</code></td>
+                <td>24px</td>
+                <td>Post body</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-body-weight</code></td>
+                <td>800</td>
+                <td>Post body</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-body-tracking</code></td>
+                <td>0.104em</td>
+                <td>Post body</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-body-leading</code></td>
+                <td>1.167</td>
+                <td>Post body</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-meta-size</code></td>
+                <td>16px</td>
+                <td>Post metadata</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-meta-tracking</code></td>
+                <td>0.09em</td>
+                <td>Post metadata</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-comment-size</code></td>
+                <td>25px</td>
+                <td>Rail comments</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-comment-tracking</code></td>
+                <td>0.04em</td>
+                <td>Rail comments</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-comment-leading</code></td>
+                <td>1.02</td>
+                <td>Rail comments</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-header-size</code></td>
+                <td>31px</td>
+                <td>Post header</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-header-tracking</code></td>
+                <td>0.07em</td>
+                <td>Post header</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-date-size</code></td>
+                <td>19px</td>
+                <td>Post date</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-button-size</code></td>
+                <td>20px</td>
+                <td>Action pills</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-button-tracking</code></td>
+                <td>0.17em</td>
+                <td>Action pills</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-button-height</code></td>
+                <td>57px</td>
+                <td>Action pills</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-pad</code></td>
+                <td>14px</td>
+                <td>Reader padding</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-gap</code></td>
+                <td>14px</td>
+                <td>Reader gap</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-rail-avatar</code></td>
+                <td>56px</td>
+                <td>Rail avatar</td>
+              </tr>
+              <tr>
+                <td><code>--ik-post-rail-rule</code></td>
+                <td>3px</td>
+                <td>Rail divider</td>
+              </tr>
+              <tr>
+                <td><code>--ik-shadow-card</code></td>
+                <td>inset + drop shadow</td>
+                <td>Cards</td>
+              </tr>
+              <tr>
+                <td><code>--ik-shadow-pop</code></td>
+                <td>popover shadow</td>
+                <td>Dialogs and menus</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>0.3.4 additions</h2>
+        <p>Shipped in <code>tokens.css</code> with the component migration.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -686,9 +834,25 @@
               <tr>
                 <td>
                   <span class="tag is-new">new</span>
+                  <code>--ik-danger-fill-hover</code>
+                </td>
+                <td>#ff4a2b</td>
+                <td>Danger hover fill</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="tag is-new">new</span>
+                  <code>--ik-danger-content-hover</code>
+                </td>
+                <td>#0b0b0c</td>
+                <td>Danger hover content</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="tag is-new">new</span>
                   <code>--ik-journal-top</code>
                 </td>
-                <td>#9be6ff</td>
+                <td>#237a9e</td>
                 <td>Journal gradient start</td>
               </tr>
               <tr>
@@ -696,8 +860,31 @@
                   <span class="tag is-new">new</span>
                   <code>--ik-journal-bottom</code>
                 </td>
-                <td>#3e9bc4</td>
+                <td>#0f4f68</td>
                 <td>Journal gradient end</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="tag is-new">new</span>
+                  <code>--ik-dot-image</code>
+                </td>
+                <td>two radial gradients</td>
+                <td>Pill and tab dotted fill</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="tag is-new">new</span> <code>--ik-dot-size</code>
+                </td>
+                <td>6px 6px</td>
+                <td>Dotted fill scale</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="tag is-new">new</span>
+                  <code>--ik-dot-position</code>
+                </td>
+                <td>0 0, 3px 3px</td>
+                <td>Dotted fill offset</td>
               </tr>
               <tr>
                 <td>

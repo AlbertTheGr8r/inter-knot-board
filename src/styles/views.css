@@ -488,25 +488,41 @@
 }
 
 .ik-source-card__open {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: flex-start;
-  min-width: 0;
-  padding: 14px 38px 14px 0;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
   border: 0;
+  border-radius: 10px;
   background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
   cursor: pointer;
 }
 
+.ik-source-card__open:focus-visible {
+  outline: 2px solid var(--ik-accent);
+  outline-offset: -2px;
+}
+
 .ik-source-card__body {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  padding: 14px 38px 14px 0;
+}
+
+.ik-source-card__title-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ik-source-card__title-row strong {
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .ik-source-card__body strong {
@@ -552,10 +568,10 @@
 }
 
 .ik-source-card__name-edit {
-  position: absolute;
-  top: 14px;
-  right: 2px;
+  position: relative;
+  z-index: 2;
   display: grid;
+  flex: 0 0 24px;
   place-items: center;
   width: 24px;
   height: 24px;
@@ -856,36 +872,35 @@
 @media (pointer: coarse) {
   .ik-source-card__avatar-pencil {
     opacity: 1;
-    transform: none;
+  }
+
+  .ik-source-card__name-edit {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .ik-source-card__avatar {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--ik-target);
+    min-height: var(--ik-target);
   }
 
   .ik-source-avatar__button {
-    min-height: 44px;
+    min-height: var(--ik-target);
   }
 
   .ik-source-avatar__url input {
-    min-height: 44px;
+    min-height: var(--ik-target);
   }
 
   .ik-source-card__action {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--ik-target);
+    min-height: var(--ik-target);
   }
 }
 
 .ik-source-avatar__hint {
   color: var(--ik-dim);
-}
-
-.ik-source-card__action--remove:hover:not(:disabled) {
-  border-color: rgba(255, 74, 43, 0.3);
-  background: rgba(255, 74, 43, 0.08);
-  color: var(--ik-red-bright);
 }
 
 .ik-view__action--danger {
@@ -913,10 +928,6 @@
 
   .ik-source-import {
     align-items: flex-start;
-  }
-
-  .ik-source-card__open {
-    padding-inline: 0 6px;
   }
 
   .ik-source-card__avatar {

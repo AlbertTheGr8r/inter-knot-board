@@ -294,6 +294,7 @@ export class IkPostDialog extends IkElement {
             type="button"
             aria-pressed=${this.saved ? "true" : "false"}
             aria-label=${this.saved ? "Unsave post (F)" : "Save post (F)"}
+            aria-keyshortcuts="F"
             title=${this.saved ? "Unsave post (F)" : "Save post (F)"}
             @click=${this.toggleSave}
           >

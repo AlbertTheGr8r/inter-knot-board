@@ -80,6 +80,7 @@ export class IkCard extends IkElement {
               type="button"
               aria-pressed=${article.starred ? "true" : "false"}
               aria-label=${article.starred ? "Unsave (F)" : "Save (F)"}
+              aria-keyshortcuts="F"
               title=${article.starred ? "Unsave (F)" : "Save (F)"}
               data-saved=${article.starred ? "true" : "false"}
               data-star-visible=${this.starVisible ? "true" : "false"}
@@ -128,6 +129,7 @@ export class IkCard extends IkElement {
           type="button"
           tabindex=${this.tabIndex}
           aria-haspopup="dialog"
+          aria-keyshortcuts="F"
           aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
             article.publishedAt,
           )}.`}

@@ -350,7 +350,7 @@ export class IkBoard extends IkElement {
   private syncStarObserver(): void {
     this.starObserver?.disconnect();
     this.starObserver = new IntersectionObserver(this.onStarIntersection, {
-      threshold: [0, 0.5, 0.8, 0.98, 1],
+      threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.98, 1],
       rootMargin: "-84px 0px -40px 0px",
     });
     for (const card of this.querySelectorAll("ik-card")) {

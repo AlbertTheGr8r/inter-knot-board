@@ -35,8 +35,8 @@
         --ik-danger-content: var(--ik-red-bright);
         --ik-danger-fill-hover: var(--ik-red-bright);
         --ik-danger-content-hover: var(--ik-accent-ink);
-        --ik-journal-top: #9be6ff;
-        --ik-journal-bottom: #3e9bc4;
+        --ik-journal-top: #237a9e;
+        --ik-journal-bottom: #0f4f68;
         --ik-target: 44px;
         --ik-font-ui: "Barlow", "Inter", system-ui, sans-serif;
         --ik-font-display: "Anton", "Arial Narrow", sans-serif;
@@ -770,6 +770,12 @@
       .card-stack .icon-btn svg {
         width: 16px;
         height: 16px;
+      }
+
+      .card-stack .star-slot {
+        width: 34px;
+        height: 34px;
+        visibility: hidden;
       }
 
       .journal {
@@ -1694,7 +1700,10 @@
               <dt>Hover</dt>
               <dd>Red fill, black content.</dd>
               <dt>Armed</dt>
-              <dd>Accent border and fill, black content. Click activates.</dd>
+              <dd>
+                Accent border and fill, black content. Click activates. Used by
+                confirmation flows; close and remove show default and hover.
+              </dd>
             </dl>
           </div>
         </article>
@@ -1884,8 +1893,8 @@
               <dd><code>Save (F)</code> or <code>Unsave (F)</code>.</dd>
               <dt>Touch</dt>
               <dd>
-                Visible per card when the card is fully visible, using the
-                existing full-visibility rule.
+                Visible per card when at least 80% of the card is visible, or
+                80% of the reading area for cards taller than the screen.
               </dd>
             </dl>
           </div>
@@ -2465,8 +2474,8 @@
               </dd>
               <dt>Touch</dt>
               <dd>
-                Star is visible per card when the card is fully visible, using
-                the existing full-visibility rule.
+                Star is visible per card when at least 80% of the card is
+                visible, or 80% of the reading area for taller cards.
               </dd>
               <dt>Collision</dt>
               <dd>

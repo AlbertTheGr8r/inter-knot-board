@@ -199,7 +199,7 @@ ik-card:has(.ik-card__open:focus-visible) {
 }
 
 .ik-card__star {
-  display: none;
+  display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
@@ -208,17 +208,23 @@ ik-card:has(.ik-card__open:focus-visible) {
   border-radius: 50%;
   background: rgba(8, 8, 9, 0.88);
   color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
   cursor: pointer;
   transition:
     color 0.15s ease,
     border-color 0.15s ease,
-    background 0.15s ease;
+    background 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .ik-card:hover .ik-card__star,
 .ik-card:focus-within .ik-card__star,
 .ik-card__star[data-saved="true"] {
-  display: grid;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .ik-card__star:hover {
@@ -234,6 +240,10 @@ ik-card:has(.ik-card__open:focus-visible) {
 .ik-card__star svg {
   width: 17px;
   height: 17px;
+}
+
+.ik-card__star[data-saved="true"] {
+  border-color: var(--ik-accent);
 }
 
 .ik-card__star[data-saved="true"] svg path {
@@ -286,12 +296,14 @@ ik-card:has(.ik-card__open:focus-visible) {
 
 @media (pointer: coarse) {
   .ik-card__star {
-    width: 44px;
-    height: 44px;
+    width: var(--ik-target);
+    height: var(--ik-target);
   }
 
   .ik-card__star[data-star-visible="true"] {
-    display: grid;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
   }
 }
 
@@ -347,31 +359,32 @@ ik-card:has(.ik-card__open:focus-visible) {
 .ik-board-foot__button {
   min-width: 190px;
   padding: 13px 22px;
-  border: 1px solid rgba(241, 216, 10, 0.45);
+  border: 2px solid var(--ik-button-border);
   border-radius: 999px;
-  background: rgba(241, 216, 10, 0.1);
-  color: var(--ik-accent);
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  color: var(--ik-button-content);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
   transition:
-    background 0.15s ease,
+    background-color 0.15s ease,
     border-color 0.15s ease,
     color 0.15s ease;
 }
 
 .ik-board-foot__button:hover:not(:disabled) {
-  border-color: var(--ik-accent);
-  background: var(--ik-accent);
-  color: var(--ik-accent-ink);
+  border-color: var(--ik-button-border-hover);
+  background-color: var(--ik-button-fill-hover);
+  color: var(--ik-accent);
 }
 
 .ik-board-foot__button:disabled {
-  border-color: var(--ik-line);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--ik-dim);
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -659,11 +672,14 @@ ik-app.is-syncing .ik-board {
 
 .ik-empty__button {
   margin-top: 18px;
-  padding: 10px 16px;
-  border: 1px solid rgba(241, 216, 10, 0.32);
-  border-radius: 8px;
-  background: rgba(241, 216, 10, 0.06);
-  color: var(--ik-accent);
+  padding: 10px 18px;
+  border: 2px solid var(--ik-button-border);
+  border-radius: 999px;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  color: var(--ik-button-content);
   font: inherit;
   font-size: 12px;
   font-weight: 800;
@@ -671,12 +687,14 @@ ik-app.is-syncing .ik-board {
   cursor: pointer;
   transition:
     border-color 0.15s ease,
-    background 0.15s ease;
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .ik-empty__button:hover {
-  border-color: var(--ik-accent);
-  background: rgba(241, 216, 10, 0.12);
+  border-color: var(--ik-button-border-hover);
+  background-color: var(--ik-button-fill-hover);
+  color: var(--ik-accent);
 }
 
 .ik-filter__journal {
