@@ -12,10 +12,9 @@ import { defaultProfile, profileInitials, type Profile } from "../lib/profile";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import {
-  chevronDownIcon,
-  chevronUpIcon,
   clockIcon,
   closeIcon,
+  externalIcon,
   heartIcon,
   infoIcon,
   lockIcon,
@@ -38,6 +37,12 @@ type Rail = "comments" | "journal";
 
 let operationSeq = 0;
 const nextOperationId = (): string => `journal-${++operationSeq}`;
+
+const PANE_SELECTORS = [
+  ".ik-post__media-scroll",
+  ".ik-post__content-scroll",
+  ".ik-post__rail-scroll",
+] as const;
 
 function relativeLabel(iso: string): string {
   const relative = relativeTime(iso);
@@ -68,6 +73,10 @@ export class IkPostDialog extends IkElement {
     journalDeleteError: { state: true },
     mediaCanScrollUp: { state: true },
     mediaCanScrollDown: { state: true },
+    contentCanScrollUp: { state: true },
+    contentCanScrollDown: { state: true },
+    railCanScrollUp: { state: true },
+    railCanScrollDown: { state: true },
     contentOverflow: { state: true },
   };
 
@@ -95,12 +104,16 @@ export class IkPostDialog extends IkElement {
   } | null = null;
   mediaCanScrollUp = false;
   mediaCanScrollDown = false;
+  contentCanScrollUp = false;
+  contentCanScrollDown = false;
+  railCanScrollUp = false;
+  railCanScrollDown = false;
   /** null until the clamped content has been measured. */
   contentOverflow: boolean | null = null;
 
   private dialogEl: DialogElement | null = null;
-  private mediaObserver?: ResizeObserver;
-  private mediaFrame = 0;
+  private paneObserver?: ResizeObserver;
+  private paneFrame = 0;
   private clampFrame = 0;
 
   connectedCallback(): void {
@@ -110,10 +123,10 @@ export class IkPostDialog extends IkElement {
 
   disconnectedCallback(): void {
     window.removeEventListener("resize", this.onResize);
-    this.mediaObserver?.disconnect();
-    this.mediaObserver = undefined;
-    if (this.mediaFrame) cancelAnimationFrame(this.mediaFrame);
-    this.mediaFrame = 0;
+    this.paneObserver?.disconnect();
+    this.paneObserver = undefined;
+    if (this.paneFrame) cancelAnimationFrame(this.paneFrame);
+    this.paneFrame = 0;
     if (this.clampFrame) cancelAnimationFrame(this.clampFrame);
     this.clampFrame = 0;
     this.dialogEl?.removeEventListener("openchange", this.onDialogChange);
@@ -144,7 +157,7 @@ export class IkPostDialog extends IkElement {
     ].some((key) => changed.has(key));
 
     if (layoutChanged) {
-      this.scheduleMediaState();
+      this.schedulePaneState();
       if (this.contentOverflow !== null) this.contentOverflow = null;
     }
 
@@ -188,7 +201,7 @@ export class IkPostDialog extends IkElement {
     }
 
     void this.dialogEl?.api?.open();
-    this.resetMediaScroll();
+    this.resetPaneScrolls();
   }
 
   render(): TemplateResult {
@@ -299,6 +312,8 @@ export class IkPostDialog extends IkElement {
 
   private renderMedia(article: Article): TemplateResult {
     const hasImage = Boolean(article.image) && !this.imageFailed;
+    const canOpenImage =
+      hasImage && Boolean(article.image) && !article.image!.startsWith("data:");
 
     return html`
       <figure class="ik-post__figure">
@@ -309,7 +324,7 @@ export class IkPostDialog extends IkElement {
                   class="ik-post__media-scroll"
                   tabindex="0"
                   aria-label="Post image. Scroll for more."
-                  @scroll=${this.onMediaScroll}
+                  @scroll=${this.onPaneScroll}
                 >
                   <img
                     class="ik-post__image"
@@ -323,23 +338,39 @@ export class IkPostDialog extends IkElement {
                   />
                 </div>
                 <button
-                  class="ik-post__media-arrow is-up"
+                  class="ik-post__media-arrow ik-post__scroll-arrow is-up"
                   type="button"
                   aria-label="Scroll image up"
                   ?hidden=${!this.mediaCanScrollUp}
-                  @click=${() => this.scrollMedia(-1)}
+                  @click=${() => this.scrollPane("media", -1)}
                 >
-                  ${chevronUpIcon}
+                  ${triangleUpIcon}
                 </button>
                 <button
-                  class="ik-post__media-arrow is-down"
+                  class="ik-post__media-arrow ik-post__scroll-arrow is-down"
                   type="button"
                   aria-label="Scroll image down"
                   ?hidden=${!this.mediaCanScrollDown}
-                  @click=${() => this.scrollMedia(1)}
+                  @click=${() => this.scrollPane("media", 1)}
                 >
-                  ${chevronDownIcon}
+                  ${triangleDownIcon}
                 </button>
+                ${
+                  canOpenImage
+                    ? html`
+                        <a
+                          class="ik-post__media-open"
+                          href=${article.image}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Open image in a new tab"
+                          title="Open image in a new tab"
+                        >
+                          ${externalIcon}
+                        </a>
+                      `
+                    : nothing
+                }
               `
             : html`<ik-poster .article=${article}></ik-poster>`
         }
@@ -359,115 +390,155 @@ export class IkPostDialog extends IkElement {
     showJournal: boolean,
   ): TemplateResult {
     return html`
-      <div class=${`ik-post__content-scroll${clamped ? " is-collapsed" : ""}`}>
-        <ui-dialog-title as-child>
-          <h2 class="ik-post__title">
-            <span class="ik-tag">[${article.tag}]</span>
-            ${article.title}
-          </h2>
-        </ui-dialog-title>
+      <div class="ik-post__content-pane">
+        <div
+          class=${`ik-post__content-scroll${clamped ? " is-collapsed" : ""}`}
+          tabindex="0"
+          role="region"
+          aria-label="Post content. Scroll for more."
+          @scroll=${this.onPaneScroll}
+        >
+          <ui-dialog-title as-child>
+            <h2 class="ik-post__title">
+              <span class="ik-tag">[${article.tag}]</span>
+              ${article.title}
+            </h2>
+          </ui-dialog-title>
 
-        <p class="ik-post__meta">
-          <strong>${article.feedTitle}</strong>
-          <span>·</span> ${article.minutes} min read
-        </p>
+          <p class="ik-post__meta">
+            <strong>${article.feedTitle}</strong>
+            <span>·</span> ${article.minutes} min read
+          </p>
 
-        <div class=${`ik-post__clamp${clamped ? " is-clamped" : ""}`}>
-          <div class=${`ik-post__content${clamped ? " is-clamped" : ""}`}>
+          <div class=${`ik-post__clamp${clamped ? " is-clamped" : ""}`}>
+            <div class=${`ik-post__content${clamped ? " is-clamped" : ""}`}>
+              ${
+                article.contentHtml
+                  ? unsafeHTML(article.contentHtml)
+                  : article.content
+                      .filter((paragraph) => paragraph.trim().length > 0)
+                      .map((paragraph) => html`<p>${paragraph}</p>`)
+              }
+            </div>
+
             ${
-              article.contentHtml
-                ? unsafeHTML(article.contentHtml)
-                : article.content
-                    .filter((paragraph) => paragraph.trim().length > 0)
-                    .map((paragraph) => html`<p>${paragraph}</p>`)
+              showExpand
+                ? html`
+                    <button
+                      class="ik-post__expand"
+                      type="button"
+                      @click=${this.toggleExpanded}
+                    >
+                      ${this.expanded ? triangleUpIcon : triangleDownIcon}
+                      <span>${this.expanded ? "Collapse" : "Expand"}</span>
+                    </button>
+                  `
+                : nothing
             }
           </div>
 
           ${
-            showExpand
+            article.quoted
               ? html`
-                  <button
-                    class="ik-post__expand"
-                    type="button"
-                    @click=${this.toggleExpanded}
-                  >
-                    ${this.expanded ? triangleUpIcon : triangleDownIcon}
-                    <span>${this.expanded ? "Collapse" : "Expand"}</span>
-                  </button>
+                  <blockquote class="ik-quote">
+                    <div class="ik-quote__head">
+                      <span class="ik-quote__label"
+                        >▸ ${article.quoted.feedTitle}</span
+                      >
+                      <span class="ik-tag">[${article.quoted.tag}]</span>
+                    </div>
+                    <strong>${article.quoted.title}</strong>
+                    <p>${article.quoted.excerpt}</p>
+                  </blockquote>
                 `
               : nothing
           }
-        </div>
 
-        ${
-          article.quoted
-            ? html`
-                <blockquote class="ik-quote">
-                  <div class="ik-quote__head">
-                    <span class="ik-quote__label"
-                      >▸ ${article.quoted.feedTitle}</span
+          <div class="ik-post__tags">
+            <span class="ik-chip">#${article.tag.toLowerCase()}</span>
+            <span class="ik-chip"
+              >#${article.feedTitle
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "")}</span
+            >
+            ${
+              article.picked
+                ? html`<span class="ik-chip ik-chip--blue">starred</span>`
+                : nothing
+            }
+          </div>
+
+          <div class="ik-post__content-actions">
+            ${
+              article.link
+                ? html`
+                    <a
+                      class="ik-post__original"
+                      href=${article.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                    <span class="ik-tag">[${article.quoted.tag}]</span>
-                  </div>
-                  <strong>${article.quoted.title}</strong>
-                  <p>${article.quoted.excerpt}</p>
-                </blockquote>
-              `
-            : nothing
-        }
-
-        <div class="ik-post__tags">
-          <span class="ik-chip">#${article.tag.toLowerCase()}</span>
-          <span class="ik-chip"
-            >#${article.feedTitle
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-|-$/g, "")}</span
-          >
-          ${
-            article.picked
-              ? html`<span class="ik-chip ik-chip--blue">starred</span>`
-              : nothing
-          }
-        </div>
-
-        <div class="ik-post__content-actions">
-          ${
-            article.link
-              ? html`
-                  <a
-                    class="ik-post__original"
-                    href=${article.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Open original
-                  </a>
-                `
-              : html`
-                  <span
-                    class="ik-post__original is-disabled"
-                    title="This post has no original link"
-                  >
-                    Open original
-                  </span>
-                `
-          }
-          ${
-            showJournal
-              ? html`
-                  <button
-                    class="ik-post__journal"
-                    type="button"
-                    @click=${this.openJournal}
-                  >
-                    Write to Journal
-                  </button>
-                `
-              : nothing
-          }
+                      Open original
+                    </a>
+                  `
+                : html`
+                    <span
+                      class="ik-post__original is-disabled"
+                      title="This post has no original link"
+                    >
+                      Open original
+                    </span>
+                  `
+            }
+            ${
+              showJournal
+                ? html`
+                    <button
+                      class="ik-post__journal"
+                      type="button"
+                      @click=${this.openJournal}
+                    >
+                      Write to Journal
+                    </button>
+                  `
+                : nothing
+            }
+          </div>
+          ${this.renderScrollControls(
+            "content",
+            this.contentCanScrollUp,
+            this.contentCanScrollDown,
+          )}
         </div>
       </div>
+    `;
+  }
+
+  private renderScrollControls(
+    pane: "content" | "rail",
+    canScrollUp: boolean,
+    canScrollDown: boolean,
+  ): TemplateResult {
+    return html`
+      <button
+        class="ik-post__scroll-arrow is-up"
+        type="button"
+        aria-label=${`Scroll ${pane} up`}
+        ?hidden=${!canScrollUp}
+        @click=${() => this.scrollPane(pane, -1)}
+      >
+        ${triangleUpIcon}
+      </button>
+      <button
+        class="ik-post__scroll-arrow is-down"
+        type="button"
+        aria-label=${`Scroll ${pane} down`}
+        ?hidden=${!canScrollDown}
+        @click=${() => this.scrollPane(pane, 1)}
+      >
+        ${triangleDownIcon}
+      </button>
     `;
   }
 
@@ -533,12 +604,25 @@ export class IkPostDialog extends IkElement {
             : nothing
         }
 
-        <div class="ik-post__rail-scroll">
-          ${
-            rail === "journal"
-              ? this.renderJournalEntries(entries)
-              : this.renderComments(comments, entries)
-          }
+        <div class="ik-post__rail-pane">
+          <div
+            class="ik-post__rail-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Comments and journal. Scroll for more."
+            @scroll=${this.onPaneScroll}
+          >
+            ${
+              rail === "journal"
+                ? this.renderJournalEntries(entries)
+                : this.renderComments(comments, entries)
+            }
+          </div>
+          ${this.renderScrollControls(
+            "rail",
+            this.railCanScrollUp,
+            this.railCanScrollDown,
+          )}
         </div>
 
         ${
@@ -794,6 +878,11 @@ export class IkPostDialog extends IkElement {
 
   private setRail(rail: Rail): void {
     this.rail = rail;
+    void this.updateComplete.then(() => {
+      const scroller = this.querySelector<HTMLElement>(".ik-post__rail-scroll");
+      if (scroller) scroller.scrollTop = 0;
+      this.schedulePaneState();
+    });
   }
 
   private openJournal = (): void => {
@@ -802,7 +891,7 @@ export class IkPostDialog extends IkElement {
     this.discardConfirm = false;
     void this.updateComplete.then(() => {
       this.querySelector<HTMLTextAreaElement>("#ik-journal-entry")?.focus();
-      this.scheduleMediaState();
+      this.schedulePaneState();
     });
   };
 
@@ -954,35 +1043,37 @@ export class IkPostDialog extends IkElement {
 
   private onImageError = (): void => {
     this.imageFailed = true;
-    this.scheduleMediaState();
+    this.schedulePaneState();
   };
 
   private onImageLoad = (): void => {
-    this.scheduleMediaState();
+    this.schedulePaneState();
   };
 
-  private onMediaScroll = (): void => {
-    this.syncMediaState();
+  private onPaneScroll = (): void => {
+    this.syncPaneState();
   };
 
   private onResize = (): void => {
-    this.scheduleMediaState();
+    this.schedulePaneState();
     this.contentOverflow = null;
     this.scheduleClampState();
   };
 
-  private resetMediaScroll(): void {
-    const scroller = this.querySelector<HTMLElement>(".ik-post__media-scroll");
-    if (scroller) scroller.scrollTop = 0;
-    this.scheduleMediaState();
+  private resetPaneScrolls(): void {
+    for (const selector of PANE_SELECTORS) {
+      const scroller = this.querySelector<HTMLElement>(selector);
+      if (scroller) scroller.scrollTop = 0;
+    }
+    this.schedulePaneState();
   }
 
-  private scheduleMediaState(): void {
-    if (this.mediaFrame) cancelAnimationFrame(this.mediaFrame);
-    this.mediaFrame = requestAnimationFrame(() => {
-      this.mediaFrame = 0;
-      this.observeMedia();
-      this.syncMediaState();
+  private schedulePaneState(): void {
+    if (this.paneFrame) cancelAnimationFrame(this.paneFrame);
+    this.paneFrame = requestAnimationFrame(() => {
+      this.paneFrame = 0;
+      this.observePanes();
+      this.syncPaneState();
     });
   }
 
@@ -1004,36 +1095,99 @@ export class IkPostDialog extends IkElement {
     if (this.contentOverflow !== overflows) this.contentOverflow = overflows;
   }
 
-  private observeMedia(): void {
-    this.mediaObserver?.disconnect();
-    const scroller = this.querySelector<HTMLElement>(".ik-post__media-scroll");
-    if (!scroller || typeof ResizeObserver === "undefined") return;
-    this.mediaObserver = new ResizeObserver(() => this.syncMediaState());
-    this.mediaObserver.observe(scroller);
+  private observePanes(): void {
+    this.paneObserver?.disconnect();
+    if (typeof ResizeObserver === "undefined") return;
+    this.paneObserver = new ResizeObserver(() => this.syncPaneState());
+    for (const selector of PANE_SELECTORS) {
+      const scroller = this.querySelector<HTMLElement>(selector);
+      if (scroller) this.paneObserver.observe(scroller);
+    }
   }
 
-  private syncMediaState(): void {
-    const scroller = this.querySelector<HTMLElement>(".ik-post__media-scroll");
+  private syncPaneState(): void {
+    this.syncPane(".ik-post__media-scroll", ".ik-post__figure", (up, down) => {
+      if (this.mediaCanScrollUp !== up) this.mediaCanScrollUp = up;
+      if (this.mediaCanScrollDown !== down) this.mediaCanScrollDown = down;
+    });
+
+    const content = this.querySelector<HTMLElement>(".ik-post__content-scroll");
+    const clamped = content?.classList.contains("is-collapsed") ?? false;
+    this.syncPane(
+      ".ik-post__content-scroll",
+      ".ik-post__content-pane",
+      (up, down) => {
+        const nextUp = clamped ? false : up;
+        const nextDown = clamped ? false : down;
+        if (this.contentCanScrollUp !== nextUp)
+          this.contentCanScrollUp = nextUp;
+        if (this.contentCanScrollDown !== nextDown) {
+          this.contentCanScrollDown = nextDown;
+        }
+      },
+      clamped,
+    );
+
+    this.syncPane(
+      ".ik-post__rail-scroll",
+      ".ik-post__rail-pane",
+      (up, down) => {
+        if (this.railCanScrollUp !== up) this.railCanScrollUp = up;
+        if (this.railCanScrollDown !== down) this.railCanScrollDown = down;
+      },
+    );
+  }
+
+  private syncPane(
+    scrollerSelector: string,
+    wrapperSelector: string,
+    apply: (canScrollUp: boolean, canScrollDown: boolean) => void,
+    forceHidden = false,
+  ): void {
+    const scroller = this.querySelector<HTMLElement>(scrollerSelector);
+    const wrapper = this.querySelector<HTMLElement>(wrapperSelector);
     const scrollTop = scroller?.scrollTop ?? 0;
     const clientHeight = scroller?.clientHeight ?? 0;
     const scrollHeight = scroller?.scrollHeight ?? 0;
     const state = mediaScrollState(scrollTop, clientHeight, scrollHeight);
-    const fade = mediaFadeState(scrollTop, clientHeight, scrollHeight);
-    const figure = this.querySelector<HTMLElement>(".ik-post__figure");
+    const fade = forceHidden
+      ? { top: 0, bottom: 0 }
+      : mediaFadeState(scrollTop, clientHeight, scrollHeight);
 
-    figure?.style.setProperty("--ik-fade-top", fade.top.toFixed(3));
-    figure?.style.setProperty("--ik-fade-bottom", fade.bottom.toFixed(3));
-
-    if (this.mediaCanScrollUp !== state.canScrollUp) {
-      this.mediaCanScrollUp = state.canScrollUp;
-    }
-    if (this.mediaCanScrollDown !== state.canScrollDown) {
-      this.mediaCanScrollDown = state.canScrollDown;
-    }
+    wrapper?.style.setProperty("--ik-fade-top", fade.top.toFixed(3));
+    wrapper?.style.setProperty("--ik-fade-bottom", fade.bottom.toFixed(3));
+    const canScrollUp = forceHidden ? false : state.canScrollUp;
+    const canScrollDown = forceHidden ? false : state.canScrollDown;
+    apply(canScrollUp, canScrollDown);
+    this.keepArrowFocus(scroller, wrapper, canScrollUp, canScrollDown);
   }
 
-  private scrollMedia(direction: -1 | 1): void {
-    const scroller = this.querySelector<HTMLElement>(".ik-post__media-scroll");
+  private keepArrowFocus(
+    scroller: HTMLElement | null,
+    wrapper: HTMLElement | null,
+    canScrollUp: boolean,
+    canScrollDown: boolean,
+  ): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !wrapper?.contains(active)) return;
+    if (!active.classList.contains("ik-post__scroll-arrow")) return;
+    const hides =
+      (active.classList.contains("is-up") && !canScrollUp) ||
+      (active.classList.contains("is-down") && !canScrollDown);
+    if (hides) scroller?.focus({ preventScroll: true });
+  }
+
+  private scrollPane(
+    pane: "media" | "content" | "rail",
+    direction: -1 | 1,
+  ): void {
+    const selector =
+      pane === "media"
+        ? ".ik-post__media-scroll"
+        : pane === "content"
+          ? ".ik-post__content-scroll"
+          : ".ik-post__rail-scroll";
+    const scroller = this.querySelector<HTMLElement>(selector);
     if (!scroller) return;
 
     const reduceMotion = window.matchMedia(
