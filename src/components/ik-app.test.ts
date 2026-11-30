@@ -78,7 +78,7 @@ interface TestApp {
   scope: Scope;
   sourceFilter: string | null;
   visible: Article[];
-  savedArticles: Article[];
+  savedCollection: Article[];
   persistReading: () => void;
   pauseMindful: () => void;
   onMarkRead: (event: CustomEvent<string[]>) => void;
@@ -240,19 +240,18 @@ describe("grace card", () => {
     expect(app.visible.map((item) => item.id)).toEqual(["b"]);
   });
 
-  it("applies the grace card in Saved with Unread", () => {
+  it("keeps a starred post in Saved after it is read", () => {
     const app = makeApp();
     app.onToggleSave(
       new CustomEvent("ik-toggle-save", {
         detail: { id: "a", starred: true },
       }),
     );
-    app.scope = "unread";
     app.graceId = "a";
 
     app.onMarkRead(new CustomEvent("ik-mark-read", { detail: ["a"] }));
 
-    const saved = app.savedArticles;
+    const saved = app.savedCollection;
     expect(saved.map((item) => item.id)).toEqual(["a"]);
     expect(byId(saved, "a").unread).toBe(false);
   });
