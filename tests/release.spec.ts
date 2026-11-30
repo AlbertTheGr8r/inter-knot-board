@@ -14,6 +14,7 @@ const ICON_URL = `${FIXTURE_ORIGIN}/icon.png`;
 const REMOTE_AVATAR_URL = "https://remote.test/avatar.png";
 const CORS_AVATAR_URL = `${FIXTURE_ORIGIN}/cors-avatar.png`;
 const SVG_AVATAR_URL = `${FIXTURE_ORIGIN}/avatar.svg`;
+const HUGE_AVATAR_URL = `${FIXTURE_ORIGIN}/huge-avatar.png`;
 const CUSTOM_ICON =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const YOUTUBE_FEED_URL =
@@ -158,6 +159,19 @@ async function installRoutes(
           contentType: "image/png",
           headers: { "access-control-allow-origin": "*" },
           path: ICON_PNG,
+        });
+        return;
+      }
+
+      if (url.pathname === "/huge-avatar.png") {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          headers: {
+            "access-control-allow-origin": "*",
+            "content-length": String(9 * 1024 * 1024),
+          },
+          body: "x",
         });
         return;
       }
@@ -1345,6 +1359,79 @@ test("does not rediscover the icon while a custom avatar is set", async ({
   ).toBeEnabled();
 });
 
+test("recovers from a stored icon that stops rendering", async ({ page }) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "fbroken",
+    url: FEED_URL,
+    title: "Release Smoke Feed",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: `${FIXTURE_ORIGIN}/missing.png`,
+    iconVersion: 1,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "Refresh feeds" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              busyIds?: string[];
+            } | null
+          )?.busyIds?.length ?? 0,
+      ),
+    )
+    .toBe(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              iconJobs?: { size: number };
+            } | null
+          )?.iconJobs?.size ?? 0,
+      ),
+    )
+    .toBe(0);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await expect(
+    page.getByRole("button", { name: "Reset to feed icon" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  let withIcon = false;
+  await page.route(FEED_URL, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/rss+xml",
+      headers: { "access-control-allow-origin": "*" },
+      body: withIcon ? ICON_XML : FEED_XML,
+    });
+  });
+  withIcon = true;
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", ICON_URL, { timeout: 15_000 });
+});
+
 test("retries reset after the feed adds artwork", async ({ page }) => {
   const now = new Date().toISOString();
   await seedStoredFeed(page, {
@@ -1926,6 +2013,23 @@ test("keeps a renderable avatar link that cannot be re-encoded", async ({
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
   ).toHaveAttribute("src", SVG_AVATAR_URL);
+});
+
+test("rejects an oversized avatar without probing it", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url() === HUGE_AVATAR_URL) requests.push(request.url());
+  });
+
+  await addSingleFeed(page, FEED_URL);
+  await page.locator(".ik-source-card__avatar").click();
+  await page.fill('input[id^="ik-avatar-url-"]', HUGE_AVATAR_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+
+  await expect(page.locator(".ik-source-avatar__error")).toHaveText(
+    "That image could not be loaded.",
+  );
+  expect(requests).toHaveLength(1);
 });
 
 test("keeps a source avatar URL when compression fails", async ({ page }) => {
