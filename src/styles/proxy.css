@@ -543,3 +543,23 @@
     min-height: 44px;
   }
 }
+
+@media (max-width: 420px) {
+  .ik-proxy__head {
+    align-items: flex-start;
+  }
+
+  .ik-proxy__identity {
+    flex: 1 1 auto;
+  }
+
+  .ik-proxy__name-editor {
+    flex-wrap: wrap;
+  }
+
+  .ik-proxy__name-input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+}
