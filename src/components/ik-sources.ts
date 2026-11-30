@@ -276,6 +276,7 @@ export class IkSources extends IkElement {
 
   private setAvatarError(message: string): void {
     this.avatarError = message;
+    this.avatarStatus = "";
     this.announce("alert", message);
   }
 
@@ -591,7 +592,7 @@ export class IkSources extends IkElement {
     const opId = ++this.avatarOp;
     this.avatarBusy = true;
     this.avatarError = "";
-    this.avatarStatus = "";
+    this.avatarStatus = "Working…";
     try {
       const dataUrl = await resizeAvatarFile(file, 128);
       if (opId !== this.avatarOp) return;
@@ -618,7 +619,7 @@ export class IkSources extends IkElement {
     const opId = ++this.avatarOp;
     this.avatarBusy = true;
     this.avatarError = "";
-    this.avatarStatus = "";
+    this.avatarStatus = "Working…";
     try {
       const prepared = await prepareRemoteAvatar(url, 128);
       if (opId !== this.avatarOp) return;

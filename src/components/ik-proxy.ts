@@ -646,7 +646,7 @@ export class IkProxy extends IkElement {
     const opId = ++this.photoOp;
     this.photoBusy = true;
     this.photoError = "";
-    this.photoStatus = "";
+    this.photoStatus = "Working…";
     try {
       const dataUrl = await resizeAvatarFile(file, 256);
       if (opId !== this.photoOp) return;

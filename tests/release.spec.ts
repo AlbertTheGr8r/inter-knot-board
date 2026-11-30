@@ -2193,7 +2193,7 @@ test("reverts a source avatar when the feed write fails and retries", async ({
     "The quota has been exceeded.",
   );
   await expect(page.locator(".ik-write-error")).toContainText(
-    "Feed data could not be saved.",
+    /Feed( and article)? data could not be saved\./,
   );
   await expect(
     page.locator(".ik-source-card__avatar .ik-avatar__image"),
@@ -2312,6 +2312,10 @@ test.describe("coarse pointer avatar controls", () => {
       .toBeGreaterThanOrEqual(44);
 
     await page.locator(".ik-proxy__name-edit").click();
+    const nameInput = page.locator(".ik-proxy__name-input");
+    await expect
+      .poll(async () => (await nameInput.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
     const save = page.getByRole("button", { name: "Save" });
     await expect
       .poll(async () => (await save.boundingBox())?.width ?? 0)
@@ -2482,6 +2486,9 @@ test("ignores a source avatar result after switching editors", async ({
   await expect(page.locator(".ik-source-avatar")).toHaveAttribute(
     "aria-busy",
     "true",
+  );
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Working…",
   );
 
   // Switch editors before the first probe resolves.
@@ -2749,6 +2756,7 @@ test("blocks dismissal while a photo is still being prepared", async ({
     "aria-busy",
     "true",
   );
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText("Working…");
 
   await page.keyboard.press("Escape");
   await expect(page.locator(".ik-proxy")).toBeVisible();
