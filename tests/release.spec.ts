@@ -3035,6 +3035,32 @@ test.describe("coarse pointer post panes", () => {
   });
 });
 
+test("#50 shows a journal-only post in Saved", async ({ page }) => {
+  await openBoard(page);
+  const journalId = await page
+    .locator("ik-card")
+    .nth(1)
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!journalId) throw new Error("the second card has no article id");
+
+  await cardById(page, journalId).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.fill("#ik-journal-entry", "A private note.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await closePost(page);
+
+  const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
+  await page.locator('ui-tabs-tab[value="saved"] button').click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${journalId}"]`),
+  ).toHaveCount(1);
+});
+
 test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await openBoard(page);
   const starredId = await articleIdOf(page);
@@ -3057,6 +3083,7 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await page.fill("#ik-journal-entry", "A private note.");
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await page.getByRole("button", { name: "Star post" }).click();
   await closePost(page);
 
   const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
@@ -3073,13 +3100,22 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
       `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-journal`,
     ),
   ).toHaveText("Journal");
+  await expect(
+    savedPanel.locator(
+      `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-star`,
+    ),
+  ).toHaveText("Starred");
 
   await page.locator(".ik-filter__button").click();
+  await expect(page.locator(".ik-filter__sources")).toHaveCount(0);
   await page.getByRole("button", { name: "Starred", exact: true }).click();
   await boardUpdate(page);
-  await expect(savedPanel.locator("ik-card")).toHaveCount(1);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(2);
   await expect(
     savedPanel.locator(`.ik-card[data-article-id="${starredId}"]`),
+  ).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${journalId}"]`),
   ).toHaveCount(1);
 
   await page.locator(".ik-filter__button").click();
