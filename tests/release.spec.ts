@@ -3053,6 +3053,7 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await cardById(page, journalId).locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
   await page.getByRole("button", { name: "Write to Journal" }).click();
+  await expect(page.locator(".ik-post__rail")).toContainText("Journal");
   await page.fill("#ik-journal-entry", "A private note.");
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.locator("#ik-journal-entry")).toBeHidden();
@@ -3062,6 +3063,16 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await page.locator('ui-tabs-tab[value="saved"] button').click();
   await boardUpdate(page);
   await expect(savedPanel.locator("ik-card")).toHaveCount(2);
+  await expect(
+    savedPanel.locator(
+      `.ik-card[data-article-id="${starredId}"] .ik-card__flag.is-star`,
+    ),
+  ).toHaveText("Starred");
+  await expect(
+    savedPanel.locator(
+      `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-journal`,
+    ),
+  ).toHaveText("Journal");
 
   await page.locator(".ik-filter__button").click();
   await page.getByRole("button", { name: "Starred", exact: true }).click();

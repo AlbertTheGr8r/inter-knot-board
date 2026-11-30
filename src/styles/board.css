@@ -187,6 +187,35 @@ ik-card:has(.ik-card__open:focus-visible) {
   background: #222222;
 }
 
+.ik-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2cqw;
+  margin: 0 0 1.2cqw;
+}
+
+.ik-card__flag {
+  padding: 0.5cqw 1.2cqw;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  color: #b3b2b3;
+  font-size: 4.6cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.ik-card__flag.is-star {
+  border-color: rgba(241, 216, 10, 0.4);
+  color: var(--ik-accent);
+}
+
+.ik-card__flag.is-journal {
+  border-color: rgba(107, 208, 255, 0.4);
+  color: #6bd0ff;
+}
+
 .ik-card__title {
   display: -webkit-box;
   overflow: hidden;

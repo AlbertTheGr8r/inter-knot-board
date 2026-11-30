@@ -200,8 +200,7 @@ export class IkPostDialog extends IkElement {
 
     const comments = article.comments ?? [];
     const entries = journalForArticle(this.journalEntries, article.id);
-    this.rail =
-      comments.length === 0 && entries.length > 0 ? "journal" : "comments";
+    this.rail = entries.length > 0 ? "journal" : "comments";
 
     await this.updateComplete;
 
