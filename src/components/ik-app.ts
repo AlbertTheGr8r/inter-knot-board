@@ -1120,8 +1120,9 @@ export class IkApp extends IkElement {
 
   /**
    * A transaction writes its own captured feed value; any other feed with a
-   * pending avatar is masked back to its baseline. This stops an earlier write
-   * from carrying a newer optimistic avatar that its owner may roll back.
+   * pending avatar is masked back to its last committed value. This stops an
+   * earlier write from carrying a newer optimistic avatar that its owner may
+   * roll back.
    */
   private feedWriteSnapshot(owner?: {
     id: string;
@@ -1929,7 +1930,9 @@ export class IkApp extends IkElement {
                 iconVersion: current.iconVersion,
               }
             : item,
-          current.customIcon,
+          this.committedIcons.has(id)
+            ? this.committedIcons.get(id)
+            : transaction.baseline,
         );
       });
     };

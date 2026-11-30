@@ -1191,6 +1191,58 @@ describe("feed avatar persistence", () => {
     expect(app.feeds[0]?.icon).toBe("https://example.com/new.png");
   });
 
+  it("restores the last committed avatar when an avatar and reset both fail", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    app.feeds = [{ ...feed(), customIcon: committed, avatarRevision: 1 }];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      resetFeedIcon: (id: string) => Promise<void>;
+      refreshFeedWithResult: (
+        feed: Feed,
+        options?: { awaitIcon?: boolean },
+      ) => Promise<{ feed: Feed; discoveredIcon?: string }>;
+    };
+    internal.committedIcons.set("f1", committed);
+    internal.refreshFeedWithResult = async () => ({
+      feed: app.feeds[0]!,
+      discoveredIcon: "https://example.com/icon.png",
+    });
+
+    let rejectAvatar: ((error: Error) => void) | undefined;
+    let rejectReset: ((error: Error) => void) | undefined;
+    let call = 0;
+    vi.mocked(saveFeeds).mockImplementation(() => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((_, reject) => {
+          rejectAvatar = reject;
+        });
+      }
+      return new Promise<void>((_, reject) => {
+        rejectReset = reject;
+      });
+    });
+
+    const avatar = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,newer",
+      opId: 1,
+    });
+    await vi.waitFor(() => expect(rejectAvatar).toBeDefined());
+
+    const reset = internal.resetFeedIcon("f1");
+    await vi.waitFor(() => expect(app.feeds[0]?.customIcon).toBeUndefined());
+    rejectAvatar?.(new Error("avatar failed"));
+    await avatar;
+    await vi.waitFor(() => expect(rejectReset).toBeDefined());
+    rejectReset?.(new Error("reset failed"));
+    await reset;
+    await app.persistChain;
+
+    expect(app.feeds[0]?.customIcon).toBe(committed);
+  });
+
   it("keeps the last successful write after a later failure", async () => {
     const app = makeApp();
     app.feeds = [feed()];
