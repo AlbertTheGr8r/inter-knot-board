@@ -796,12 +796,14 @@ describe("feed avatar persistence", () => {
       iconSequence: number;
       removeFeed: (id: string) => void;
       createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
+      registerFeedInstance: (id: string) => void;
     };
     const first = internal.createFeed({
       title: "First",
       xmlUrl: "https://example.com/feed.xml",
     });
     app.feeds = [first];
+    internal.registerFeedInstance(first.id);
     internal.committedIcons.set(first.id, undefined);
     internal.iconSeq.set(first.id, 7);
     internal.iconSequence = 7;
@@ -827,6 +829,7 @@ describe("feed avatar persistence", () => {
       xmlUrl: "https://example.com/feed.xml",
     });
     app.feeds = [readded];
+    internal.registerFeedInstance(readded.id);
     release?.();
     await pending;
     await app.persistChain;
@@ -836,6 +839,15 @@ describe("feed avatar persistence", () => {
     expect(internal.feedInstances.get(readded.id)).toBeGreaterThan(1);
     expect(internal.iconSeq.get(readded.id)).toBe(7);
     expect(internal.iconSequence).toBe(7);
+
+    // A later failed write must not resurrect the old instance's committed icon.
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("later"));
+    await app.setFeedAvatar({
+      id: readded.id,
+      avatar: "data:image/webp;base64,new",
+      opId: 2,
+    });
+    expect(app.feeds[0]?.customIcon).toBeUndefined();
   });
 
   it("keeps reading and cache failures independently retryable", async () => {

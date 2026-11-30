@@ -1165,12 +1165,15 @@ export class IkApp extends IkElement {
     return settled;
   }
 
+  private registerFeedInstance(id: string): void {
+    this.feedInstances.set(id, (this.feedInstances.get(id) ?? 0) + 1);
+  }
+
   private createFeed(seed: FeedSeed): Feed | null {
     const url = normalizeFeedUrl(seed.xmlUrl);
     if (!url) return null;
 
     const id = feedIdForUrl(url);
-    this.feedInstances.set(id, (this.feedInstances.get(id) ?? 0) + 1);
     return {
       id,
       url,
@@ -1273,6 +1276,7 @@ export class IkApp extends IkElement {
     }
 
     this.feeds = [...this.feeds, feed];
+    this.registerFeedInstance(feed.id);
     this.persistState();
     this.clearFeedInput();
 
@@ -1336,6 +1340,7 @@ export class IkApp extends IkElement {
     }
 
     this.feeds = [...this.feeds, ...imported];
+    for (const feed of imported) this.registerFeedInstance(feed.id);
     this.persistState();
     this.importStatus = `Importing ${imported.length} feeds…`;
 
@@ -1406,6 +1411,11 @@ export class IkApp extends IkElement {
     if (failed.length === 0) return;
 
     const failedIds = new Set(failed.map((feed) => feed.id));
+    for (const id of failedIds) {
+      this.registerFeedInstance(id);
+      this.committedIcons.delete(id);
+      this.avatarOps.delete(id);
+    }
     this.feeds = this.feeds.filter((feed) => !failedIds.has(feed.id));
     for (const id of failedIds) delete this.cache[id];
     if (this.sourceFilter && failedIds.has(this.sourceFilter)) {
@@ -1573,12 +1583,18 @@ export class IkApp extends IkElement {
     feed: Feed,
     options: { apply?: boolean } = {},
   ): Promise<string | undefined> {
+    const instance = this.feedInstances.get(feedId) ?? 0;
     const { icon, seq } = await this.discoverIcon(feedId, parsed, feed);
 
     if (options.apply === false) return icon;
 
-    // A newer refresh owns the icon now; do not apply an older parse.
-    if (this.iconSeq.get(feedId) !== seq) return icon;
+    // A newer refresh or a re-added source owns the icon now.
+    if (
+      this.iconSeq.get(feedId) !== seq ||
+      (this.feedInstances.get(feedId) ?? 0) !== instance
+    ) {
+      return icon;
+    }
 
     // The feed may have been removed while the icon probe was in flight.
     const current = this.feeds.find((item) => item.id === feedId);
@@ -1802,7 +1818,7 @@ export class IkApp extends IkElement {
     delete this.cache[id];
     this.avatarOps.delete(id);
     this.committedIcons.delete(id);
-    this.feedInstances.set(id, (this.feedInstances.get(id) ?? 0) + 1);
+    this.registerFeedInstance(id);
     const clearedSource = this.sourceFilter === id;
     if (clearedSource) this.sourceFilter = null;
     this.syncArticlesFromState();
