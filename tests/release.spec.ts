@@ -2128,6 +2128,118 @@ test.describe("coarse pointer avatar controls", () => {
   });
 });
 
+test("restores focus after source and profile avatar saves", async ({
+  page,
+}) => {
+  await addSingleFeed(page, FEED_URL);
+  const sourceClose = page.getByRole("button", { name: "Close", exact: true });
+  await page.locator(".ik-source-card__avatar").click();
+
+  await page.fill('input[id^="ik-avatar-url-"]', ICON_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved locally.",
+  );
+  await expect(sourceClose).toBeFocused();
+
+  await page.locator('input[id^="ik-avatar-file-"]').focus();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  await expect(sourceClose).toBeFocused();
+
+  await page.goto("/");
+  await page.locator(".ik-profile").click();
+  await page.locator(".ik-proxy__avatar-edit").click();
+  const photoClose = page.getByRole("button", { name: "Close", exact: true });
+
+  await page.fill("#ik-profile-photo-url", ICON_URL);
+  await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
+    "Photo saved locally.",
+  );
+  await expect(photoClose).toBeFocused();
+
+  await page.locator("#ik-profile-photo").focus();
+  await page.locator("#ik-profile-photo").setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
+    "Photo saved.",
+  );
+  await expect(photoClose).toBeFocused();
+});
+
+test.describe("narrow Proxy header", () => {
+  test.use({ hasTouch: true });
+
+  for (const width of [320, 360]) {
+    test(`keeps Cancel clear of Close at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await page.locator(".ik-profile").click();
+      await page.locator(".ik-proxy__name-edit").click();
+
+      const cancel = page.getByRole("button", { name: "Cancel" });
+      const close = page.getByRole("button", { name: "Close Proxy menu" });
+      const cancelBox = await cancel.boundingBox();
+      const closeBox = await close.boundingBox();
+      expect(cancelBox).not.toBeNull();
+      expect(closeBox).not.toBeNull();
+
+      const overlap =
+        cancelBox!.x < closeBox!.x + closeBox!.width &&
+        closeBox!.x < cancelBox!.x + cancelBox!.width &&
+        cancelBox!.y < closeBox!.y + closeBox!.height &&
+        closeBox!.y < cancelBox!.y + cancelBox!.height;
+      expect(overlap).toBe(false);
+
+      const hit = await page.evaluate(
+        ([x, y]) => {
+          const element = document.elementFromPoint(x, y);
+          return element?.closest("button")?.textContent?.trim() ?? "";
+        },
+        [
+          cancelBox!.x + cancelBox!.width / 2,
+          cancelBox!.y + cancelBox!.height / 2,
+        ],
+      );
+      expect(hit).toBe("Cancel");
+    });
+  }
+});
+
+test.describe("narrow source cards", () => {
+  test.use({ hasTouch: true });
+
+  for (const width of [320, 360]) {
+    test(`keeps actions and editor gutters at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await addSingleFeed(page, FEED_URL);
+
+      const card = page.locator(".ik-source-card").first();
+      const actions = page.locator(".ik-source-card__actions").first();
+      const cardBox = await card.boundingBox();
+      const actionsBox = await actions.boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(actionsBox).not.toBeNull();
+      expect(actionsBox!.y).toBeLessThan(cardBox!.y + 60);
+
+      await card.locator(".ik-source-card__avatar").click();
+      const editor = page.locator(".ik-source-avatar");
+      const editorBox = await editor.boundingBox();
+      expect(editorBox).not.toBeNull();
+      expect(editorBox!.x).toBeGreaterThanOrEqual(12);
+      expect(editorBox!.x + editorBox!.width).toBeLessThanOrEqual(width - 12);
+
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    });
+  }
+});
+
 test("ignores a source avatar result after switching editors", async ({
   page,
 }) => {
