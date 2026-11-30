@@ -337,6 +337,11 @@
     color 0.15s ease;
 }
 
+.ik-proxy__name-line:hover .ik-proxy__name-text,
+.ik-proxy__name-line:focus-within .ik-proxy__name-text {
+  color: var(--ik-accent);
+}
+
 .ik-proxy__name-line:hover .ik-proxy__name-edit,
 .ik-proxy__name-line:focus-within .ik-proxy__name-edit {
   color: var(--ik-accent);

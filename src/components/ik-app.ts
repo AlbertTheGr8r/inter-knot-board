@@ -184,6 +184,7 @@ export class IkApp extends IkElement {
   private avatarOps = new Map<string, number>();
   private committedIcons = new Map<string, string | undefined>();
   private iconSeq = new Map<string, number>();
+  private iconSequence = 0;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -1078,14 +1079,12 @@ export class IkApp extends IkElement {
   }
 
   private persistState(): Promise<void> {
-    const feeds = this.feeds;
-    const cache = this.cache;
     const write = this.persistChain.then(async () => {
-      // Wait for both siblings; Promise.all would settle the queue while the
-      // other write is still in flight.
+      // Read at execution time so a queued save sees any rollback that ran
+      // before it, not the optimistic state captured when it was requested.
       const [feedsResult, cacheResult] = await Promise.allSettled([
-        saveFeeds(feeds),
-        saveArticleCache(cache),
+        saveFeeds(this.feeds),
+        saveArticleCache(this.cache),
       ]);
       if (feedsResult.status === "fulfilled") {
         this.statePartsFailed.delete("feeds");
@@ -1137,9 +1136,8 @@ export class IkApp extends IkElement {
 
   /** Feed-only write for avatar changes; the article cache is irrelevant. */
   private persistFeeds(announceFailure = true): Promise<void> {
-    const feeds = this.feeds;
     const write = this.persistChain.then(async () => {
-      await saveFeeds(feeds);
+      await saveFeeds(this.feeds);
     });
     this.persistChain = write.catch(() => undefined);
     const settled = write.then(
@@ -1530,7 +1528,7 @@ export class IkApp extends IkElement {
     parsed: ParsedFeed,
     feed: Feed,
   ): Promise<{ icon?: string; seq: number }> {
-    const seq = (this.iconSeq.get(feedId) ?? 0) + 1;
+    const seq = ++this.iconSequence;
     this.iconSeq.set(feedId, seq);
 
     const job = discoverFeedIcon(parsed, feed).catch(() => undefined);
@@ -1767,7 +1765,6 @@ export class IkApp extends IkElement {
     delete this.cache[id];
     this.avatarOps.delete(id);
     this.committedIcons.delete(id);
-    this.iconSeq.delete(id);
     const clearedSource = this.sourceFilter === id;
     if (clearedSource) this.sourceFilter = null;
     this.syncArticlesFromState();

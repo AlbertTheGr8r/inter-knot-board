@@ -2138,6 +2138,7 @@ test("rejects an oversized avatar without probing it", async ({ page }) => {
   await expect(page.locator(".ik-source-avatar__error")).toHaveText(
     "That image is too large. Choose one under 8 MB.",
   );
+  await expect(page.locator('input[id^="ik-avatar-url-"]')).toBeFocused();
   expect(requests).toHaveLength(1);
 });
 
@@ -2666,6 +2667,17 @@ test("keeps the dialog title stable and restores name-edit focus", async ({
   await expect(page.locator(".ik-proxy__name-text")).toHaveText("Albert");
 
   // The name itself remains a large edit target, not only the pencil.
+  await page.locator(".ik-proxy__name-line").hover();
+  await expect(page.locator(".ik-proxy__name-text")).toHaveCSS(
+    "color",
+    "rgb(241, 216, 10)",
+  );
+  await page.locator(".ik-proxy__name-edit").focus();
+  await expect(page.locator(".ik-proxy__name-text")).toHaveCSS(
+    "color",
+    "rgb(241, 216, 10)",
+  );
+
   await page.locator(".ik-proxy__name-text").click();
   await expect(page.locator(".ik-proxy__name-input")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
