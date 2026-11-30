@@ -183,6 +183,7 @@ export class IkApp extends IkElement {
   private iconJobs = new Map<string, Promise<string | undefined>>();
   private avatarOps = new Map<string, number>();
   private committedIcons = new Map<string, string | undefined>();
+  private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
   private iconSequence = 0;
   private lastInteraction = Date.now();
@@ -1135,9 +1136,18 @@ export class IkApp extends IkElement {
   }
 
   /** Feed-only write for avatar changes; the article cache is irrelevant. */
-  private persistFeeds(announceFailure = true): Promise<void> {
+  private persistFeeds(
+    announceFailure = true,
+    rollback?: () => void,
+  ): Promise<void> {
     const write = this.persistChain.then(async () => {
-      await saveFeeds(this.feeds);
+      try {
+        await saveFeeds(this.feeds);
+      } catch (error) {
+        // Roll back before the next queued save reads state.
+        rollback?.();
+        throw error;
+      }
     });
     this.persistChain = write.catch(() => undefined);
     const settled = write.then(
@@ -1159,8 +1169,10 @@ export class IkApp extends IkElement {
     const url = normalizeFeedUrl(seed.xmlUrl);
     if (!url) return null;
 
+    const id = feedIdForUrl(url);
+    this.feedInstances.set(id, (this.feedInstances.get(id) ?? 0) + 1);
     return {
-      id: feedIdForUrl(url),
+      id,
       url,
       title: seed.title.trim() || feedTitleFromUrl(url),
       siteUrl: seed.htmlUrl,
@@ -1194,8 +1206,21 @@ export class IkApp extends IkElement {
     this.announce("alert", message);
   }
 
+  private writeFailures = new Map<WriteKind, string>();
+
+  private syncWriteError(): void {
+    const entries = [...this.writeFailures.entries()];
+    this.writeError = entries.length
+      ? {
+          kind: entries[0][0],
+          message: entries.map(([, message]) => message).join(" "),
+        }
+      : null;
+  }
+
   private recordWriteError(kind: WriteKind, message: string): void {
-    this.writeError = { kind, message };
+    this.writeFailures.set(kind, message);
+    this.syncWriteError();
   }
 
   private failWrite(kind: WriteKind, message: string): void {
@@ -1204,15 +1229,16 @@ export class IkApp extends IkElement {
   }
 
   private clearWriteError(kind: WriteKind): void {
-    if (this.writeError?.kind === kind) this.writeError = null;
+    if (this.writeFailures.delete(kind)) this.syncWriteError();
   }
 
   private retryWrite = (): void => {
-    const kind = this.writeError?.kind;
-    if (!kind) return;
-    if (kind === "reading") this.persistReading();
-    else if (kind === "state") this.persistState();
-    else void this.requestJournalWrite().catch(() => undefined);
+    const kinds = [...this.writeFailures.keys()];
+    for (const kind of kinds) {
+      if (kind === "reading") this.persistReading();
+      else if (kind === "state") this.persistState();
+      else void this.requestJournalWrite().catch(() => undefined);
+    }
   };
 
   private onAddFeed = (event: CustomEvent<string>): void => {
@@ -1613,6 +1639,26 @@ export class IkApp extends IkElement {
     const previousIcon = current.customIcon;
     const written = detail.avatar || undefined;
     const revision = (current.avatarRevision ?? 0) + 1;
+    const instance = this.feedInstances.get(detail.id) ?? 0;
+    const isCurrent = (): boolean =>
+      (this.feedInstances.get(detail.id) ?? 0) === instance;
+    const rollback = (): void => {
+      if (!isLatest() || !isCurrent()) return;
+      this.feeds = this.feeds.map((feed) => {
+        if (
+          feed.id !== detail.id ||
+          (feed.customIcon ?? undefined) !== written
+        ) {
+          return feed;
+        }
+        return withCustomIcon(
+          feed,
+          this.committedIcons.has(detail.id)
+            ? this.committedIcons.get(detail.id)
+            : previousIcon,
+        );
+      });
+    };
     if (detail.opId !== undefined) {
       this.avatarOps.set(detail.id, detail.opId);
     }
@@ -1627,38 +1673,25 @@ export class IkApp extends IkElement {
     );
 
     try {
-      await this.persistFeeds(false);
-      this.committedIcons.set(detail.id, written);
+      await this.persistFeeds(false, rollback);
+      if (isCurrent()) this.committedIcons.set(detail.id, written);
       const handled = detail.settle?.({ ok: true }) ?? false;
-      if (!handled && isLatest()) {
+      if (!handled && isLatest() && isCurrent()) {
         this.announce(
           "status",
           detail.avatar ? "Source avatar updated." : "Source avatar reset.",
         );
       }
     } catch (error) {
-      // Undo only this operation's value; a newer avatar wins.
-      this.feeds = this.feeds.map((feed) => {
-        if (
-          feed.id !== detail.id ||
-          !isLatest() ||
-          (feed.customIcon ?? undefined) !== written
-        ) {
-          return feed;
-        }
-        return withCustomIcon(
-          feed,
-          this.committedIcons.has(detail.id)
-            ? this.committedIcons.get(detail.id)
-            : previousIcon,
-        );
-      });
+      // The serialized rollback already restored the committed value.
       const message =
         error instanceof Error
           ? error.message
           : "The avatar could not be saved.";
       const handled = detail.settle?.({ ok: false, error: message }) ?? false;
-      if (!handled && isLatest()) this.announce("alert", message);
+      if (!handled && isLatest() && isCurrent()) {
+        this.announce("alert", message);
+      }
     }
   }
 
@@ -1679,6 +1712,9 @@ export class IkApp extends IkElement {
 
     const expectedAvatar = feed.customIcon;
     const expectedRevision = feed.avatarRevision ?? 0;
+    const instance = this.feedInstances.get(id) ?? 0;
+    const isCurrent = (): boolean =>
+      (this.feedInstances.get(id) ?? 0) === instance;
     this.announce("status", `Refreshing ${feed.title} icon…`);
 
     const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
@@ -1702,6 +1738,7 @@ export class IkApp extends IkElement {
     }
 
     if (
+      !isCurrent() ||
       current.customIcon !== expectedAvatar ||
       (current.avatarRevision ?? 0) !== expectedRevision
     ) {
@@ -1765,6 +1802,7 @@ export class IkApp extends IkElement {
     delete this.cache[id];
     this.avatarOps.delete(id);
     this.committedIcons.delete(id);
+    this.feedInstances.set(id, (this.feedInstances.get(id) ?? 0) + 1);
     const clearedSource = this.sourceFilter === id;
     if (clearedSource) this.sourceFilter = null;
     this.syncArticlesFromState();

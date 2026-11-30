@@ -706,6 +706,11 @@ export class IkProxy extends IkElement {
 
   private removePhoto = (): void => {
     if (this.photoBusy) return;
+    // Move focus before this button disables itself, so removal cannot drop the
+    // keyboard user to the body.
+    this.querySelector<HTMLButtonElement>("[data-photo-close]")?.focus({
+      preventScroll: true,
+    });
     this.applyPhoto(undefined, "Photo removed.");
   };
 

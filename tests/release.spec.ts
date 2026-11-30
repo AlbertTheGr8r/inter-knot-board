@@ -2613,6 +2613,13 @@ test("edits the local name in place and the photo from the header avatar", async
   await expect(page.locator(".ik-proxy__head .ik-avatar__image")).toHaveCount(
     0,
   );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.activeElement?.hasAttribute("data-photo-close") ?? false,
+      ),
+    )
+    .toBe(true);
 });
 
 test("saves and cancels the inline name from the header actions", async ({

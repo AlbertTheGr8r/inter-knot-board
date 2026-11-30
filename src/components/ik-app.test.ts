@@ -718,6 +718,33 @@ describe("feed avatar persistence", () => {
     expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,committed");
   });
 
+  it("rolls back before a queued full save reads state", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f1", "data:image/webp;base64,committed");
+    const saved: Feed[][] = [];
+    vi.mocked(saveFeeds)
+      .mockRejectedValueOnce(new Error("fail"))
+      .mockImplementationOnce(async (feeds: Feed[]) => {
+        saved.push(feeds);
+      });
+
+    const avatar = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,optimistic",
+      opId: 1,
+    });
+    const queued = app.persistState().catch(() => undefined);
+    await avatar;
+    await queued;
+
+    expect(saved[0]?.[0]?.customIcon).toBe("data:image/webp;base64,committed");
+  });
+
   it("keeps the last successful write after a later failure", async () => {
     const app = makeApp();
     app.feeds = [feed()];
@@ -757,6 +784,32 @@ describe("feed avatar persistence", () => {
     vi.mocked(saveArticleCache).mockResolvedValue(undefined);
     app.retryWrite();
     await app.persistChain;
+    expect(app.writeError).toBeNull();
+  });
+
+  it("keeps reading and cache failures independently retryable", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    vi.mocked(saveReadingState).mockRejectedValueOnce(new Error("read"));
+    delete (app as unknown as { persistReading?: () => void }).persistReading;
+    app.persistReading();
+    await app.readingChain;
+    await vi.waitFor(() =>
+      expect(app.writeError?.message).toContain("Reading state"),
+    );
+
+    vi.mocked(saveArticleCache).mockRejectedValueOnce(new Error("cache"));
+    await app.persistState().catch(() => undefined);
+
+    expect(app.writeError?.message).toContain("Reading state");
+    expect(app.writeError?.message).toContain("Article data");
+
+    vi.mocked(saveReadingState).mockResolvedValue(undefined);
+    vi.mocked(saveArticleCache).mockResolvedValue(undefined);
+    app.retryWrite();
+    await app.readingChain;
+    await app.persistChain;
+
     expect(app.writeError).toBeNull();
   });
 
