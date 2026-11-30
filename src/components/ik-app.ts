@@ -573,7 +573,8 @@ export class IkApp extends IkElement {
                   ? html`
                       <p class="ik-filter__journal-note" id="ik-journal-info">
                         Private field log. Entries stay on this device and are
-                        never posted. A dedicated Journal tab is being designed.
+                        never posted. Saved will collect starred posts and
+                        journal entries in a later update.
                       </p>
                     `
                   : nothing

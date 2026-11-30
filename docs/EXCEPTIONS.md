@@ -118,7 +118,7 @@ condition is met.
   photos.
 - **Review trigger:** a supported browser cannot decode WebP, or the size caps
   change.
-- **Removal:** when a reader backend normalizes images server-side.
+- **Removal:** if a reader backend takes over avatar storage and normalization.
 
 ### Default `PX` profile mark
 

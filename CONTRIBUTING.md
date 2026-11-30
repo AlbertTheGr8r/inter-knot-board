@@ -36,8 +36,8 @@ bun run check
 - Search existing issues first.
 - Use the bug report form. Include the version or commit, browser, feed mode,
   steps, expected and actual behavior, and console errors. Add environment
-  details (browser version, OS, display scale, and Bun/proxy runtime) when they
-  could affect rendering or the local proxy.
+  details (browser version, OS, display scale, and reader backend runtime) when
+  they could affect rendering or a reader backend.
 - Redact API tokens, private feed URLs, and personal OPML contents.
 - Security issues go through [SECURITY.md](SECURITY.md), not the public tracker.
 

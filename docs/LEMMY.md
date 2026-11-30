@@ -95,6 +95,6 @@ party that sees the URLs. It must remain opt-in and should not be the default.
 
 ## Status
 
-Planned for **v0.5.0**, after the feed core and the reader backend work. The native RSS
+Planned for **v0.7.0**, after the feed core and the reader backend work. The native RSS
 path is small enough that it can ship as soon as the generic feed pipeline is
 stable; comments are an additive layer, not a blocker.

@@ -72,7 +72,7 @@ of sources, and YouTube's Atom feed is not among them.
    that, refresh is manual.
 
 Add-feed discovery from an HTML page (`<link rel="alternate">`) is deferred to
-v0.2.2. A URL that returns HTML is stored as a failed feed so the user can see
+v0.5.0. A URL that returns HTML is stored as a failed feed so the user can see
 what happened and remove it.
 
 ## Icons and avatars
@@ -148,9 +148,10 @@ profile photo is separate, stored only in this browser, and never uploaded.
 Some feeds, including YouTube's own Atom feeds, never send
 `Access-Control-Allow-Origin`, so a browser page cannot read them. A per-site
 CORS unblocker — a browser extension that rewrites the response headers for one
-site at a time — makes those feeds readable without a server. The app keeps one accepted result per page load, retries an unknown answer,
-and pairs two CORS-hostile targets with a CORS-enabled control request. Reload
-after enabling it.
+site at a time — makes those feeds readable without a server. The app keeps one
+accepted result per page load, retries an unknown answer, and pairs two
+CORS-hostile targets (`example.com`, `example.org`) with a CORS-enabled control
+request (`api.github.com`). Reload after enabling it.
 
 - Scope: approve the Board site, not the feed's site. The Board makes the
   cross-origin request; enabling only the feed's origin does nothing. Enabling
@@ -166,24 +167,28 @@ after enabling it.
   The app has no dependency on it; if it disappears, the guidance still reads
   correctly and direct feeds are unaffected.
 
-### What direct mode can read
+## Direct-mode coverage
 
 | Source                                   | Direct                                   | With a CORS unblocker | v0.4 backend |
 | ---------------------------------------- | ---------------------------------------- | --------------------- | ------------ |
 | Feed sends `Access-Control-Allow-Origin` | Yes                                      | Yes                   | Yes          |
 | Feed has no CORS, no login or bot wall   | No                                       | Yes                   | Yes          |
-| Anti-bot, Cloudflare, or an IP quota     | No                                       | Unreliable            | Yes          |
-| No feed; HTML only                       | No                                       | No                    | Yes          |
-| Login, cookies, or a paywall             | No                                       | No                    | Yes          |
+| Anti-bot, Cloudflare, or an IP quota     | No                                       | Unreliable            | Partial      |
+| No feed; HTML only                       | No                                       | No                    | FreshRSS     |
+| Login or cookies                         | No                                       | No                    | Partial      |
+| Paywall or DRM                           | No                                       | No                    | No           |
 | RSSHub route                             | Only if the instance sets `ALLOW_ORIGIN` | Yes                   | Yes          |
+
+`Partial` means a backend can sometimes fetch the source but does not bypass a
+paywall, DRM, or every anti-bot wall.
 
 RSSHub generates feeds for sites that do not publish one, but it rejects CORS by
 default. A self-hosted instance can set `ALLOW_ORIGIN` to the Board origin;
 otherwise the extension is required. Public instances are demo-grade and may be
 rate-limited.
 
-The shipped app does not call `localhost`, run a loopback service, or request
-local-network access.
+The shipped app runs no bundled local server and triggers no local-network
+permission.
 
 ## FreshRSS
 
@@ -232,8 +237,7 @@ to the reverse-proxy note instead of falling back to a third-party proxy.
 ## Lemmy
 
 Lemmy publishes native RSS for communities, users, local timelines, and the
-federated timeline. Those are ordinary feeds and reuse the direct/proxy
-transport. Read-only scope and the comment caveat are documented in
+federated timeline. Those are ordinary feeds and reuse the direct transport. Read-only scope and the comment caveat are documented in
 [LEMMY.md](LEMMY.md).
 
 ## OPML

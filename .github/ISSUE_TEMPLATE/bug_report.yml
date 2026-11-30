@@ -32,7 +32,6 @@ body:
     attributes:
       label: Feed mode
       options:
-        - Demo data
         - Direct feed
         - FreshRSS
         - Miniflux

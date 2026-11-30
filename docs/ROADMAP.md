@@ -55,7 +55,8 @@ Shipped in this repository.
 - Two-column post reader for posts without comments or journal notes.
 - Three-column reader with a third rail when comments or notes exist.
 - Private per-post Journal notes stored locally, with add and delete.
-- `Journal` filter plus an info point for the dedicated Journal tab in design.
+- `Journal` filter plus an info point. Saved will collect starred posts and
+  journal entries in v0.3.3.
 - Scrollable long post images with sharp fades and up/down arrows.
 - Collapsed posts fit a single page, with an inline `Expand` and `Collapse` control.
 - Restyled post window, backdrop, header, image card, content card, and rail.

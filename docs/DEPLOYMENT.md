@@ -82,8 +82,9 @@ browser console for violations.
 
 The public site is the UI and fetches CORS-enabled feeds directly in the browser.
 A per-site CORS unblocker covers feeds that do not send
-`Access-Control-Allow-Origin`. The app runs no local server and requests no
-local-network access. FreshRSS and Miniflux add server-side fetching in v0.4.0.
+`Access-Control-Allow-Origin`. The app runs no bundled local server and triggers
+no local-network permission. FreshRSS and Miniflux add server-side fetching in
+v0.4.0.
 
 ## Custom domain
 

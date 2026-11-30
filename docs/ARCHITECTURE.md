@@ -97,7 +97,8 @@ upward; the scope group is pinned at the bottom so it stays near the pointer
 when the source list is long.
 
 The Journal controls include an info point explaining that entries are stored
-only on this device and that the dedicated Journal section is still in design.
+only on this device; Saved will collect starred posts and journal entries in
+v0.3.3.
 
 Opening a post marks it read and adds an entry to History. Read-on-scroll, when
 enabled, marks a card read after the whole card has been visible for 1.5 seconds;
@@ -242,7 +243,8 @@ parser and normalizer do not change.
   HTML sanitization, transport error classes, and cache/read-state preservation.
 - Post tests cover the two/three-column decision, media scroll edges, and the
   private journal add/remove/grouping helpers.
-- The reader backend suite is planned for v0.4.0 and will cover URL validation
-  and private-IP blocking.
+- The reader backend suite is planned for v0.4.0 and will cover backend URL
+  validation and token handling. It does not block private IPs; a user-hosted
+  FreshRSS or Miniflux may live on a LAN.
 - CI runs `bun run check` (type-check, tests, production build) on every push and
   pull request.

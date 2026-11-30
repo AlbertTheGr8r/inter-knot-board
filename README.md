@@ -42,8 +42,8 @@ version and links the repository.
 The post view now has a two-column reading layout by default and a three-column
 layout when comments or private journal notes are present. Long informational
 images scroll inside their card instead of being cropped, and the Journal filter
-collects posts with private field notes. The dedicated Journal tab is still in
-design. The top navigation now sits on the right in the reference's layered
+collects posts with private field notes. The top navigation now sits on the
+right in the reference's layered
 frame, and the profile pill shows the mindful meter as `remaining / cap`,
 turning red in the last five minutes.
 
@@ -51,7 +51,8 @@ Direct fetch is the only built-in transport. A static site cannot bypass CORS,
 so feeds that do not send `Access-Control-Allow-Origin` show a clear error in
 **Sources**; a per-site CORS unblocker is the supported way to read them.
 FreshRSS and Miniflux take over server-side fetching in v0.4.0. The app runs no
-local server and requests no local-network access. The board starts empty: there
+bundled local server and triggers no local-network permission. The board starts
+empty: there
 is no demo content and no bundled starter list.
 
 ## Mindful by default
@@ -100,7 +101,7 @@ it stays a queue.
   a third rail for comments or private notes when one exists.
 - **Private Journal.** Write local field notes on a post, read them in the
   Journal rail, filter the board by Journal, and delete notes. Nothing is
-  posted or synced; the dedicated Journal tab is still in design.
+  posted or synced.
 - **Scrollable post images.** Long strips keep their full width and scroll with
   sharp fades and up/down arrows. Short images fill the card as before.
 - Order-preserving masonry: 1 → 2 → 3 → 4 → 5 → 8 columns, depending on width.
@@ -158,9 +159,9 @@ deliberately deferred until the FreshRSS phase, when imported categories need a
 review flow. OPML folders are preserved on import but not shown yet.
 
 The planned daily-use setup is **GitHub Pages + a per-site CORS unblocker +
-browser storage**, with FreshRSS or Miniflux as optional sync backends. The app will never ship a
-public CORS proxy or ask you to paste feed credentials into a third-party
-service. See [docs/FEEDS.md](docs/FEEDS.md) for the contract and security
+browser storage**, with FreshRSS or Miniflux as optional sync backends. The app
+will never ship a public CORS proxy or ask you to paste feed credentials into a
+third-party service. See [docs/FEEDS.md](docs/FEEDS.md) for the contract and security
 requirements.
 
 ## Deploy
