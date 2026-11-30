@@ -34,7 +34,6 @@ body:
       options:
         - Demo data
         - Direct feed
-        - Local proxy
         - FreshRSS
         - Miniflux
         - Other / not applicable
@@ -66,10 +65,10 @@ body:
     id: environment
     attributes:
       label: Environment (optional)
-      description: Browser version, OS, display scale; for the local proxy, Bun version and how it runs.
+      description: Browser version, OS, display scale; for a reader backend, how it is hosted.
       placeholder: |
         Firefox 141 on Fedora 42, Wayland, 125% scale
-        Bun 1.4.4, bare `bun run tools/local-api/index.ts`
+        FreshRSS 1.26 behind a reverse proxy
     validations:
       required: false
   - type: textarea

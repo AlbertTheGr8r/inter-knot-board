@@ -55,7 +55,7 @@ do not. The reader should:
 
 1. Try the direct transport.
 2. On a CORS/network failure, keep the last cached posts and show the normal
-   "use the local proxy" guidance.
+   "use a per-site CORS unblocker" guidance.
 3. Never route the request through an unconfigured public proxy.
 
 This is the same transport path as any RSS feed, so no Lemmy-specific fetch code
@@ -95,6 +95,6 @@ party that sees the URLs. It must remain opt-in and should not be the default.
 
 ## Status
 
-Planned for **v0.5.0**, after the feed core and the local proxy. The native RSS
+Planned for **v0.5.0**, after the feed core and the reader backend work. The native RSS
 path is small enough that it can ship as soon as the generic feed pipeline is
 stable; comments are an additive layer, not a blocker.

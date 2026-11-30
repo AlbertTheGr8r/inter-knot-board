@@ -79,8 +79,7 @@ export class IkSources extends IkElement {
             <h2 id="ik-sources-title">Sources</h2>
             <p>
               Direct feeds, fetched by your browser. Feeds that block
-              cross-origin reads need a per-site CORS unblocker or the planned
-              local bridge.
+              cross-origin reads need a per-site CORS unblocker.
             </p>
           </div>
           <button

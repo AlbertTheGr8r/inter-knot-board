@@ -497,7 +497,7 @@ export class IkApp extends IkElement {
             ${
               hasFeeds
                 ? `${this.feeds.length} ${this.feeds.length === 1 ? "feed is" : "feeds are"} wired up, but ${failed > 0 ? `${failed} could not load.` : "none returned posts."} Check Sources for the exact error.`
-                : "Feeds are fetched directly by your browser. Paste a feed URL or import a FreshRSS/OPML export to start. Only feeds that allow cross-origin reads will load until the local proxy lands."
+                : "Feeds are fetched directly by your browser. Paste a feed URL or import a FreshRSS/OPML export to start. Only feeds that allow cross-origin reads will load; a per-site CORS unblocker can add the rest."
             }
           </p>
           <button

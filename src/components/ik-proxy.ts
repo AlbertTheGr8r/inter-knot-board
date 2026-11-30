@@ -470,7 +470,7 @@ export class IkProxy extends IkElement {
                   The board reads direct feeds. Your feed list, cached posts,
                   reading state, timer, and cap stay in this browser. No
                   account, telemetry, or hosted proxy. Feeds that block CORS
-                  need the local proxy, which is the next milestone.
+                  need a per-site CORS unblocker.
                 </p>
                 <div class="ik-proxy__build">
                   <span class="ik-proxy__build-version">${BUILD_LABEL}</span>
