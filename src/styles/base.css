@@ -299,3 +299,12 @@ svg {
   font-weight: 800;
   cursor: pointer;
 }
+
+/* One rendered stroke weight for every hand-drawn action icon. */
+.ik-icon {
+  stroke-width: 1.8px;
+}
+
+.ik-icon * {
+  vector-effect: non-scaling-stroke;
+}
