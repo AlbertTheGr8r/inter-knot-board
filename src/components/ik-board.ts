@@ -9,6 +9,7 @@ import {
 } from "../lib/pagination";
 import {
   isCardFullyVisible,
+  isCardMostlyVisible,
   READ_ON_SCROLL_DWELL_MS,
 } from "../lib/read-on-scroll";
 import { IkElement } from "../ui/base";
@@ -33,10 +34,12 @@ export class IkBoard extends IkElement {
 
   private observer?: ResizeObserver;
   private readObserver?: IntersectionObserver;
+  private starObserver?: IntersectionObserver;
   private readTimers = new Map<Element, number>();
   private pendingRead = new Set<string>();
   private readFrame = 0;
   private readFlush = 0;
+  private starFrame = 0;
   private interacted = false;
   private frame = 0;
   private cardWidth = 0;
@@ -54,6 +57,10 @@ export class IkBoard extends IkElement {
     this.observer?.disconnect();
     this.observer = undefined;
     this.stopReadObserver();
+    this.starObserver?.disconnect();
+    this.starObserver = undefined;
+    if (this.starFrame) cancelAnimationFrame(this.starFrame);
+    this.starFrame = 0;
     window.removeEventListener("scroll", this.onUserActivity);
     window.removeEventListener("keydown", this.onUserActivity);
     if (this.frame) cancelAnimationFrame(this.frame);
@@ -76,6 +83,7 @@ export class IkBoard extends IkElement {
       this.scheduleReadObserver();
     }
     if (changed.has("articles") || changed.has("columns")) {
+      this.scheduleStarObserver();
       const ids = new Set(this.columns.flat().map((article) => article.id));
       if (!this.activeId || !ids.has(this.activeId)) {
         this.activeId = this.columns[0]?.[0]?.id ?? null;
@@ -324,6 +332,41 @@ export class IkBoard extends IkElement {
 
   private onUserActivity = (): void => {
     this.interacted = true;
+  };
+
+  keyboardTargetId(): string | null {
+    const hovered = this.querySelector<HTMLElement>(".ik-card:hover");
+    return hovered?.dataset.articleId ?? this.activeId;
+  }
+
+  private scheduleStarObserver(): void {
+    if (this.starFrame) return;
+    this.starFrame = requestAnimationFrame(() => {
+      this.starFrame = 0;
+      this.syncStarObserver();
+    });
+  }
+
+  private syncStarObserver(): void {
+    this.starObserver?.disconnect();
+    this.starObserver = new IntersectionObserver(this.onStarIntersection, {
+      threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.98, 1],
+      rootMargin: "-84px 0px -40px 0px",
+    });
+    for (const card of this.querySelectorAll("ik-card")) {
+      this.starObserver.observe(card);
+    }
+  }
+
+  private onStarIntersection = (entries: IntersectionObserverEntry[]): void => {
+    for (const entry of entries) {
+      const card = entry.target as HTMLElement & { starVisible?: boolean };
+      card.starVisible = isCardMostlyVisible({
+        cardHeight: entry.boundingClientRect.height,
+        visibleHeight: entry.intersectionRect.height,
+        rootHeight: entry.rootBounds?.height ?? window.innerHeight,
+      });
+    }
   };
 
   private scheduleReadObserver(): void {

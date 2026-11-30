@@ -18,7 +18,7 @@ import { feedHost } from "../lib/feed/url";
 import { relativeTime } from "../lib/format";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { penIcon, refreshIcon } from "../ui/icons";
+import { closeIcon, penIcon, refreshIcon } from "../ui/icons";
 
 export interface SourceSummary {
   id: string;
@@ -351,14 +351,34 @@ export class IkSources extends IkElement {
           </span>
         </button>
 
-        <button
-          class="ik-source-card__open"
-          type="button"
-          aria-label=${`Open the board filtered to ${feedDisplayTitle(feed)}`}
-          @click=${() => this.openSource(feed.id)}
-        >
-          <span class="ik-source-card__body">
-            <strong>${feedDisplayTitle(feed)}</strong>
+        <div class="ik-source-card__main">
+          <button
+            class="ik-source-card__open"
+            type="button"
+            aria-label=${`Open the board filtered to ${feedDisplayTitle(feed)}`}
+            @click=${() => this.openSource(feed.id)}
+          ></button>
+          <div class="ik-source-card__body">
+            <div class="ik-source-card__title-row">
+              <strong>${feedDisplayTitle(feed)}</strong>
+              <button
+                class="ik-source-card__name-edit"
+                type="button"
+                aria-label=${`Rename ${feedDisplayTitle(feed)}`}
+                title="Rename source"
+                aria-expanded=${this.titleEditId === feed.id ? "true" : "false"}
+                aria-controls=${
+                  this.titleEditId === feed.id
+                    ? `ik-source-title-${feed.id}`
+                    : nothing
+                }
+                data-rename-feed=${feed.id}
+                ?disabled=${busy || this.titleBusy}
+                @click=${() => this.toggleTitleEditor(feed)}
+              >
+                ${penIcon}
+              </button>
+            </div>
             <span class="ik-source-card__url"
               >${feedHost(feed.siteUrl ?? feed.url)}</span
             >
@@ -389,8 +409,8 @@ export class IkSources extends IkElement {
                     }`
                 : nothing
             }
-          </span>
-        </button>
+          </div>
+        </div>
 
         <span class="ik-source-card__actions">
           ${
@@ -420,23 +440,6 @@ export class IkSources extends IkElement {
                 `
               : html`
                   <button
-                    class="ik-source-card__action"
-                    type="button"
-                    aria-label=${`Rename ${feedDisplayTitle(feed)}`}
-                    title="Rename source"
-                    aria-expanded=${this.titleEditId === feed.id ? "true" : "false"}
-                    aria-controls=${
-                      this.titleEditId === feed.id
-                        ? `ik-source-title-${feed.id}`
-                        : nothing
-                    }
-                    data-rename-feed=${feed.id}
-                    ?disabled=${busy || this.titleBusy}
-                    @click=${() => this.toggleTitleEditor(feed)}
-                  >
-                    ${penIcon}
-                  </button>
-                  <button
                     class=${`ik-source-card__action${busy ? " is-busy" : ""}`}
                     type="button"
                     aria-label=${`Refresh ${feedDisplayTitle(feed)}`}
@@ -455,7 +458,7 @@ export class IkSources extends IkElement {
                     ?disabled=${busy}
                     @click=${() => this.askRemove(feed.id)}
                   >
-                    ×
+                    ${closeIcon}
                   </button>
                 `
           }

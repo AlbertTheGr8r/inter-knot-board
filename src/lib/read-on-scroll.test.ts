@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCardFullyVisible } from "./read-on-scroll";
+import { isCardFullyVisible, isCardMostlyVisible } from "./read-on-scroll";
 
 describe("isCardFullyVisible", () => {
   it("requires the whole card when it fits in the reading area", () => {
@@ -41,6 +41,42 @@ describe("isCardFullyVisible", () => {
       isCardFullyVisible({
         cardHeight: 0,
         visibleHeight: 0,
+        rootHeight: 800,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("isCardMostlyVisible", () => {
+  it("accepts 80% of a card that fits", () => {
+    expect(
+      isCardMostlyVisible({
+        cardHeight: 400,
+        visibleHeight: 320,
+        rootHeight: 800,
+      }),
+    ).toBe(true);
+    expect(
+      isCardMostlyVisible({
+        cardHeight: 400,
+        visibleHeight: 319,
+        rootHeight: 800,
+      }),
+    ).toBe(false);
+  });
+
+  it("accepts 80% of the reading area for a tall card", () => {
+    expect(
+      isCardMostlyVisible({
+        cardHeight: 1200,
+        visibleHeight: 640,
+        rootHeight: 800,
+      }),
+    ).toBe(true);
+    expect(
+      isCardMostlyVisible({
+        cardHeight: 1200,
+        visibleHeight: 639,
         rootHeight: 800,
       }),
     ).toBe(false);

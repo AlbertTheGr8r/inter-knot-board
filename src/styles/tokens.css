@@ -21,6 +21,27 @@
   --ik-cyan: #addfff;
   --ik-blue: #6bd0ff;
 
+  --ik-button-fill: #1a1b1b;
+  --ik-button-fill-hover: #202020;
+  --ik-button-border: #6b6b6b;
+  --ik-button-content: #fff;
+  --ik-danger-fill: #0b0b0b;
+  --ik-danger-border: var(--ik-red-bright);
+  --ik-danger-content: var(--ik-red-bright);
+  --ik-danger-fill-hover: var(--ik-red-bright);
+  --ik-danger-content-hover: var(--ik-accent-ink);
+  --ik-journal-top: #4bcafa;
+  --ik-journal-bottom: #005eff;
+  --ik-journal-border-top: #6cd3f0;
+  --ik-journal-border-bottom: #004dde;
+  --ik-journal-text-stroke: #035dff;
+  --ik-target: 44px;
+  --ik-dot-image:
+    radial-gradient(circle, #000 1.2px, transparent 1.4px),
+    radial-gradient(circle, #000 1.2px, transparent 1.4px);
+  --ik-dot-size: 6px 6px;
+  --ik-dot-position: 0 0, 3px 3px;
+
   --ik-radius-xs: 6px;
   --ik-radius-sm: 10px;
   --ik-radius: 13px;

@@ -9,7 +9,6 @@ const outlineIcons = [
   "gearIcon",
   "chevronDownIcon",
   "chevronUpIcon",
-  "penIcon",
   "lockIcon",
   "trashIcon",
   "closeIcon",
@@ -23,6 +22,8 @@ const filledIcons = [
   "triangleUpIcon",
   "heartIcon",
   "starIcon",
+  "penIcon",
+  "bookIcon",
 ] as const;
 
 function draw(icon: TemplateResult): HTMLElement {

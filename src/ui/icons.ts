@@ -57,8 +57,15 @@ export const triangleUpIcon = svg`
 `;
 
 export const penIcon = svg`
-  <svg viewBox="0 0 16 16" aria-hidden="true" class="ik-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m3 13 1-3.4L11.4 2.2a1.2 1.2 0 0 1 1.7 0l.7.7a1.2 1.2 0 0 1 0 1.7L6.4 12 3 13Z"></path>
+  <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+    <path d="M11.1 1.6a1.5 1.5 0 0 1 2.1 0l1.2 1.2a1.5 1.5 0 0 1 0 2.1l-8.2 8.2-4.2 1 1-4.2 8.1-8.3Z"></path>
+  </svg>
+`;
+
+export const bookIcon = svg`
+  <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" stroke="#000" stroke-width="0.9" stroke-linejoin="round" paint-order="stroke">
+    <path d="M2.2 2.8h4.4c.8 0 1.4.6 1.4 1.4v8.6c0-.7-.6-1.2-1.4-1.2H2.2V2.8Z"></path>
+    <path d="M13.8 2.8H9.4c-.8 0-1.4.6-1.4 1.4v8.6c0-.7.6-1.2 1.4-1.2h4.4V2.8Z"></path>
   </svg>
 `;
 
