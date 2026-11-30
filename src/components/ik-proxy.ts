@@ -302,6 +302,7 @@ export class IkProxy extends IkElement {
                         <button
                           class="ik-proxy__text-button"
                           type="button"
+                          data-photo-close
                           @click=${this.closePhotoEditor}
                         >
                           Close
@@ -712,6 +713,7 @@ export class IkProxy extends IkElement {
       this.photoError = "";
       this.photoStatus = status;
       this.emitProfile(next);
+      this.restorePhotoFocus();
       return true;
     } catch (error) {
       this.photoStatus = "";
@@ -721,6 +723,18 @@ export class IkProxy extends IkElement {
           : "The profile could not be saved in this browser.";
       return false;
     }
+  }
+
+  private restorePhotoFocus(): void {
+    const active = document.activeElement as HTMLElement | null;
+    const inside = Boolean(
+      active && active !== document.body && this.contains(active),
+    );
+    if (inside && !(active as HTMLButtonElement).disabled) return;
+    if (active && active !== document.body && !inside) return;
+    this.querySelector<HTMLButtonElement>("[data-photo-close]")?.focus({
+      preventScroll: true,
+    });
   }
 
   private emitProfile(profile: Profile): void {

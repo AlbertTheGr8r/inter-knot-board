@@ -493,6 +493,7 @@ export class IkSources extends IkElement {
           <button
             class="ik-source-avatar__button"
             type="button"
+            data-avatar-close=${feed.id}
             @click=${this.closeAvatarEditor}
           >
             Close
@@ -690,6 +691,18 @@ export class IkSources extends IkElement {
     );
   }
 
+  private restoreEditorFocus(): void {
+    const active = document.activeElement as HTMLElement | null;
+    const inside = Boolean(
+      active && active !== document.body && this.contains(active),
+    );
+    if (inside && !(active as HTMLButtonElement).disabled) return;
+    if (active && active !== document.body && !inside) return;
+    this.querySelector<HTMLButtonElement>(
+      `[data-avatar-close="${this.avatarEditId}"]`,
+    )?.focus({ preventScroll: true });
+  }
+
   private settleAvatar(
     opId: number,
     result: { ok: boolean; error?: string },
@@ -703,6 +716,7 @@ export class IkSources extends IkElement {
       this.avatarError = "";
       this.announce("status", successMessage);
       onSuccess?.();
+      this.restoreEditorFocus();
     } else {
       const message = result.error ?? "The avatar could not be saved.";
       this.avatarStatus = "";
