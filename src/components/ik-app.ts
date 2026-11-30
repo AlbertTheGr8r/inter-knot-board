@@ -461,6 +461,7 @@ export class IkApp extends IkElement {
       <ik-board
         .articles=${this.pagedVisible}
         .feedAvatars=${this.feedAvatars}
+        .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
@@ -520,6 +521,7 @@ export class IkApp extends IkElement {
       <ik-board
         .articles=${articles}
         .feedAvatars=${this.feedAvatars}
+        .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>

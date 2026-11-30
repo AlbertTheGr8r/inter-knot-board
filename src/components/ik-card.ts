@@ -11,12 +11,14 @@ export class IkCard extends IkElement {
     article: { attribute: false },
     feedAvatar: { attribute: false },
     imageFailed: { state: true },
+    journaled: { type: Boolean },
     tabIndex: { type: Number },
   };
 
   article: Article | null = null;
   feedAvatar?: string;
   imageFailed = false;
+  journaled = false;
   tabIndex = 0;
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -84,6 +86,28 @@ export class IkCard extends IkElement {
         </div>
 
         <div class="ik-card__body">
+          ${
+            article.starred || this.journaled
+              ? html`
+                  <p class="ik-card__flags">
+                    ${
+                      article.starred
+                        ? html`<span class="ik-card__flag is-star"
+                            >Starred</span
+                          >`
+                        : nothing
+                    }
+                    ${
+                      this.journaled
+                        ? html`<span class="ik-card__flag is-journal"
+                            >Journal</span
+                          >`
+                        : nothing
+                    }
+                  </p>
+                `
+              : nothing
+          }
           <p class="ik-card__title">
             <span class=${tagClass}>[${article.tag}]</span>
             ${article.title}

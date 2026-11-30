@@ -18,6 +18,7 @@ export class IkBoard extends IkElement {
   static properties = {
     articles: { attribute: false },
     feedAvatars: { attribute: false },
+    journaledIds: { attribute: false },
     readOnScroll: { type: Boolean },
     columns: { state: true },
     activeId: { state: true },
@@ -25,6 +26,7 @@ export class IkBoard extends IkElement {
 
   articles: Article[] = [];
   feedAvatars: Record<string, string> = {};
+  journaledIds: ReadonlySet<string> = new Set();
   readOnScroll = false;
   columns: Article[][] = [];
   activeId: string | null = null;
@@ -121,6 +123,7 @@ export class IkBoard extends IkElement {
                     role="listitem"
                     .article=${article}
                     .feedAvatar=${this.feedAvatars[article.feedId]}
+                    .journaled=${this.journaledIds.has(article.id)}
                     .tabIndex=${article.id === activeId ? 0 : -1}
                     style=${`--ik-card-size:${estimate}px`}
                   ></ik-card>
