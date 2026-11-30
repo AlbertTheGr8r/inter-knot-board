@@ -2136,7 +2136,7 @@ test("rejects an oversized avatar without probing it", async ({ page }) => {
   await page.getByRole("button", { name: "Use URL" }).click();
 
   await expect(page.locator(".ik-source-avatar__error")).toHaveText(
-    "That image could not be loaded.",
+    "That image is too large. Choose one under 8 MB.",
   );
   expect(requests).toHaveLength(1);
 });
@@ -2351,7 +2351,7 @@ test("restores focus after source and profile avatar saves", async ({
   page,
 }) => {
   await addSingleFeed(page, FEED_URL);
-  const sourceClose = page.getByRole("button", { name: "Close", exact: true });
+  const sourceClose = page.locator("[data-avatar-close]");
   await page.locator(".ik-source-card__avatar").click();
 
   await page.fill('input[id^="ik-avatar-url-"]', ICON_URL);
@@ -2371,21 +2371,33 @@ test("restores focus after source and profile avatar saves", async ({
   await page.goto("/");
   await page.locator(".ik-profile").click();
   await page.locator(".ik-proxy__avatar-edit").click();
-  const photoClose = page.getByRole("button", { name: "Close", exact: true });
+  const photoClose = page.locator("[data-photo-close]");
 
   await page.fill("#ik-profile-photo-url", ICON_URL);
   await page.getByRole("button", { name: "Use URL" }).click();
   await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
     "Photo saved locally.",
   );
-  await expect(photoClose).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.activeElement?.hasAttribute("data-photo-close") ?? false,
+      ),
+    )
+    .toBe(true);
 
   await page.locator("#ik-profile-photo").focus();
   await page.locator("#ik-profile-photo").setInputFiles(ICON_PNG);
   await expect(page.locator(".ik-proxy__photo-status")).toHaveText(
     "Photo saved.",
   );
-  await expect(photoClose).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.activeElement?.hasAttribute("data-photo-close") ?? false,
+      ),
+    )
+    .toBe(true);
 });
 
 test.describe("narrow Proxy header", () => {
@@ -2534,6 +2546,7 @@ test("ignores a photo result after closing Proxy", async ({ page }) => {
 
   await page.fill("#ik-profile-photo-url", REMOTE_AVATAR_URL);
   await page.getByRole("button", { name: "Use URL" }).click();
+  await expect(page.locator(".ik-proxy__photo-status")).toHaveText("Working…");
 
   await page.getByRole("button", { name: "Close Proxy menu" }).click();
   await expect(page.locator(".ik-proxy")).toBeHidden();

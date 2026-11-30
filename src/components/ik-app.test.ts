@@ -697,7 +697,7 @@ describe("feed avatar persistence", () => {
       app as unknown as {
         committedIcons: Map<string, string | undefined>;
       }
-    ).committedIcons.set("f1", undefined);
+    ).committedIcons.set("f1", "data:image/webp;base64,committed");
     vi.mocked(saveFeeds)
       .mockRejectedValueOnce(new Error("one"))
       .mockRejectedValueOnce(new Error("two"));
@@ -715,7 +715,28 @@ describe("feed avatar persistence", () => {
     await one;
     await two;
 
-    expect(app.feeds[0].customIcon).toBeUndefined();
+    expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,committed");
+  });
+
+  it("keeps the last successful write after a later failure", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    vi.mocked(saveFeeds)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("late"));
+
+    await app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,kept",
+      opId: 1,
+    });
+    await app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,lost",
+      opId: 2,
+    });
+
+    expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,kept");
   });
 
   it("keeps an article-cache failure after a feed-only avatar save", async () => {
@@ -734,7 +755,8 @@ describe("feed avatar persistence", () => {
     expect(app.writeError?.message).toBe("Article data could not be saved.");
 
     vi.mocked(saveArticleCache).mockResolvedValue(undefined);
-    await app.persistState();
+    app.retryWrite();
+    await app.persistChain;
     expect(app.writeError).toBeNull();
   });
 

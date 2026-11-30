@@ -674,7 +674,7 @@ export class IkProxy extends IkElement {
     const opId = ++this.photoOp;
     this.photoBusy = true;
     this.photoError = "";
-    this.photoStatus = "";
+    this.photoStatus = "Working…";
     try {
       const prepared = await prepareRemoteAvatar(url, 256);
       if (opId !== this.photoOp) return;
@@ -717,6 +717,7 @@ export class IkProxy extends IkElement {
       this.photoStatus = status;
       this.emitProfile(next);
       this.restorePhotoFocus();
+      void this.updateComplete.then(() => this.restorePhotoFocus());
       return true;
     } catch (error) {
       this.photoStatus = "";
@@ -724,6 +725,7 @@ export class IkProxy extends IkElement {
         error instanceof Error
           ? error.message
           : "The profile could not be saved in this browser.";
+      void this.updateComplete.then(() => this.restorePhotoFocus());
       return false;
     }
   }

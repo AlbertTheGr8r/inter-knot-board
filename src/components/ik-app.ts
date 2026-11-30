@@ -1728,6 +1728,7 @@ export class IkApp extends IkElement {
       iconVersion: ICON_RULES_VERSION,
       avatarRevision: (current.avatarRevision ?? 0) + 1,
     };
+    const appliedRevision = next.avatarRevision;
     delete next.customIcon;
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
 
@@ -1744,7 +1745,8 @@ export class IkApp extends IkElement {
         if (
           item.icon !== discoveredIcon ||
           item.iconVersion !== ICON_RULES_VERSION ||
-          item.customIcon
+          item.customIcon ||
+          item.avatarRevision !== appliedRevision
         ) {
           return item;
         }

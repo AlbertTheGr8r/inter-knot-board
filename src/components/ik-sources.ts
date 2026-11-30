@@ -731,6 +731,7 @@ export class IkSources extends IkElement {
       this.avatarStatus = "";
       this.avatarError = message;
       this.announce("alert", message);
+      this.restoreEditorFocus();
     }
     return true;
   }

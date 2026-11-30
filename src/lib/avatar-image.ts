@@ -187,6 +187,13 @@ export function avatarUrlError(raw: string): string | null {
   return "Enter a valid image URL.";
 }
 
+export class AvatarTooLargeError extends Error {
+  constructor() {
+    super("That image is too large. Choose one under 8 MB.");
+    this.name = "AvatarTooLargeError";
+  }
+}
+
 export interface PreparedRemoteAvatar {
   /** A locally compressed data URL, or the validated remote URL. */
   src: string;
@@ -290,7 +297,7 @@ export async function prepareRemoteAvatar(
   size = 256,
 ): Promise<PreparedRemoteAvatar | null> {
   const fetched = await fetchAvatarFile(url);
-  if (fetched === "too-large") return null;
+  if (fetched === "too-large") throw new AvatarTooLargeError();
 
   if (fetched !== "fallback") {
     try {
