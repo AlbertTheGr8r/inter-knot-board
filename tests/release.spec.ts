@@ -2244,6 +2244,7 @@ test("exposes avatar editor relationships and one live announcement", async ({
   await expect(page.locator(".ik-live--alert")).toHaveText(
     "Choose an image file.",
   );
+  await expect(page.locator('input[id^="ik-avatar-file-"]')).toBeFocused();
 
   await page.fill('input[id^="ik-avatar-url-"]', "not a url");
   await page.getByRole("button", { name: "Use URL" }).click();
@@ -2255,6 +2256,7 @@ test("exposes avatar editor relationships and one live announcement", async ({
   await expect(page.locator(".ik-live--alert")).toHaveText(
     "Enter a valid image URL.",
   );
+  await expect(page.locator('input[id^="ik-avatar-url-"]')).toBeFocused();
 
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(trigger).not.toHaveAttribute("aria-controls", /.+/);
@@ -2809,6 +2811,7 @@ test("validates a profile photo URL", async ({ page }) => {
     "aria-describedby",
     /.+/,
   );
+  await expect(page.locator("#ik-profile-photo-url")).toBeFocused();
 
   await page.fill("#ik-profile-photo-url", `${FIXTURE_ORIGIN}/missing.png`);
   await page.getByRole("button", { name: "Use URL" }).click();

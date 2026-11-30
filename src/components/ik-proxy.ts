@@ -655,6 +655,7 @@ export class IkProxy extends IkElement {
       if (opId !== this.photoOp) return;
       this.photoError =
         error instanceof Error ? error.message : "The photo could not be read.";
+      this.focusPhotoField("#ik-profile-photo");
     } finally {
       if (opId === this.photoOp) this.photoBusy = false;
     }
@@ -666,6 +667,7 @@ export class IkProxy extends IkElement {
     if (!url) {
       this.photoError =
         avatarUrlError(this.photoUrl) ?? "Enter a valid image URL.";
+      this.focusPhotoField("#ik-profile-photo-url");
       return;
     }
 
@@ -678,6 +680,7 @@ export class IkProxy extends IkElement {
       if (opId !== this.photoOp) return;
       if (!prepared) {
         this.photoError = "That image could not be loaded.";
+        this.focusPhotoField("#ik-profile-photo-url");
         return;
       }
 
@@ -723,6 +726,12 @@ export class IkProxy extends IkElement {
           : "The profile could not be saved in this browser.";
       return false;
     }
+  }
+
+  private focusPhotoField(selector: string): void {
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLInputElement>(selector)?.focus();
+    });
   }
 
   private restorePhotoFocus(): void {

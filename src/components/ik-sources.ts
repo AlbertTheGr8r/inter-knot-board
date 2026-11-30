@@ -274,10 +274,17 @@ export class IkSources extends IkElement {
     );
   }
 
-  private setAvatarError(message: string): void {
+  private setAvatarError(message: string, field: "file" | "url" = "url"): void {
     this.avatarError = message;
     this.avatarStatus = "";
     this.announce("alert", message);
+    void this.updateComplete.then(() => {
+      const selector =
+        field === "file"
+          ? 'input[id^="ik-avatar-file-"]'
+          : 'input[id^="ik-avatar-url-"]';
+      this.querySelector<HTMLInputElement>(selector)?.focus();
+    });
   }
 
   clearFeedUrl(): void {
@@ -602,6 +609,7 @@ export class IkSources extends IkElement {
       this.avatarBusy = false;
       this.setAvatarError(
         error instanceof Error ? error.message : "The image could not be read.",
+        "file",
       );
     }
   }
