@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Article } from "../data/types";
-import { filterArticles, matchesScope } from "./article-filter";
+import {
+  filterArticles,
+  matchesSavedFilter,
+  matchesScope,
+} from "./article-filter";
 
 const article = (id: string, unread: boolean, feedId: string): Article =>
   ({
@@ -72,5 +76,36 @@ describe("filterArticles", () => {
         (item) => item.id,
       ),
     ).toEqual(["a"]);
+  });
+});
+
+describe("matchesSavedFilter", () => {
+  const journalIds = new Set(["a", "c"]);
+  const savedArticles = [
+    { ...article("a", true, "one"), starred: true } as Article,
+    { ...article("b", false, "one"), starred: true } as Article,
+    { ...article("c", true, "two"), starred: false } as Article,
+    { ...article("d", true, "two"), starred: false } as Article,
+  ];
+
+  it("collects starred and journaled posts without duplicates", () => {
+    expect(
+      savedArticles
+        .filter((item) => matchesSavedFilter(item, "all", journalIds))
+        .map((item) => item.id),
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  it("separates starred posts from journaled posts", () => {
+    expect(
+      savedArticles
+        .filter((item) => matchesSavedFilter(item, "starred", journalIds))
+        .map((item) => item.id),
+    ).toEqual(["a", "b"]);
+    expect(
+      savedArticles
+        .filter((item) => matchesSavedFilter(item, "journal", journalIds))
+        .map((item) => item.id),
+    ).toEqual(["a", "c"]);
   });
 });

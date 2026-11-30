@@ -11,11 +11,13 @@ export class IkCard extends IkElement {
     article: { attribute: false },
     feedAvatar: { attribute: false },
     imageFailed: { state: true },
+    tabIndex: { type: Number },
   };
 
   article: Article | null = null;
   feedAvatar?: string;
   imageFailed = false;
+  tabIndex = 0;
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (!changed.has("article")) return;
@@ -43,13 +45,6 @@ export class IkCard extends IkElement {
         class="ik-card"
         data-article-id=${article.id}
         data-read=${article.unread ? "false" : "true"}
-        tabindex="0"
-        role="button"
-        aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
-          article.publishedAt,
-        )}.`}
-        @click=${this.open}
-        @keydown=${this.onKeydown}
       >
         <div
           class="ik-card__media"
@@ -95,6 +90,16 @@ export class IkCard extends IkElement {
           </p>
           <p class="ik-card__excerpt">${article.excerpt}</p>
         </div>
+
+        <button
+          class="ik-card__open"
+          type="button"
+          tabindex=${this.tabIndex}
+          aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
+            article.publishedAt,
+          )}.`}
+          @click=${this.open}
+        ></button>
       </article>
     `;
   }
@@ -108,12 +113,6 @@ export class IkCard extends IkElement {
         composed: true,
       }),
     );
-  };
-
-  private onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    this.open();
   };
 
   private onImageError = (): void => {

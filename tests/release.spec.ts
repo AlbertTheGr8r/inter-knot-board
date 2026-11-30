@@ -3034,3 +3034,82 @@ test.describe("coarse pointer post panes", () => {
     expect(target).toEqual({ width: "44px", height: "44px" });
   });
 });
+
+test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
+  await openBoard(page);
+  const starredId = await articleIdOf(page);
+  const journalId = await page
+    .locator("ik-card")
+    .nth(1)
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!journalId) throw new Error("the second card has no article id");
+
+  await cardById(page, starredId).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Star post" }).click();
+  await closePost(page);
+
+  await cardById(page, journalId).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.fill("#ik-journal-entry", "A private note.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await closePost(page);
+
+  const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
+  await page.locator('ui-tabs-tab[value="saved"] button').click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(2);
+
+  await page.locator(".ik-filter__button").click();
+  await page.getByRole("button", { name: "Starred", exact: true }).click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${starredId}"]`),
+  ).toHaveCount(1);
+
+  await page.locator(".ik-filter__button").click();
+  await page.getByRole("button", { name: "Journals", exact: true }).click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${journalId}"]`),
+  ).toHaveCount(1);
+});
+
+test("#51 moves through the board with arrows and one tab stop", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const first = page.locator("ik-card").first();
+  await expect(first.locator(".ik-card__open")).toHaveAttribute(
+    "tabindex",
+    "0",
+  );
+  await expect(
+    page.locator("ik-card").nth(1).locator(".ik-card__open"),
+  ).toHaveAttribute("tabindex", "-1");
+  await expect(page.locator('ik-card[role="listitem"]')).toHaveCount(8);
+  await expect(page.locator('.ik-card[role="button"]')).toHaveCount(0);
+
+  const firstId = await articleIdOf(page);
+  await first.locator(".ik-card__open").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => focusedCardId(page)).not.toBe(firstId);
+  const rightId = await focusedCardId(page);
+
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => focusedCardId(page)).not.toBe(rightId);
+  const downId = await focusedCardId(page);
+
+  await page.keyboard.press("Tab");
+  await expect.poll(() => focusedCardId(page)).toBeNull();
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => focusedCardId(page)).toBe(downId);
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ik-post")).toBeVisible();
+});

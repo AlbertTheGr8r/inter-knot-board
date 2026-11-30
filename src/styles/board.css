@@ -51,7 +51,7 @@ ik-card {
 
 /* Keyboard focus only: the inner card still owns the focus, so match it here
    rather than on plain :focus-within (which would also ring mouse clicks). */
-ik-card:has(.ik-card:focus-visible) {
+ik-card:has(.ik-card__open:focus-visible) {
   outline: 2px solid var(--ik-accent);
   outline-offset: 3px;
 }
@@ -125,6 +125,17 @@ ik-card:has(.ik-card:focus-visible) {
   letter-spacing: 0.03em;
   line-height: 1;
   white-space: nowrap;
+}
+
+.ik-card__open {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
 }
 
 .ik-card__info {

@@ -20,12 +20,14 @@ export class IkBoard extends IkElement {
     feedAvatars: { attribute: false },
     readOnScroll: { type: Boolean },
     columns: { state: true },
+    activeId: { state: true },
   };
 
   articles: Article[] = [];
   feedAvatars: Record<string, string> = {};
   readOnScroll = false;
   columns: Article[][] = [];
+  activeId: string | null = null;
 
   private observer?: ResizeObserver;
   private readObserver?: IntersectionObserver;
@@ -36,6 +38,7 @@ export class IkBoard extends IkElement {
   private interacted = false;
   private frame = 0;
   private cardWidth = 0;
+  private focusWithin = false;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -70,6 +73,16 @@ export class IkBoard extends IkElement {
     ) {
       this.scheduleReadObserver();
     }
+    if (changed.has("articles") || changed.has("columns")) {
+      const ids = new Set(this.columns.flat().map((article) => article.id));
+      if (!this.activeId || !ids.has(this.activeId)) {
+        this.activeId = this.columns[0]?.[0]?.id ?? null;
+      }
+      if (this.focusWithin && this.activeId) {
+        const id = this.activeId;
+        void this.updateComplete.then(() => this.focusCard(id));
+      }
+    }
   }
 
   render(): TemplateResult {
@@ -85,8 +98,16 @@ export class IkBoard extends IkElement {
       `;
     }
 
+    const activeId = this.activeId ?? this.columns[0]?.[0]?.id ?? null;
+
     return html`
-      <div class="ik-board" role="list">
+      <div
+        class="ik-board"
+        role="list"
+        @focusin=${this.onFocusIn}
+        @focusout=${this.onFocusOut}
+        @keydown=${this.onKeydown}
+      >
         ${this.columns.map(
           (column) => html`
             <div class="ik-board__col" role="presentation">
@@ -100,6 +121,7 @@ export class IkBoard extends IkElement {
                     role="listitem"
                     .article=${article}
                     .feedAvatar=${this.feedAvatars[article.feedId]}
+                    .tabIndex=${article.id === activeId ? 0 : -1}
                     style=${`--ik-card-size:${estimate}px`}
                   ></ik-card>
                 `;
@@ -109,6 +131,86 @@ export class IkBoard extends IkElement {
         )}
       </div>
     `;
+  }
+
+  private onFocusIn = (event: FocusEvent): void => {
+    const host = (event.target as Element | null)?.closest?.("ik-card");
+    const id = host
+      ?.querySelector<HTMLElement>(".ik-card")
+      ?.getAttribute("data-article-id");
+    if (!id) return;
+    this.focusWithin = true;
+    if (this.activeId !== id) this.activeId = id;
+  };
+
+  private onFocusOut = (event: FocusEvent): void => {
+    const next = event.relatedTarget as Node | null;
+    if (!next || !this.contains(next)) this.focusWithin = false;
+  };
+
+  private onKeydown = (event: KeyboardEvent): void => {
+    const target = event.target as HTMLElement | null;
+    if (!target?.classList.contains("ik-card__open")) return;
+    const host = target.closest("ik-card");
+    const id = host
+      ?.querySelector<HTMLElement>(".ik-card")
+      ?.getAttribute("data-article-id");
+    if (!id) return;
+
+    const position = this.findPosition(id);
+    if (!position) return;
+
+    let next: Article | undefined;
+    switch (event.key) {
+      case "ArrowDown":
+        next = this.columns[position.column]?.[position.row + 1];
+        break;
+      case "ArrowUp":
+        next = this.columns[position.column]?.[position.row - 1];
+        break;
+      case "ArrowRight": {
+        const column = this.columns[position.column + 1];
+        next = column?.[Math.min(position.row, column.length - 1)];
+        break;
+      }
+      case "ArrowLeft": {
+        const column = this.columns[position.column - 1];
+        next = column?.[Math.min(position.row, column.length - 1)];
+        break;
+      }
+      case "Home":
+        next = this.columns[position.column]?.[0];
+        break;
+      case "End": {
+        const column = this.columns[position.column];
+        next = column?.[column.length - 1];
+        break;
+      }
+      default:
+        return;
+    }
+
+    if (!next || next.id === id) return;
+    event.preventDefault();
+    this.activeId = next.id;
+    const nextId = next.id;
+    void this.updateComplete.then(() => this.focusCard(nextId));
+  };
+
+  private findPosition(id: string): { column: number; row: number } | null {
+    for (let column = 0; column < this.columns.length; column += 1) {
+      const row = this.columns[column]!.findIndex(
+        (article) => article.id === id,
+      );
+      if (row >= 0) return { column, row };
+    }
+    return null;
+  }
+
+  private focusCard(id: string): void {
+    this.querySelector<HTMLElement>(
+      `.ik-card[data-article-id="${CSS.escape(id)}"] .ik-card__open`,
+    )?.focus();
   }
 
   private scheduleLayout(): void {
