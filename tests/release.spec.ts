@@ -3011,6 +3011,12 @@ test.describe("coarse pointer post panes", () => {
       .evaluate((element) => getComputedStyle(element).paddingRight);
     expect(padding).toBe("18px");
 
+    const star = await page.locator(".ik-post__save").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { width: style.width, height: style.height };
+    });
+    expect(star).toEqual({ width: "44px", height: "44px" });
+
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.evaluate(() => {
       const content = document.querySelector(".ik-post__content");
@@ -3135,6 +3141,10 @@ test("#51 moves through the board with arrows and one tab stop", async ({
   await expect(first.locator(".ik-card__open")).toHaveAttribute(
     "tabindex",
     "0",
+  );
+  await expect(first.locator(".ik-card__open")).toHaveAttribute(
+    "aria-haspopup",
+    "dialog",
   );
   await expect(
     page.locator("ik-card").nth(1).locator(".ik-card__open"),

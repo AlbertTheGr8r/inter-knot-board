@@ -42,7 +42,7 @@ version and links the repository.
 The post view now has a two-column reading layout by default and a three-column
 layout when comments or private journal notes are present. Long informational
 images scroll inside their card instead of being cropped, and the Journal filter
-collects posts with private field notes. The top navigation now sits on the
+Saved → Journals collects posts with private field notes. The top navigation now sits on the
 right in the reference's layered frame, and the profile pill shows the mindful
 meter as `remaining / cap`, turning red in the last five minutes.
 
