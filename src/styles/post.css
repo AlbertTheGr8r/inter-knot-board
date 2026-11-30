@@ -1546,3 +1546,20 @@ ui-dialog-close {
   font-size: 12px;
   font-weight: 700;
 }
+
+@media (pointer: coarse) {
+  .ik-post__scroll-arrow {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ik-post__content-pane .ik-post__scroll-arrow,
+  .ik-post__rail-pane .ik-post__scroll-arrow {
+    right: 4px;
+  }
+
+  .ik-post__content-scroll,
+  .ik-post__rail-scroll {
+    padding-right: 54px;
+  }
+}

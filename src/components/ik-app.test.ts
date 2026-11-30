@@ -1607,6 +1607,8 @@ describe("feed display names", () => {
         article("a", "2025-01-01", {
           feedId: "f1",
           feedTitle: "Example",
+          author: "Example",
+          authorColor: "#b18cff",
         }),
       ],
     };
@@ -1637,7 +1639,9 @@ describe("feed display names", () => {
 
     expect(app.feeds[0]?.customTitle).toBe("My source");
     expect(app.cache.f1?.[0]?.feedTitle).toBe("My source");
+    expect(app.cache.f1?.[0]?.author).toBe("My source");
     expect(app.articles[0]?.feedTitle).toBe("My source");
+    expect(app.articles[0]?.author).toBe("My source");
   });
 
   it("clears back to the feed title", async () => {
@@ -1709,6 +1713,7 @@ describe("feed display names", () => {
     expect(result.feed.customTitle).toBe("My source");
     expect(result.feed.title).toBe("Fetched title");
     expect(app.cache.f1?.[0]?.feedTitle).toBe("My source");
+    expect(app.cache.f1?.[0]?.author).toBe("My source");
   });
 
   it("keeps OPML outline names as custom titles", async () => {
@@ -1717,7 +1722,11 @@ describe("feed display names", () => {
     await (
       app as unknown as {
         importOpml: (result: {
-          feeds: Array<{ title: string; xmlUrl: string }>;
+          feeds: Array<{
+            title: string;
+            xmlUrl: string;
+            hasTitle?: boolean;
+          }>;
           duplicates: number;
           invalid: number;
           skipped: number;
@@ -1728,6 +1737,7 @@ describe("feed display names", () => {
         {
           title: "Curated name",
           xmlUrl: "https://example.com/feed.xml",
+          hasTitle: true,
         },
       ],
       duplicates: 0,
@@ -1736,5 +1746,33 @@ describe("feed display names", () => {
     });
 
     expect(app.feeds[0]?.customTitle).toBe("Curated name");
+  });
+
+  it("does not invent a custom name for a nameless OPML outline", async () => {
+    const app = makeApp();
+
+    await (
+      app as unknown as {
+        importOpml: (result: {
+          feeds: Array<{ title: string; xmlUrl: string; hasTitle?: boolean }>;
+          duplicates: number;
+          invalid: number;
+          skipped: number;
+        }) => Promise<void>;
+      }
+    ).importOpml({
+      feeds: [
+        {
+          title: "fixtures.test",
+          xmlUrl: "https://example.com/feed.xml",
+          hasTitle: false,
+        },
+      ],
+      duplicates: 0,
+      invalid: 0,
+      skipped: 0,
+    });
+
+    expect(app.feeds[0]?.customTitle).toBeUndefined();
   });
 });

@@ -431,7 +431,7 @@ export class IkSources extends IkElement {
                         : nothing
                     }
                     data-rename-feed=${feed.id}
-                    ?disabled=${busy}
+                    ?disabled=${busy || this.titleBusy}
                     @click=${() => this.toggleTitleEditor(feed)}
                   >
                     ${penIcon}
@@ -600,8 +600,11 @@ export class IkSources extends IkElement {
             .value=${this.titleDraft}
             maxlength=${FEED_TITLE_MAX}
             placeholder=${feed.title}
+            aria-invalid=${this.titleError ? "true" : nothing}
+            aria-describedby=${`${inputId}-hint${this.titleError ? ` ${inputId}-error` : ""}`}
             ?disabled=${this.titleBusy}
             @input=${this.onTitleInput}
+            @keydown=${this.onTitleKeydown}
           />
           <button
             class="ik-source-title__button"
@@ -634,13 +637,17 @@ export class IkSources extends IkElement {
               : nothing
           }
         </div>
-        <p class="ik-source-title__hint">
+        <p class="ik-source-title__hint" id=${`${inputId}-hint`}>
           Shown in Sources and on the board. Feed title:
           <strong>${feed.title}</strong>.
         </p>
         ${
           this.titleError
-            ? html`<p class="ik-source-title__error" role="alert">
+            ? html`<p
+                class="ik-source-title__error"
+                id=${`${inputId}-error`}
+                role="alert"
+              >
                 ${this.titleError}
               </p>`
             : nothing
@@ -655,6 +662,8 @@ export class IkSources extends IkElement {
       return;
     }
 
+    // A pending save for another source must not settle into this editor.
+    this.titleOp += 1;
     this.avatarOp += 1;
     this.avatarEditId = null;
     this.avatarUrl = "";
@@ -690,6 +699,12 @@ export class IkSources extends IkElement {
   private onTitleInput = (event: Event): void => {
     this.titleDraft = (event.target as HTMLInputElement).value;
     this.titleError = "";
+  };
+
+  private onTitleKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    this.closeTitleEditor();
   };
 
   private saveTitle(event: Event, feed: Feed): void {

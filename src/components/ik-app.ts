@@ -34,6 +34,7 @@ import {
 } from "../lib/feed/store";
 import { fetchFeed } from "../lib/feed/transport";
 import {
+  authorColorForName,
   feedColorForUrl,
   feedIdForUrl,
   feedTitleFromUrl,
@@ -573,8 +574,7 @@ export class IkApp extends IkElement {
                   ? html`
                       <p class="ik-filter__journal-note" id="ik-journal-info">
                         Private field log. Entries stay on this device and are
-                        never posted. Saved will collect starred posts and
-                        journal entries in a later update.
+                        never posted.
                       </p>
                     `
                   : nothing
@@ -1446,7 +1446,9 @@ export class IkApp extends IkElement {
         continue;
       }
       // The outline text is the reader's curated name; keep it across refresh.
-      feed.customTitle = normalizeFeedTitle(seed.title) || undefined;
+      if (seed.hasTitle) {
+        feed.customTitle = normalizeFeedTitle(seed.title) || undefined;
+      }
       existing.add(feed.url);
       imported.push(feed);
     }
@@ -1607,22 +1609,38 @@ export class IkApp extends IkElement {
       const displayTitle = feedDisplayTitle({ ...live, title: parsedTitle });
       const articles = normalizeFeed(
         parsed,
-        { ...live, title: displayTitle },
+        { ...live, title: parsedTitle },
         response.fetchedAt,
       );
       if (articles.length === 0) {
         throw new FeedError("empty", "The feed returned no readable posts.");
       }
 
+      const fallbackNames = new Set([
+        parsedTitle,
+        live.title,
+        feedDisplayTitle(live),
+      ]);
       const merged = mergeArticles(
         this.cache[feed.id] ?? [],
         articles,
         this.retainedIds(),
-      ).map((article) =>
-        article.feedTitle === displayTitle
-          ? article
-          : { ...article, feedTitle: displayTitle },
-      );
+      ).map((article) => {
+        const isFallbackAuthor = fallbackNames.has(article.author);
+        if (article.feedTitle === displayTitle && !isFallbackAuthor) {
+          return article;
+        }
+        return {
+          ...article,
+          feedTitle: displayTitle,
+          ...(isFallbackAuthor
+            ? {
+                author: displayTitle,
+                authorColor: authorColorForName(displayTitle),
+              }
+            : {}),
+        };
+      });
       this.cache = { ...this.cache, [feed.id]: merged };
 
       const nextFeed: Feed = {
@@ -1879,13 +1897,13 @@ export class IkApp extends IkElement {
     }
 
     const previousTitle = feed.customTitle;
-    const previousCache = this.cache[feed.id];
+    const previousDisplay = feedDisplayTitle(feed);
     const nextFeed = withCustomTitle(feed, customTitle);
     const displayTitle = feedDisplayTitle(nextFeed);
     this.feeds = this.feeds.map((item) =>
       item.id === feed.id ? nextFeed : item,
     );
-    this.applyFeedTitleToCache(feed.id, displayTitle);
+    this.applyFeedTitleToCache(feed.id, previousDisplay, displayTitle);
 
     try {
       await this.persistState();
@@ -1898,11 +1916,28 @@ export class IkApp extends IkElement {
       this.feeds = this.feeds.map((item) =>
         item.id === feed.id ? withCustomTitle(item, previousTitle) : item,
       );
-      const cache = { ...this.cache };
-      if (previousCache) cache[feed.id] = previousCache;
-      else delete cache[feed.id];
-      this.cache = cache;
-      this.syncArticlesFromState();
+      const revert = (article: Article): Article => {
+        if (article.feedId !== feed.id) return article;
+        const isFallbackAuthor = article.author === displayTitle;
+        if (article.feedTitle !== displayTitle && !isFallbackAuthor) {
+          return article;
+        }
+        return {
+          ...article,
+          feedTitle: previousDisplay,
+          ...(isFallbackAuthor
+            ? {
+                author: previousDisplay,
+                authorColor: authorColorForName(previousDisplay),
+              }
+            : {}),
+        };
+      };
+      const cached = this.cache[feed.id];
+      if (cached) {
+        this.cache = { ...this.cache, [feed.id]: cached.map(revert) };
+      }
+      this.articles = this.articles.map(revert);
       const message =
         error instanceof Error
           ? error.message
@@ -1911,23 +1946,28 @@ export class IkApp extends IkElement {
     }
   }
 
-  private applyFeedTitleToCache(feedId: string, title: string): void {
+  private applyFeedTitleToCache(
+    feedId: string,
+    previousTitle: string,
+    title: string,
+  ): void {
+    const update = (article: Article): Article => {
+      if (article.feedId !== feedId) return article;
+      const isFallbackAuthor = article.author === previousTitle;
+      if (article.feedTitle === title && !isFallbackAuthor) return article;
+      return {
+        ...article,
+        feedTitle: title,
+        ...(isFallbackAuthor
+          ? { author: title, authorColor: authorColorForName(title) }
+          : {}),
+      };
+    };
     const cached = this.cache[feedId];
     if (cached) {
-      this.cache = {
-        ...this.cache,
-        [feedId]: cached.map((article) =>
-          article.feedTitle === title
-            ? article
-            : { ...article, feedTitle: title },
-        ),
-      };
+      this.cache = { ...this.cache, [feedId]: cached.map(update) };
     }
-    this.articles = this.articles.map((article) =>
-      article.feedId === feedId && article.feedTitle !== title
-        ? { ...article, feedTitle: title }
-        : article,
-    );
+    this.articles = this.articles.map(update);
   }
 
   private onResetFeedIcon = (event: CustomEvent<string>): void => {

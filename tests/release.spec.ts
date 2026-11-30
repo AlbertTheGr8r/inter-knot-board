@@ -2882,7 +2882,13 @@ test("#47 keeps a custom feed name across reload", async ({ page }) => {
   );
 
   await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(page.locator(".ik-card__author").first()).toHaveText(
+    "My source",
+  );
   await page.locator(".ik-card").first().click();
+  await expect(page.locator(".ik-post__identity strong")).toHaveText(
+    "My source",
+  );
   await expect(page.locator(".ik-post__meta strong")).toHaveText("My source");
   await closePost(page);
 
@@ -2974,4 +2980,14 @@ test("#49 scrolls content and journal with triangle controls", async ({
   await expect(
     page.locator(".ik-post__rail-pane .ik-post__scroll-arrow.is-up"),
   ).toBeVisible();
+
+  await page.evaluate(() => {
+    const rail = document.querySelector<HTMLElement>(".ik-post__rail-scroll");
+    if (!rail) throw new Error("journal rail is missing");
+    rail.scrollTop = rail.scrollHeight;
+    rail.dispatchEvent(new Event("scroll"));
+  });
+  await expect(
+    page.locator(".ik-post__rail-pane .ik-post__scroll-arrow.is-down"),
+  ).toBeHidden();
 });

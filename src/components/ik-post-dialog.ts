@@ -186,6 +186,10 @@ export class IkPostDialog extends IkElement {
     this.journalDeleteError = null;
     this.mediaCanScrollUp = false;
     this.mediaCanScrollDown = false;
+    this.contentCanScrollUp = false;
+    this.contentCanScrollDown = false;
+    this.railCanScrollUp = false;
+    this.railCanScrollDown = false;
     this.contentOverflow = null;
 
     const comments = article.comments ?? [];
@@ -322,8 +326,17 @@ export class IkPostDialog extends IkElement {
             ? html`
                 <div
                   class="ik-post__media-scroll"
-                  tabindex="0"
-                  aria-label="Post image. Scroll for more."
+                  role="region"
+                  tabindex=${
+                    this.mediaCanScrollUp || this.mediaCanScrollDown
+                      ? "0"
+                      : "-1"
+                  }
+                  aria-label=${
+                    this.mediaCanScrollUp || this.mediaCanScrollDown
+                      ? "Post image. Scroll for more."
+                      : "Post image."
+                  }
                   @scroll=${this.onPaneScroll}
                 >
                   <img
@@ -393,9 +406,15 @@ export class IkPostDialog extends IkElement {
       <div class="ik-post__content-pane">
         <div
           class=${`ik-post__content-scroll${clamped ? " is-collapsed" : ""}`}
-          tabindex="0"
+          tabindex=${
+            this.contentCanScrollUp || this.contentCanScrollDown ? "0" : "-1"
+          }
           role="region"
-          aria-label="Post content. Scroll for more."
+          aria-label=${
+            this.contentCanScrollUp || this.contentCanScrollDown
+              ? "Post content. Scroll for more."
+              : "Post content."
+          }
           @scroll=${this.onPaneScroll}
         >
           <ui-dialog-title as-child>
@@ -507,6 +526,7 @@ export class IkPostDialog extends IkElement {
           </div>
           ${this.renderScrollControls(
             "content",
+            "content",
             this.contentCanScrollUp,
             this.contentCanScrollDown,
           )}
@@ -517,6 +537,7 @@ export class IkPostDialog extends IkElement {
 
   private renderScrollControls(
     pane: "content" | "rail",
+    label: string,
     canScrollUp: boolean,
     canScrollDown: boolean,
   ): TemplateResult {
@@ -524,7 +545,7 @@ export class IkPostDialog extends IkElement {
       <button
         class="ik-post__scroll-arrow is-up"
         type="button"
-        aria-label=${`Scroll ${pane} up`}
+        aria-label=${`Scroll ${label} up`}
         ?hidden=${!canScrollUp}
         @click=${() => this.scrollPane(pane, -1)}
       >
@@ -533,7 +554,7 @@ export class IkPostDialog extends IkElement {
       <button
         class="ik-post__scroll-arrow is-down"
         type="button"
-        aria-label=${`Scroll ${pane} down`}
+        aria-label=${`Scroll ${label} down`}
         ?hidden=${!canScrollDown}
         @click=${() => this.scrollPane(pane, 1)}
       >
@@ -607,9 +628,15 @@ export class IkPostDialog extends IkElement {
         <div class="ik-post__rail-pane">
           <div
             class="ik-post__rail-scroll"
-            tabindex="0"
+            tabindex=${
+              this.railCanScrollUp || this.railCanScrollDown ? "0" : "-1"
+            }
             role="region"
-            aria-label="Comments and journal. Scroll for more."
+            aria-label=${
+              this.railCanScrollUp || this.railCanScrollDown
+                ? "Comments and journal. Scroll for more."
+                : "Comments and journal."
+            }
             @scroll=${this.onPaneScroll}
           >
             ${
@@ -620,6 +647,7 @@ export class IkPostDialog extends IkElement {
           </div>
           ${this.renderScrollControls(
             "rail",
+            this.rail === "journal" ? "journal" : "comments",
             this.railCanScrollUp,
             this.railCanScrollDown,
           )}

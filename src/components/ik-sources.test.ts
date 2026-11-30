@@ -276,3 +276,78 @@ describe("IkSources display names", () => {
     sources.remove();
   });
 });
+
+describe("IkSources rename editor lifecycle", () => {
+  it("disables other rename editors while a save is pending", async () => {
+    const sources = new IkSources();
+    sources.feeds = [
+      feed(),
+      {
+        ...feed(),
+        id: "f2",
+        title: "Second",
+        url: "https://example.com/2.xml",
+      },
+    ];
+    document.body.append(sources);
+    await sources.updateComplete;
+
+    const details: Array<Record<string, unknown>> = [];
+    sources.addEventListener("ik-rename-feed", (event) => {
+      details.push((event as CustomEvent<Record<string, unknown>>).detail);
+    });
+
+    sources
+      .querySelector<HTMLButtonElement>('[data-rename-feed="f1"]')
+      ?.click();
+    await sources.updateComplete;
+    const input =
+      sources.querySelector<HTMLInputElement>("#ik-title-input-f1")!;
+    input.value = "One";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    sources
+      .querySelector("form.ik-source-title")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await sources.updateComplete;
+
+    expect(
+      sources.querySelector<HTMLButtonElement>('[data-rename-feed="f2"]')
+        ?.disabled,
+    ).toBe(true);
+
+    (details[0]!.settle as (result: { ok: boolean }) => boolean)({ ok: true });
+    await sources.updateComplete;
+
+    expect(
+      sources.querySelector<HTMLButtonElement>('[data-rename-feed="f2"]')
+        ?.disabled,
+    ).toBe(false);
+    sources.remove();
+  });
+
+  it("cancels the editor with Escape", async () => {
+    const sources = new IkSources();
+    sources.feeds = [feed()];
+    document.body.append(sources);
+    await sources.updateComplete;
+
+    sources
+      .querySelector<HTMLButtonElement>('[data-rename-feed="f1"]')
+      ?.click();
+    await sources.updateComplete;
+    const input =
+      sources.querySelector<HTMLInputElement>("#ik-title-input-f1")!;
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await sources.updateComplete;
+
+    expect(sources.querySelector("#ik-title-input-f1")).toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        sources.querySelector('[data-rename-feed="f1"]'),
+      ),
+    );
+    sources.remove();
+  });
+});

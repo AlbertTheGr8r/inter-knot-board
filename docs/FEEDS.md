@@ -126,10 +126,10 @@ announced after discovery finishes, not when the feed body parses.
 This is not full favicon discovery. A static page cannot read the site's HTML
 cross-origin, so it cannot honour `<link rel="icon">` or `apple-touch-icon`. The
 browser path is limited to the feed metadata and a root `/favicon.ico` guess.
-FreshRSS and Miniflux perform full HTML discovery server-side in v0.4.0; the
-static app stays on feed metadata and the root `/favicon.ico` guess. No
-third-party favicon service is used: that would add a tracking request and a
-hosted dependency.
+When the v0.4.0 adapters land, they can take icons from FreshRSS or Miniflux's
+server-side HTML discovery; the static app stays on feed metadata and the root
+`/favicon.ico` guess. No third-party favicon service is used: that would add a
+tracking request and a hosted dependency.
 
 Feed icons load directly from the feed's origin, like post images, with
 `referrerpolicy="no-referrer"`. A reader can override any source with an
@@ -180,7 +180,8 @@ request (`api.github.com`). Reload after enabling it.
 | RSSHub route                             | Only if the instance sets `ALLOW_ORIGIN` | Yes                   | Yes          |
 
 `Partial` means a backend can sometimes fetch the source but does not bypass a
-paywall, DRM, or every anti-bot wall.
+paywall, DRM, or every anti-bot wall. `FreshRSS` means only FreshRSS's HTML+XPath
+feeds cover this; Miniflux needs a real feed URL.
 
 RSSHub generates feeds for sites that do not publish one, but it rejects CORS by
 default. A self-hosted instance can set `ALLOW_ORIGIN` to the Board origin;
@@ -237,8 +238,8 @@ to the reverse-proxy note instead of falling back to a third-party proxy.
 ## Lemmy
 
 Lemmy publishes native RSS for communities, users, local timelines, and the
-federated timeline. Those are ordinary feeds and reuse the direct transport. Read-only scope and the comment caveat are documented in
-[LEMMY.md](LEMMY.md).
+federated timeline. Those are ordinary feeds and reuse the direct transport.
+Read-only scope and the comment caveat are documented in [LEMMY.md](LEMMY.md).
 
 ## OPML
 

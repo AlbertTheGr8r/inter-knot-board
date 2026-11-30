@@ -32,10 +32,11 @@ Inter-Knot Board is a static client. The realistic threats are:
    policy.
 2. **A malicious or compromised reader backend.** FreshRSS or Miniflux is
    user-configured and sees feed URLs and content. Treat it as a trusted
-   endpoint; the app sends only the configured URL and token, never a public
-   proxy.
-3. **Token leakage.** Reader API passwords/tokens are stored in
-   `sessionStorage` by default, never in URLs, logs, or the static bundle.
+   endpoint; the app talks only to that configured endpoint and never through a
+   public proxy.
+3. **Token leakage.** When reader adapters land, their API passwords/tokens
+   will be stored in `sessionStorage` by default, never in URLs, logs, or the
+   static bundle.
    Persisting a token is an explicit opt-in with a warning.
 4. **Dependency compromise.** The build is static, but the bundled JavaScript
    is still code. The lockfile is committed; CI runs `bun audit`, CodeQL and the

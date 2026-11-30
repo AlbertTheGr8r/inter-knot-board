@@ -43,17 +43,15 @@ The post view now has a two-column reading layout by default and a three-column
 layout when comments or private journal notes are present. Long informational
 images scroll inside their card instead of being cropped, and the Journal filter
 collects posts with private field notes. The top navigation now sits on the
-right in the reference's layered
-frame, and the profile pill shows the mindful meter as `remaining / cap`,
-turning red in the last five minutes.
+right in the reference's layered frame, and the profile pill shows the mindful
+meter as `remaining / cap`, turning red in the last five minutes.
 
 Direct fetch is the only built-in transport. A static site cannot bypass CORS,
 so feeds that do not send `Access-Control-Allow-Origin` show a clear error in
 **Sources**; a per-site CORS unblocker is the supported way to read them.
 FreshRSS and Miniflux take over server-side fetching in v0.4.0. The app runs no
 bundled local server and triggers no local-network permission. The board starts
-empty: there
-is no demo content and no bundled starter list.
+empty: there is no demo content and no bundled starter list.
 
 ## Mindful by default
 
