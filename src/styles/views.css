@@ -479,7 +479,7 @@
 
 .ik-source-card__open {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-items: flex-start;
   min-width: 0;
   padding: 14px 12px 14px 0;
@@ -509,6 +509,7 @@
 }
 
 .ik-source-card__url {
+  min-width: 0;
   overflow: hidden;
   color: var(--ik-muted);
   font-size: 11px;
@@ -592,8 +593,9 @@
 
 .ik-source-avatar {
   display: grid;
-  flex: 1 0 100%;
+  flex: 1 1 calc(100% - 24px);
   gap: 10px;
+  min-width: 0;
   margin: 0 12px 14px;
   padding: 12px;
   border: 1px solid var(--ik-line);
