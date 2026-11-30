@@ -68,18 +68,13 @@ export function faviconCandidate(
 
 export type IconProbe = (url: string) => Promise<ImageSize | null>;
 
-export interface IconDiscoveryOptions {
-  /** Probe a stored icon again instead of accepting it untested. */
-  reprobe?: boolean;
-}
-
 /**
  * Try the feed's declared images first, then the site favicon. Images that are
  * too small or look like wordmarks are skipped; the existing icon is kept last
  * so a bad feed update never wipes a previously good icon.
  *
- * A refresh trusts an existing icon without another request. An explicit reset
- * sets `reprobe` so the stored icon is measured again instead of trusted.
+ * Every candidate is measured, including a stored icon, so an icon that stops
+ * rendering is not recorded as current.
  *
  * Favicons are allowed down to 16px because some platforms expose nothing
  * larger. Declared artwork keeps the 32px floor.
@@ -88,7 +83,6 @@ export async function discoverFeedIcon(
   parsed: ParsedFeed,
   feed: Feed,
   probe: IconProbe = probeImage,
-  options: IconDiscoveryOptions = {},
 ): Promise<string | undefined> {
   const candidates: Array<{ url: string; minSize: number }> = [];
 
@@ -110,8 +104,6 @@ export async function discoverFeedIcon(
   for (const candidate of candidates) {
     if (seen.has(candidate.url)) continue;
     seen.add(candidate.url);
-
-    if (candidate.url === feed.icon && !options.reprobe) return candidate.url;
 
     const size = await probe(candidate.url);
     if (isUsableFeedIcon(size, candidate.minSize)) return candidate.url;

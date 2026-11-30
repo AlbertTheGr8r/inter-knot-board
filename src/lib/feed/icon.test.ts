@@ -169,27 +169,27 @@ describe("feed icons", () => {
     const kept = await discoverFeedIcon(
       parsed([]),
       { ...feed, icon: previous },
-      async () => null,
+      async (url) => (url === previous ? { width: 64, height: 64 } : null),
     );
     expect(kept).toBe(previous);
   });
 
-  it("does not probe a previously accepted icon", async () => {
+  it("probes a stored icon before trusting it", async () => {
     let probes = 0;
     const icon = await discoverFeedIcon(
       parsed(["https://example.com/icon.png"]),
       { ...feed, icon: "https://example.com/icon.png" },
       async () => {
         probes += 1;
-        return null;
+        return { width: 64, height: 64 };
       },
     );
 
     expect(icon).toBe("https://example.com/icon.png");
-    expect(probes).toBe(0);
+    expect(probes).toBe(1);
   });
 
-  it("re-probes a stored icon during an explicit reset", async () => {
+  it("rejects a stored icon that no longer loads", async () => {
     const previous = "https://example.com/old-icon.png";
     const probes: string[] = [];
 
@@ -200,19 +200,9 @@ describe("feed icons", () => {
         probes.push(url);
         return null;
       },
-      { reprobe: true },
     );
 
     expect(rejected).toBeUndefined();
     expect(probes).toContain(previous);
-
-    const accepted = await discoverFeedIcon(
-      parsed([]),
-      { ...feed, icon: previous },
-      async (url) => (url === previous ? { width: 64, height: 64 } : null),
-      { reprobe: true },
-    );
-
-    expect(accepted).toBe(previous);
   });
 });

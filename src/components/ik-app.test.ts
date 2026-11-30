@@ -96,7 +96,7 @@ interface TestApp {
   readingChain: Promise<void>;
   persistChain: Promise<void>;
   journalWrite: Promise<void> | null;
-  persistState: () => void;
+  persistState: () => Promise<void>;
   deleteJournalFromDialog: (detail: {
     entryId: string;
     operationId: string;
@@ -688,6 +688,26 @@ describe("feed avatar persistence", () => {
 
     expect(app.feeds[0].customIcon).toBeUndefined();
     expect(results).toEqual([{ ok: false, error: "quota exceeded" }]);
+  });
+
+  it("keeps an article-cache failure after a feed-only avatar save", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    vi.mocked(saveArticleCache).mockRejectedValueOnce(new Error("cache full"));
+
+    await app.persistState().catch(() => undefined);
+    expect(app.writeError?.message).toBe("Article data could not be saved.");
+
+    await app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,abc",
+      settle: () => true,
+    });
+    expect(app.writeError?.message).toBe("Article data could not be saved.");
+
+    vi.mocked(saveArticleCache).mockResolvedValue(undefined);
+    await app.persistState();
+    expect(app.writeError).toBeNull();
   });
 
   it("does not let a stale failed write revert a newer avatar", async () => {

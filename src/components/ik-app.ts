@@ -158,6 +158,7 @@ export class IkApp extends IkElement {
   liveStatus = "";
   liveAlert = "";
   writeError: { kind: WriteKind; message: string } | null = null;
+  private statePartsFailed = new Set<"feeds" | "cache">();
   section: Section = "board";
   scope: Scope = "all";
   sourceFilter: string | null = null;
@@ -1076,21 +1077,33 @@ export class IkApp extends IkElement {
     const write = this.persistChain.then(async () => {
       // Wait for both siblings; Promise.all would settle the queue while the
       // other write is still in flight.
-      const results = await Promise.allSettled([
+      const [feedsResult, cacheResult] = await Promise.allSettled([
         saveFeeds(feeds),
         saveArticleCache(cache),
       ]);
-      const failed = results.find(
-        (result): result is PromiseRejectedResult =>
-          result.status === "rejected",
-      );
-      if (failed) throw failed.reason;
+      if (feedsResult.status === "fulfilled") {
+        this.statePartsFailed.delete("feeds");
+      } else {
+        this.statePartsFailed.add("feeds");
+      }
+      if (cacheResult.status === "fulfilled") {
+        this.statePartsFailed.delete("cache");
+      } else {
+        this.statePartsFailed.add("cache");
+      }
+      if (this.statePartsFailed.size > 0) {
+        throw feedsResult.status === "rejected"
+          ? feedsResult.reason
+          : cacheResult.status === "rejected"
+            ? cacheResult.reason
+            : new Error("State write failed.");
+      }
     });
     this.persistChain = write.catch(() => undefined);
     const settled = write.then(
-      () => this.clearWriteError("state"),
+      () => this.syncStateWriteError(false),
       (error: unknown) => {
-        this.failWrite("state", "Feed data could not be saved.");
+        this.syncStateWriteError(true);
         throw error;
       },
     );
@@ -1098,6 +1111,22 @@ export class IkApp extends IkElement {
     // that await this still receive the failure.
     void settled.catch(() => undefined);
     return settled;
+  }
+
+  private syncStateWriteError(announce: boolean): void {
+    if (this.statePartsFailed.size === 0) {
+      this.clearWriteError("state");
+      return;
+    }
+
+    const message =
+      this.statePartsFailed.size > 1
+        ? "Feed and article data could not be saved."
+        : this.statePartsFailed.has("feeds")
+          ? "Feed data could not be saved."
+          : "Article data could not be saved.";
+    if (announce) this.failWrite("state", message);
+    else this.recordWriteError("state", message);
   }
 
   /** Feed-only write for avatar changes; the article cache is irrelevant. */
@@ -1108,13 +1137,13 @@ export class IkApp extends IkElement {
     });
     this.persistChain = write.catch(() => undefined);
     const settled = write.then(
-      () => this.clearWriteError("state"),
+      () => {
+        this.statePartsFailed.delete("feeds");
+        this.syncStateWriteError(false);
+      },
       (error: unknown) => {
-        if (announceFailure) {
-          this.failWrite("state", "Feed data could not be saved.");
-        } else {
-          this.recordWriteError("state", "Feed data could not be saved.");
-        }
+        this.statePartsFailed.add("feeds");
+        this.syncStateWriteError(announceFailure);
         throw error;
       },
     );
@@ -1384,7 +1413,7 @@ export class IkApp extends IkElement {
 
   private async refreshFeedWithResult(
     feed: Feed,
-    options: { awaitIcon?: boolean; reprobeIcon?: boolean } = {},
+    options: { awaitIcon?: boolean } = {},
   ): Promise<{ feed: Feed; discoveredIcon?: string }> {
     if (this.busyIds.includes(feed.id)) return { feed };
 
@@ -1456,14 +1485,14 @@ export class IkApp extends IkElement {
           feed.id,
           parsed,
           nextFeed,
-          { reprobe: options.reprobeIcon, apply: false },
+          { apply: false },
         );
         return { feed: nextFeed, discoveredIcon };
       }
 
-      void this.resolveFeedIcon(feed.id, parsed, nextFeed, {
-        reprobe: options.reprobeIcon,
-      }).catch(() => undefined);
+      void this.resolveFeedIcon(feed.id, parsed, nextFeed).catch(
+        () => undefined,
+      );
       return { feed: nextFeed };
     } catch (error) {
       const checkedAt = new Date().toISOString();
@@ -1494,18 +1523,11 @@ export class IkApp extends IkElement {
     feedId: string,
     parsed: ParsedFeed,
     feed: Feed,
-    options: { reprobe?: boolean } = {},
   ): Promise<string | undefined> {
     const existing = this.iconJobs.get(feedId);
-    if (existing && !options.reprobe) return existing;
+    if (existing) return existing;
 
-    const job = (async () => {
-      // A reset must not reuse an in-flight trusted result.
-      if (existing) await existing.catch(() => undefined);
-      return discoverFeedIcon(parsed, feed, undefined, {
-        reprobe: options.reprobe,
-      }).catch(() => undefined);
-    })();
+    const job = discoverFeedIcon(parsed, feed).catch(() => undefined);
 
     this.iconJobs.set(feedId, job);
     const release = () => {
@@ -1519,11 +1541,9 @@ export class IkApp extends IkElement {
     feedId: string,
     parsed: ParsedFeed,
     feed: Feed,
-    options: { reprobe?: boolean; apply?: boolean } = {},
+    options: { apply?: boolean } = {},
   ): Promise<string | undefined> {
-    const icon = await this.discoverIcon(feedId, parsed, feed, {
-      reprobe: options.reprobe,
-    });
+    const icon = await this.discoverIcon(feedId, parsed, feed);
 
     if (options.apply === false) return icon;
 
@@ -1531,12 +1551,26 @@ export class IkApp extends IkElement {
     const current = this.feeds.find((item) => item.id === feedId);
     if (!current) return icon;
 
-    const nextIcon = icon ?? current.icon;
-    if (!nextIcon) {
-      // Nothing to store yet. Leave the rules version stale so Reset can retry
-      // after the site adds artwork; a normal refresh must not close that door.
+    if (!icon) {
+      if (!current.icon) {
+        // Nothing to store yet. Leave the rules version stale so Reset can
+        // retry after the site adds artwork.
+        return icon;
+      }
+
+      // The stored icon failed its probe. Drop it and leave the version stale
+      // so Reset can rediscover a replacement.
+      this.feeds = this.feeds.map((item) => {
+        if (item.id !== feedId) return item;
+        const next = { ...item, iconVersion: undefined };
+        delete next.icon;
+        return next;
+      });
+      this.persistState();
       return icon;
     }
+
+    const nextIcon = icon;
     if (
       current.icon === nextIcon &&
       current.iconVersion === ICON_RULES_VERSION
@@ -1629,10 +1663,7 @@ export class IkApp extends IkElement {
 
     const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
       feed,
-      {
-        awaitIcon: true,
-        reprobeIcon: true,
-      },
+      { awaitIcon: true },
     );
 
     if (updated.lastError) {

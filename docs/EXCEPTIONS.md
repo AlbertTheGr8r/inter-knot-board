@@ -67,8 +67,9 @@ condition is met.
 
 - **Match:** every discovered feed icon.
 - **Behavior:** declared artwork must pass a square-ish size gate; a root
-  `/favicon.ico` is allowed at a lower floor. A stored icon is trusted on
-  refresh and measured again on an explicit reset.
+  `/favicon.ico` is allowed at a lower floor. Every candidate, including a
+  stored icon, is measured on refresh; a stored icon that stops loading is
+  dropped so Reset can rediscover.
 - **Rationale:** RSS and Atom often publish wordmarks or banners. Square marks
   keep cards legible, while some platforms expose nothing larger than a favicon.
 - **Source:** [FEEDS.md](FEEDS.md#icons-and-avatars) for thresholds and order.
@@ -159,5 +160,3 @@ kept locally under `issues/feat-profiles-and-feed-icons/`, outside the repositor
   probe cost is not yet measured.
 - `008-branch-regression-coverage.md`: the full avatar state matrix and failure
   branches need committed tests.
-- `102-stored-icon-failure-disables-reset.md`: a stored icon whose URL stops
-  rendering is trusted on refresh, so Reset can stay disabled.
