@@ -690,6 +690,34 @@ describe("feed avatar persistence", () => {
     expect(results).toEqual([{ ok: false, error: "quota exceeded" }]);
   });
 
+  it("rolls two failed writes back to the last committed avatar", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f1", undefined);
+    vi.mocked(saveFeeds)
+      .mockRejectedValueOnce(new Error("one"))
+      .mockRejectedValueOnce(new Error("two"));
+
+    const one = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,one",
+      opId: 1,
+    });
+    const two = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,two",
+      opId: 2,
+    });
+    await one;
+    await two;
+
+    expect(app.feeds[0].customIcon).toBeUndefined();
+  });
+
   it("keeps an article-cache failure after a feed-only avatar save", async () => {
     const app = makeApp();
     app.feeds = [feed()];

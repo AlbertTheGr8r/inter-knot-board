@@ -1599,6 +1599,115 @@ test("keeps a custom avatar when the reset fetch fails", async ({ page }) => {
   ).toBeEnabled();
 });
 
+test("keeps an identical avatar re-applied during reset", async ({ page }) => {
+  const now = new Date().toISOString();
+  await seedStoredFeed(page, {
+    id: "ficon2",
+    url: ICON_2_FEED_URL,
+    title: "Icon Feed Two",
+    siteUrl: FIXTURE_ORIGIN,
+    color: "#f1d80a",
+    addedAt: now,
+    lastFetchedAt: now,
+    lastCheckedAt: now,
+    icon: ICON_URL,
+    iconVersion: 1,
+    customIcon: CUSTOM_ICON,
+  });
+
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card")).toHaveCount(1);
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+  const saved = await page.evaluate(
+    () =>
+      (
+        document.querySelector("ik-app") as unknown as {
+          feeds?: Array<{ customIcon?: string }>;
+        } | null
+      )?.feeds?.[0]?.customIcon,
+  );
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  let unblock: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route(ICON_2_URL, async (route) => {
+    await Promise.race([
+      gate,
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]);
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      path: ICON_PNG,
+    });
+  });
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.getByRole("button", { name: "Reset to feed icon" }).click();
+  await expect(page.locator(".ik-live--status")).toHaveText(
+    "Refreshing Icon Feed Two icon…",
+  );
+
+  await page.evaluate(() => {
+    const statuses: string[] = [];
+    (window as unknown as { __ikStatuses?: string[] }).__ikStatuses = statuses;
+    const region = document.querySelector(".ik-live--status");
+    if (region) {
+      new MutationObserver(() => {
+        const text = region.textContent?.trim() ?? "";
+        if (text) statuses.push(text);
+      }).observe(region, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+  });
+
+  await page.locator(".ik-source-card__avatar").click();
+  await page.locator('input[id^="ik-avatar-file-"]').setInputFiles(ICON_PNG);
+  await expect(page.locator(".ik-source-avatar__status")).toHaveText(
+    "Custom avatar saved.",
+  );
+
+  unblock();
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { __ikStatuses?: string[] }
+          ).__ikStatuses?.includes(
+            "Icon Feed Two icon reset was skipped because the avatar changed.",
+          ) ?? false,
+      ),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            document.querySelector("ik-app") as unknown as {
+              feeds?: Array<{ customIcon?: string }>;
+            } | null
+          )?.feeds?.[0]?.customIcon,
+      ),
+    )
+    .toBe(saved);
+  await expect(
+    page.locator(".ik-source-card__avatar .ik-avatar__image"),
+  ).toHaveAttribute("src", /^data:image\/webp/);
+});
+
 test("keeps a custom avatar when reset discovery fails", async ({ page }) => {
   const now = new Date().toISOString();
   await seedStoredFeed(page, {
