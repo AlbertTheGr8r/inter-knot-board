@@ -2893,6 +2893,10 @@ test("#47 keeps a custom feed name across reload", async ({ page }) => {
   await closePost(page);
 
   await page.reload();
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(page.locator(".ik-card__author").first()).toHaveText(
+    "My source",
+  );
   await page.locator('ui-tabs-tab[value="sources"] button').click();
   await expect(page.locator(".ik-source-card__body strong").first()).toHaveText(
     "My source",
@@ -2990,4 +2994,43 @@ test("#49 scrolls content and journal with triangle controls", async ({
   await expect(
     page.locator(".ik-post__rail-pane .ik-post__scroll-arrow.is-down"),
   ).toBeHidden();
+});
+
+test.describe("coarse pointer post panes", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("#49 keeps mobile padding and grows coarse targets", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    await page.locator("ik-card").first().locator(".ik-card").click();
+    await expect(page.locator(".ik-post")).toBeVisible();
+
+    const padding = await page
+      .locator(".ik-post__content-scroll")
+      .evaluate((element) => getComputedStyle(element).paddingRight);
+    expect(padding).toBe("18px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      const content = document.querySelector(".ik-post__content");
+      const scroller = document.querySelector<HTMLElement>(
+        ".ik-post__content-scroll",
+      );
+      if (!content || !scroller) throw new Error("content pane is missing");
+      const tall = document.createElement("div");
+      tall.style.height = "2000px";
+      content.append(tall);
+      scroller.scrollTop = 100;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    const target = await page
+      .locator(".ik-post__content-pane .ik-post__scroll-arrow.is-down")
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { width: style.width, height: style.height };
+      });
+    expect(target).toEqual({ width: "44px", height: "44px" });
+  });
 });

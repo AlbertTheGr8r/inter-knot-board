@@ -647,7 +647,7 @@ export class IkPostDialog extends IkElement {
           </div>
           ${this.renderScrollControls(
             "rail",
-            this.rail === "journal" ? "journal" : "comments",
+            rail === "journal" ? "journal" : "comments",
             this.railCanScrollUp,
             this.railCanScrollDown,
           )}

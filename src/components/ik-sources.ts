@@ -588,6 +588,7 @@ export class IkSources extends IkElement {
         class="ik-source-title"
         id=${`ik-source-title-${feed.id}`}
         @submit=${(event: Event) => this.saveTitle(event, feed)}
+        @keydown=${this.onTitleKeydown}
       >
         <label class="ik-source-title__label" for=${inputId}
           >Display name</label
@@ -604,7 +605,6 @@ export class IkSources extends IkElement {
             aria-describedby=${`${inputId}-hint${this.titleError ? ` ${inputId}-error` : ""}`}
             ?disabled=${this.titleBusy}
             @input=${this.onTitleInput}
-            @keydown=${this.onTitleKeydown}
           />
           <button
             class="ik-source-title__button"

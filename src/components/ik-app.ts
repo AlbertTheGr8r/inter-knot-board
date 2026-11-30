@@ -1621,23 +1621,27 @@ export class IkApp extends IkElement {
         live.title,
         feedDisplayTitle(live),
       ]);
+      const fallbackColor = authorColorForName(displayTitle);
       const merged = mergeArticles(
         this.cache[feed.id] ?? [],
         articles,
         this.retainedIds(),
       ).map((article) => {
         const isFallbackAuthor = fallbackNames.has(article.author);
-        if (article.feedTitle === displayTitle && !isFallbackAuthor) {
-          return article;
+        if (article.feedTitle === displayTitle) {
+          if (!isFallbackAuthor) return article;
+          if (
+            article.author === displayTitle &&
+            article.authorColor === fallbackColor
+          ) {
+            return article;
+          }
         }
         return {
           ...article,
           feedTitle: displayTitle,
           ...(isFallbackAuthor
-            ? {
-                author: displayTitle,
-                authorColor: authorColorForName(displayTitle),
-              }
+            ? { author: displayTitle, authorColor: fallbackColor }
             : {}),
         };
       });
@@ -1896,6 +1900,9 @@ export class IkApp extends IkElement {
       return;
     }
 
+    const instance = this.feedInstances.get(feed.id) ?? 0;
+    const isCurrent = (): boolean =>
+      (this.feedInstances.get(feed.id) ?? 0) === instance;
     const previousTitle = feed.customTitle;
     const previousDisplay = feedDisplayTitle(feed);
     const nextFeed = withCustomTitle(feed, customTitle);
@@ -1907,12 +1914,20 @@ export class IkApp extends IkElement {
 
     try {
       await this.persistState();
+      if (!isCurrent()) {
+        detail.settle?.({ ok: false, error: "That source changed." });
+        return;
+      }
       detail.settle?.({ ok: true });
       this.announce(
         "status",
         customTitle ? "Source renamed." : "Source name reset.",
       );
     } catch (error) {
+      if (!isCurrent()) {
+        detail.settle?.({ ok: false, error: "That source changed." });
+        return;
+      }
       this.feeds = this.feeds.map((item) =>
         item.id === feed.id ? withCustomTitle(item, previousTitle) : item,
       );

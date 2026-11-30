@@ -1716,6 +1716,60 @@ describe("feed display names", () => {
     expect(app.cache.f1?.[0]?.author).toBe("My source");
   });
 
+  it("does not roll a rename into a re-added source", async () => {
+    const app = makeApp();
+    const internal = app as unknown as {
+      createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
+      feedInstances: Map<string, number>;
+      registerFeedInstance: (id: string) => void;
+      removeFeed: (id: string) => void;
+      renameFeed: (detail: {
+        id: string;
+        title: string | null;
+        settle?: (result: { ok: boolean; error?: string }) => boolean;
+      }) => Promise<void>;
+    };
+    const first = internal.createFeed({
+      title: "First",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [first];
+    internal.registerFeedInstance(first.id);
+
+    let release: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const results: Array<{ ok: boolean; error?: string }> = [];
+    const pending = internal.renameFeed({
+      id: first.id,
+      title: "Renamed",
+      settle: (result) => {
+        results.push(result);
+        return true;
+      },
+    });
+    await vi.waitFor(() => expect(release).toBeDefined());
+
+    internal.removeFeed(first.id);
+    const readded = internal.createFeed({
+      title: "Readded",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [{ ...readded, customTitle: "Readded Name" }];
+    internal.registerFeedInstance(readded.id);
+    release?.();
+    await pending;
+    await app.persistChain;
+
+    expect(app.feeds[0]?.customTitle).toBe("Readded Name");
+    expect(results[0]?.ok).toBe(false);
+  });
+
   it("keeps OPML outline names as custom titles", async () => {
     const app = makeApp();
 
