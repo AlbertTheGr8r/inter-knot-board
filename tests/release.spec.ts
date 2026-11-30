@@ -3394,7 +3394,7 @@ test("#56 card star and journal affordances", async ({ page }) => {
   );
   await closePost(page);
 
-  await secondCard.locator(".ik-card").hover();
+  await page.mouse.move(0, 0);
   const journal = secondCard.locator(".ik-card__journal");
   await expect(journal).toBeVisible();
   await journal.hover();
@@ -3432,6 +3432,9 @@ test("#56 does not toggle cards behind the Proxy", async ({ page }) => {
   await firstCard.locator(".ik-card").hover();
   await page.getByRole("button", { name: /Open Proxy menu/ }).click();
   await expect(page.locator(".ik-proxy__title")).toBeVisible();
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
   await page.keyboard.press("f");
   await expect(firstCard.locator(".ik-card__star")).toHaveAttribute(
     "data-saved",

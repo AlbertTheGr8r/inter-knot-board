@@ -75,12 +75,12 @@
 }
 
 .ik-view__action svg {
-  width: 15px;
-  height: 15px;
+  width: 20px;
+  height: 20px;
 }
 
 .ik-view__action:hover:not(:disabled) {
-  border-color: var(--ik-button-border-hover);
+  border-color: var(--ik-accent);
   background-color: var(--ik-button-fill-hover);
   color: var(--ik-accent);
 }
@@ -476,8 +476,8 @@
 }
 
 .ik-source-card__avatar-pencil svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 .ik-source-card__main {
@@ -510,7 +510,7 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 14px 38px 14px 0;
+  padding: 14px 0;
 }
 
 .ik-source-card__title-row {
@@ -607,8 +607,8 @@
 }
 
 .ik-source-card__name-edit svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 .ik-source-card__actions {
@@ -637,12 +637,12 @@
 }
 
 .ik-source-card__action svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 .ik-source-card__action:hover:not(:disabled) {
-  border-color: rgba(241, 216, 10, 0.45);
+  border-color: var(--ik-accent);
   background: rgba(255, 255, 255, 0.04);
   color: var(--ik-accent);
 }

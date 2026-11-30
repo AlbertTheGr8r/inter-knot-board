@@ -156,8 +156,8 @@ ui-dialog-close {
 }
 
 .ik-post__date svg {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
 }
 
 .ik-post__actions {
@@ -186,8 +186,8 @@ ui-dialog-close {
 }
 
 .ik-post__save svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 .ik-post__save:focus-visible {
@@ -196,7 +196,7 @@ ui-dialog-close {
 }
 
 .ik-post__save:hover {
-  border-color: rgba(241, 216, 10, 0.4);
+  border-color: var(--ik-accent);
   color: var(--ik-accent);
 }
 
@@ -234,8 +234,8 @@ ui-dialog-close {
 }
 
 .ik-post__close svg {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 
 .ik-post__close:hover {
@@ -401,8 +401,8 @@ ui-dialog-close {
 
 .ik-post__media-arrow svg,
 .ik-post__scroll-arrow svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
 }
 
 .ik-post__media-arrow.is-up,
@@ -466,10 +466,10 @@ ui-dialog-close {
   z-index: 4;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 1px solid #1c1c1b;
-  border-radius: 8px;
+  border-radius: 50%;
   background: rgba(8, 8, 9, 0.88);
   color: #d4d4d4;
   text-decoration: none;
@@ -491,8 +491,8 @@ ui-dialog-close {
 }
 
 .ik-post__media-open svg {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 
 @media (pointer: coarse) {
@@ -780,8 +780,8 @@ ui-dialog-close {
 }
 
 .ik-post__expand svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
 }
 
@@ -912,7 +912,7 @@ ui-dialog-close {
 
 .ik-post__original:hover,
 .ik-post__journal:hover {
-  border-color: var(--ik-button-border-hover);
+  border-color: var(--ik-accent);
   background-color: var(--ik-button-fill-hover);
   color: var(--ik-accent);
 }
@@ -1009,8 +1009,8 @@ ui-dialog-close {
 }
 
 .ik-post__private svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 
 .ik-post__rail-tabs {
@@ -1039,8 +1039,8 @@ ui-dialog-close {
 }
 
 .ik-post__rail-tabs button svg {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 .ik-post__rail-tabs button span {
@@ -1130,8 +1130,8 @@ ui-dialog-close {
 }
 
 .ik-post__floor svg {
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
 }
 
 .ik-post__rail-body p {
@@ -1168,8 +1168,8 @@ ui-dialog-close {
 }
 
 .ik-post__likes svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 
 .ik-post__delete {
