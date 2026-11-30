@@ -173,6 +173,13 @@ export class IkApp extends IkElement {
   private cache: ArticleCache = {};
   private reading: ReadingState = emptyReadingState();
   private persistChain: Promise<void> = Promise.resolve();
+  /**
+   * Avatar transactions whose feed write has not settled. A full save must
+   * not write the optimistic feed value while one is active.
+   */
+  private pendingAvatarWrites = 0;
+  /** A full save deferred its feed half behind an avatar transaction. */
+  private feedSaveDeferred = false;
   private readingChain: Promise<void> = Promise.resolve();
   private journalWrite: Promise<void> | null = null;
   private journalDirty = false;
@@ -1079,8 +1086,39 @@ export class IkApp extends IkElement {
     ]);
   }
 
+  private beginAvatarTransaction(): void {
+    this.pendingAvatarWrites += 1;
+  }
+
+  /** Queue one full save after the last avatar transaction settles. */
+  private endAvatarTransaction(): void {
+    this.pendingAvatarWrites = Math.max(0, this.pendingAvatarWrites - 1);
+    if (this.pendingAvatarWrites > 0 || !this.feedSaveDeferred) return;
+    this.feedSaveDeferred = false;
+    void this.persistState();
+  }
+
   private persistState(): Promise<void> {
     const write = this.persistChain.then(async () => {
+      // A feed write must not overtake an avatar transaction: the feed still
+      // holds the optimistic avatar until that transaction commits or rolls
+      // back. Keep the cache current and let the transaction queue a full save
+      // behind itself.
+      if (this.pendingAvatarWrites > 0) {
+        this.feedSaveDeferred = true;
+        try {
+          await saveArticleCache(this.cache);
+          this.statePartsFailed.delete("cache");
+        } catch (error) {
+          this.statePartsFailed.add("cache");
+          throw error;
+        }
+        return;
+      }
+
+      // This write includes the latest feeds, so a deferred save is redundant.
+      this.feedSaveDeferred = false;
+
       // Read at execution time so a queued save sees any rollback that ran
       // before it, not the optimistic state captured when it was requested.
       const [feedsResult, cacheResult] = await Promise.allSettled([
@@ -1682,6 +1720,7 @@ export class IkApp extends IkElement {
       detail.opId === undefined ||
       this.avatarOps.get(detail.id) === detail.opId;
 
+    this.beginAvatarTransaction();
     this.feeds = this.feeds.map((feed) =>
       feed.id === detail.id
         ? withCustomIcon({ ...feed, avatarRevision: revision }, written)
@@ -1708,6 +1747,8 @@ export class IkApp extends IkElement {
       if (!handled && isLatest() && isCurrent()) {
         this.announce("alert", message);
       }
+    } finally {
+      this.endAvatarTransaction();
     }
   }
 
@@ -1781,16 +1822,11 @@ export class IkApp extends IkElement {
     };
     const appliedRevision = next.avatarRevision;
     delete next.customIcon;
-    this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
-
-    try {
-      await this.persistFeeds(false);
-      this.committedIcons.set(id, undefined);
-      this.announce("status", `${feed.title} icon refreshed.`);
-    } catch {
-      this.announce("alert", `${feed.title} icon could not be saved.`);
-      // Restore only if this reset's
-      // values are still the ones in state; a newer avatar or icon wins.
+    // Restore only if this reset's values are still the ones in state; a
+    // newer avatar or icon wins. Runs inside the save chain so a queued full
+    // save cannot read the optimistic removal first.
+    const rollback = (): void => {
+      if (!isCurrent()) return;
       this.feeds = this.feeds.map((item) => {
         if (item.id !== id) return item;
         if (
@@ -1810,6 +1846,21 @@ export class IkApp extends IkElement {
           current.customIcon,
         );
       });
+    };
+
+    this.beginAvatarTransaction();
+    this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
+
+    try {
+      await this.persistFeeds(false, rollback);
+      if (isCurrent()) {
+        this.committedIcons.set(id, undefined);
+        this.announce("status", `${feed.title} icon refreshed.`);
+      }
+    } catch {
+      this.announce("alert", `${feed.title} icon could not be saved.`);
+    } finally {
+      this.endAvatarTransaction();
     }
   }
 

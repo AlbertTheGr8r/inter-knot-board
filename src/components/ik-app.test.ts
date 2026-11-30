@@ -718,6 +718,63 @@ describe("feed avatar persistence", () => {
     expect(app.feeds[0].customIcon).toBe("data:image/webp;base64,committed");
   });
 
+  it("does not let a full save queued before the avatar write optimistic state", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+    const committed = "data:image/webp;base64,committed";
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f1", committed);
+
+    const optimistic = "data:image/webp;base64,optimistic";
+    const fullSaves: Feed[][] = [];
+    let pendingFeeds: Feed[] | undefined;
+    let releaseFirst: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      pendingFeeds = feeds;
+      if (releaseFirst === undefined) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return feeds[0]?.customIcon === optimistic
+        ? Promise.reject(new Error("avatar write failed"))
+        : Promise.resolve();
+    });
+    vi.mocked(saveArticleCache).mockImplementation(async () => {
+      // persistState invokes the feed and cache writes together; the pair
+      // identifies a full save, as opposed to an avatar-only feed write.
+      if (pendingFeeds) {
+        fullSaves.push(pendingFeeds);
+        pendingFeeds = undefined;
+      }
+    });
+
+    const first = app.persistState();
+    await vi.waitFor(() => expect(releaseFirst).toBeDefined());
+
+    const queued = app.persistState();
+    const avatar = app.setFeedAvatar({
+      id: "f1",
+      avatar: optimistic,
+      opId: 1,
+    });
+
+    releaseFirst?.();
+    await first;
+    await queued.catch(() => undefined);
+    await avatar;
+    await app.persistChain;
+
+    expect(fullSaves.map((feeds) => feeds[0]?.customIcon)).not.toContain(
+      optimistic,
+    );
+    expect(fullSaves.at(-1)?.[0]?.customIcon).toBe(committed);
+    expect(app.feeds[0]?.customIcon).toBe(committed);
+  });
+
   it("rolls back before a queued full save reads state", async () => {
     const app = makeApp();
     app.feeds = [feed()];
@@ -743,6 +800,58 @@ describe("feed avatar persistence", () => {
     await queued;
 
     expect(saved[0]?.[0]?.customIcon).toBe("data:image/webp;base64,committed");
+  });
+
+  it("keeps a failed icon reset from being persisted by a queued full save", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    app.feeds = [{ ...feed(), customIcon: committed, avatarRevision: 1 }];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      resetFeedIcon: (id: string) => Promise<void>;
+      refreshFeedWithResult: (
+        feed: Feed,
+        options?: { awaitIcon?: boolean },
+      ) => Promise<{ feed: Feed; discoveredIcon?: string }>;
+    };
+    internal.committedIcons.set("f1", committed);
+    internal.refreshFeedWithResult = async () => ({
+      feed: app.feeds[0]!,
+      discoveredIcon: "https://example.com/icon.png",
+    });
+
+    const saved: Feed[][] = [];
+    let releaseFirst: (() => void) | undefined;
+    let call = 0;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      // The reset's own write fails; a later full save must not persist the
+      // optimistic removal in the meantime.
+      if (call === 2) return Promise.reject(new Error("reset write failed"));
+      saved.push(feeds);
+      return Promise.resolve();
+    });
+
+    const first = app.persistState();
+    await vi.waitFor(() => expect(releaseFirst).toBeDefined());
+
+    const reset = internal.resetFeedIcon("f1");
+    await vi.waitFor(() => expect(app.feeds[0]?.customIcon).toBeUndefined());
+    const queued = app.persistState();
+
+    releaseFirst?.();
+    await first;
+    await reset;
+    await queued.catch(() => undefined);
+    await app.persistChain;
+
+    expect(saved.at(-1)?.[0]?.customIcon).toBe(committed);
+    expect(app.feeds[0]?.customIcon).toBe(committed);
   });
 
   it("keeps the last successful write after a later failure", async () => {
@@ -796,14 +905,13 @@ describe("feed avatar persistence", () => {
       iconSequence: number;
       removeFeed: (id: string) => void;
       createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
-      registerFeedInstance: (id: string) => void;
     };
     const first = internal.createFeed({
       title: "First",
       xmlUrl: "https://example.com/feed.xml",
     });
     app.feeds = [first];
-    internal.registerFeedInstance(first.id);
+    internal.feedInstances.set(first.id, 1);
     internal.committedIcons.set(first.id, undefined);
     internal.iconSeq.set(first.id, 7);
     internal.iconSequence = 7;
@@ -829,7 +937,10 @@ describe("feed avatar persistence", () => {
       xmlUrl: "https://example.com/feed.xml",
     });
     app.feeds = [readded];
-    internal.registerFeedInstance(readded.id);
+    internal.feedInstances.set(
+      readded.id,
+      (internal.feedInstances.get(readded.id) ?? 0) + 1,
+    );
     release?.();
     await pending;
     await app.persistChain;
@@ -847,6 +958,121 @@ describe("feed avatar persistence", () => {
       avatar: "data:image/webp;base64,new",
       opId: 2,
     });
+    expect(app.feeds[0]?.customIcon).toBeUndefined();
+  });
+
+  it("does not let a removed failed source resurrect its committed icon", async () => {
+    const app = makeApp();
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      feedInstances: Map<string, number>;
+      createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
+      onRemoveFailed: () => void;
+    };
+    const first = internal.createFeed({
+      title: "First",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [
+      {
+        ...first,
+        lastError: {
+          code: "network",
+          message: "down",
+          at: "2025-01-01T00:00:00.000Z",
+        },
+      },
+    ];
+    internal.feedInstances.set(first.id, 1);
+    internal.committedIcons.set(first.id, undefined);
+
+    let release: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      if (release === undefined) {
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return Promise.resolve();
+    });
+
+    const pending = app.setFeedAvatar({
+      id: first.id,
+      avatar: "data:image/webp;base64,old",
+      opId: 1,
+    });
+    await vi.waitFor(() => expect(release).toBeDefined());
+
+    internal.onRemoveFailed();
+    release?.();
+    await pending;
+    await app.persistChain;
+
+    const readded = internal.createFeed({
+      title: "Re-added",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [readded];
+    internal.feedInstances.set(
+      readded.id,
+      (internal.feedInstances.get(readded.id) ?? 0) + 1,
+    );
+
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("later"));
+    await app.setFeedAvatar({
+      id: readded.id,
+      avatar: "data:image/webp;base64,new",
+      opId: 2,
+    });
+    expect(app.feeds[0]?.customIcon).toBeUndefined();
+  });
+
+  it("does not invalidate an avatar write for a duplicate OPML seed", async () => {
+    const app = makeApp();
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      feedInstances: Map<string, number>;
+      importOpml: (result: {
+        feeds: Array<{ title: string; xmlUrl: string }>;
+        duplicates: number;
+        invalid: number;
+        skipped: number;
+      }) => Promise<void>;
+      createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
+    };
+    const existing = internal.createFeed({
+      title: "Example",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [existing];
+    internal.feedInstances.set(existing.id, 1);
+    internal.committedIcons.set(existing.id, undefined);
+
+    let rejectFirst: ((error: Error) => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectFirst = reject;
+        }),
+    );
+
+    const pending = app.setFeedAvatar({
+      id: existing.id,
+      avatar: "data:image/webp;base64,optimistic",
+      opId: 1,
+    });
+    await vi.waitFor(() => expect(rejectFirst).toBeDefined());
+
+    await internal.importOpml({
+      feeds: [{ title: "Duplicate", xmlUrl: "https://example.com/feed.xml" }],
+      duplicates: 0,
+      invalid: 0,
+      skipped: 0,
+    });
+
+    rejectFirst?.(new Error("disk"));
+    await pending;
+
     expect(app.feeds[0]?.customIcon).toBeUndefined();
   });
 
