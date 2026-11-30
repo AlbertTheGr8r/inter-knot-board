@@ -268,17 +268,15 @@
   position: absolute;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ik-line-strong);
   border-radius: 50%;
   background: #0b0b0c;
-  color: var(--ik-accent);
-  box-shadow: 0 0 0 2px var(--ik-accent);
+  color: #fff;
+  box-shadow: 0 0 0 2px #000;
   opacity: 0;
-  transform: scale(0.8);
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+  transition: opacity 0.15s ease;
   pointer-events: none;
 }
 
@@ -286,12 +284,11 @@
 .ik-proxy__avatar-edit:focus-visible .ik-proxy__avatar-pencil,
 .ik-proxy__avatar-edit[aria-expanded="true"] .ik-proxy__avatar-pencil {
   opacity: 1;
-  transform: none;
 }
 
 .ik-proxy__avatar-pencil svg {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .ik-proxy__title {

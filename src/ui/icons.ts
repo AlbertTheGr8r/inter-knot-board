@@ -62,6 +62,13 @@ export const penIcon = svg`
   </svg>
 `;
 
+export const bookIcon = svg`
+  <svg viewBox="0 0 16 16" aria-hidden="true" class="ik-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2.5 3.2h4.2c.7 0 1.3.6 1.3 1.3v8.1c0-.6-.6-1.1-1.3-1.1H2.5V3.2Z"></path>
+    <path d="M13.5 3.2H9.3c-.7 0-1.3.6-1.3 1.3v8.1c0-.6.6-1.1 1.3-1.1h4.2V3.2Z"></path>
+  </svg>
+`;
+
 export const lockIcon = svg`
   <svg viewBox="0 0 16 16" aria-hidden="true" class="ik-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
     <rect x="3" y="7" width="10" height="6.5" rx="1.4"></rect>

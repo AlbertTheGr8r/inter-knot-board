@@ -293,8 +293,8 @@ export class IkPostDialog extends IkElement {
             class=${`ik-post__save${this.saved ? " is-saved" : ""}`}
             type="button"
             aria-pressed=${this.saved ? "true" : "false"}
-            aria-label=${this.saved ? "Unstar post" : "Star post"}
-            title=${this.saved ? "Unstar post" : "Star post"}
+            aria-label=${this.saved ? "Unsave post (F)" : "Save post (F)"}
+            title=${this.saved ? "Unsave post (F)" : "Save post (F)"}
             @click=${this.toggleSave}
           >
             ${starIcon}
@@ -1054,6 +1054,11 @@ export class IkPostDialog extends IkElement {
   private toggleExpanded = (): void => {
     this.expanded = !this.expanded;
   };
+
+  toggleSaveFromKeyboard(): void {
+    if (!this.article) return;
+    this.toggleSave();
+  }
 
   private toggleSave = (): void => {
     if (!this.article) return;

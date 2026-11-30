@@ -11,6 +11,7 @@ const outlineIcons = [
   "chevronUpIcon",
   "penIcon",
   "lockIcon",
+  "bookIcon",
   "trashIcon",
   "closeIcon",
   "externalIcon",

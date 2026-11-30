@@ -38,20 +38,18 @@
   width: 46px;
   height: 46px;
   padding: 0;
-  border: 1.5px solid rgba(255, 90, 40, 0.75);
+  border: 2px solid var(--ik-danger-border);
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(255, 74, 43, 0.14),
-    rgba(12, 12, 13, 0.92)
-  );
-  color: #ff6a4d;
+  background: var(--ik-danger-fill);
+  color: var(--ik-danger-content);
   cursor: pointer;
   box-shadow:
-    0 0 18px rgba(255, 74, 43, 0.22),
-    inset 0 0 12px rgba(255, 74, 43, 0.08);
+    0 0 18px rgba(255, 74, 43, 0.18),
+    inset 0 0 12px rgba(255, 74, 43, 0.06);
   transition:
-    transform 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
     box-shadow 0.2s ease;
 }
 
@@ -61,10 +59,11 @@
 }
 
 .ik-refresh:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: var(--ik-danger-fill-hover);
+  color: var(--ik-danger-content-hover);
   box-shadow:
-    0 0 26px rgba(255, 74, 43, 0.42),
-    inset 0 0 12px rgba(255, 74, 43, 0.12);
+    0 0 26px rgba(255, 74, 43, 0.34),
+    inset 0 0 12px rgba(255, 74, 43, 0.08);
 }
 
 .ik-refresh:disabled {
