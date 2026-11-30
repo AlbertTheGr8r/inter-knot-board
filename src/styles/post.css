@@ -1550,6 +1550,11 @@ ui-dialog-close {
 }
 
 @media (pointer: coarse) {
+  .ik-post__save {
+    width: 44px;
+    height: 44px;
+  }
+
   .ik-post__scroll-arrow {
     width: 44px;
     height: 44px;

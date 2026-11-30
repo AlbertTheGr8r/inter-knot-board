@@ -119,6 +119,7 @@ export class IkCard extends IkElement {
           class="ik-card__open"
           type="button"
           tabindex=${this.tabIndex}
+          aria-haspopup="dialog"
           aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
             article.publishedAt,
           )}.`}

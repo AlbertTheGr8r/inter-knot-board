@@ -98,8 +98,7 @@ it stays a queue.
 - **Two- and three-column post reader.** Image card plus article by default;
   a third rail for comments or private notes when one exists.
 - **Private Journal.** Write local field notes on a post, read them in the
-  Journal rail, filter the board by Journal, and delete notes. Nothing is
-  posted or synced.
+  Journal rail, and find them in Saved → Journals. Nothing is posted or synced.
 - **Scrollable post images.** Long strips keep their full width and scroll with
   sharp fades and up/down arrows. Short images fill the card as before.
 - Order-preserving masonry: 1 → 2 → 3 → 4 → 5 → 8 columns, depending on width.
@@ -108,18 +107,19 @@ it stays a queue.
 - Post cards with a clock/time badge, read-state title color, author strip, tag,
   title, and a one-line preview.
 - Post dialog: blurred hatched backdrop, three-corner window, two-border avatar,
-  image card, article card, comments/Journal rail, save toggle, and original
-  link.
+  image card, article card, comments/Journal rail, circular star control, and
+  original link.
 - Board / Saved / Sources / History sections. Opening a post marks it read and
   files it in History.
-- Bottom-right filter: All / Unread / Read / Journal plus source scope, with
-  the scope controls pinned nearest the pill.
+- Board filter: All / Unread / Read plus source scope. Saved filter: All /
+  Starred / Journals, without a source scope. The scope controls stay pinned
+  nearest the pill.
 - Mindful timer and Proxy sheet: cap choices, Unlimited, refill, compact density,
   read-on-scroll.
 - Adaptive `Load more`: about five board viewports per batch, never an infinite
   scroll.
-- Keyboard: cards are focusable; `Enter`/`Space` opens; the dialog traps focus
-  and closes on `Escape`.
+- Keyboard: the board has one roving tab stop; arrow keys move across cards,
+  and `Enter`/`Space` opens. The dialog traps focus and closes on `Escape`.
 - Static build with type-checking and a production CSP.
 
 ![The Sources manager with two direct feeds](docs/screenshots/sources.webp)
