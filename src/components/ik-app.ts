@@ -502,6 +502,7 @@ export class IkApp extends IkElement {
         .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
+        @ik-toggle-save=${this.onToggleSave}
       ></ik-board>
       ${this.renderBoardFoot()}
     `;
@@ -562,6 +563,7 @@ export class IkApp extends IkElement {
         .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll}
         @ik-mark-read=${this.onMarkRead}
+        @ik-toggle-save=${this.onToggleSave}
       ></ik-board>
     `;
   }
@@ -2473,6 +2475,13 @@ export class IkApp extends IkElement {
     return this.querySelector<IkBoard>('ui-tabs-panel[value="board"] ik-board');
   }
 
+  private getActiveBoard(): IkBoard | null {
+    const value = this.section === "saved" ? "saved" : "board";
+    return this.querySelector<IkBoard>(
+      `ui-tabs-panel[value="${value}"] ik-board`,
+    );
+  }
+
   private onResize = (): void => {
     this.syncPageSize(false);
   };
@@ -2505,12 +2514,50 @@ export class IkApp extends IkElement {
   };
 
   private onDocumentKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") return;
-    const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
-    if (details?.open) {
-      event.preventDefault();
-      details.open = false;
+    if (event.key === "Escape") {
+      const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
+      if (details?.open) {
+        event.preventDefault();
+        details.open = false;
+      }
+      return;
     }
+
+    if (
+      event.key.toLowerCase() !== "f" ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, [contenteditable='true']")) {
+      return;
+    }
+
+    if (this.postOpen) {
+      const dialog = this.querySelector<IkPostDialog>("ik-post-dialog");
+      if (!dialog) return;
+      event.preventDefault();
+      dialog.toggleSaveFromKeyboard();
+      return;
+    }
+
+    if (this.section !== "board" && this.section !== "saved") return;
+    const board = this.getActiveBoard();
+    const id = board?.keyboardTargetId();
+    if (!id) return;
+    const article = this.articles.find((item) => item.id === id);
+    if (!article) return;
+
+    event.preventDefault();
+    this.onToggleSave(
+      new CustomEvent("ik-toggle-save", {
+        detail: { id, starred: !article.starred },
+      }),
+    );
   };
 }
 

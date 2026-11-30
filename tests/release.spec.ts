@@ -2864,6 +2864,7 @@ test("validates a profile photo URL", async ({ page }) => {
 test("#47 keeps a custom feed name across reload", async ({ page }) => {
   await openBoard(page);
   await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.locator(".ik-source-card").first().hover();
   await page.locator("[data-rename-feed]").first().click();
 
   const input = page.locator(".ik-source-title__input");
@@ -3079,7 +3080,7 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
 
   await cardById(page, starredId).locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
-  await page.getByRole("button", { name: "Star post" }).click();
+  await page.getByRole("button", { name: /Save post/ }).click();
   await closePost(page);
 
   await cardById(page, journalId).locator(".ik-card").click();
@@ -3089,7 +3090,7 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await page.fill("#ik-journal-entry", "A private note.");
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.locator("#ik-journal-entry")).toBeHidden();
-  await page.getByRole("button", { name: "Star post" }).click();
+  await page.getByRole("button", { name: /Save post/ }).click();
   await closePost(page);
 
   const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
@@ -3098,19 +3099,19 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await expect(savedPanel.locator("ik-card")).toHaveCount(2);
   await expect(
     savedPanel.locator(
-      `.ik-card[data-article-id="${starredId}"] .ik-card__flag.is-star`,
+      `.ik-card[data-article-id="${starredId}"] .ik-card__star`,
     ),
-  ).toHaveText("Starred");
+  ).toHaveAttribute("data-saved", "true");
   await expect(
     savedPanel.locator(
-      `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-journal`,
+      `.ik-card[data-article-id="${journalId}"] .ik-card__journal`,
     ),
-  ).toHaveText("Journal");
+  ).toHaveAttribute("aria-label", "Has journal entries");
   await expect(
     savedPanel.locator(
-      `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-star`,
+      `.ik-card[data-article-id="${journalId}"] .ik-card__star`,
     ),
-  ).toHaveText("Starred");
+  ).toHaveAttribute("data-saved", "true");
 
   await page.locator(".ik-filter__button").click();
   await expect(page.locator(".ik-filter__sources")).toHaveCount(0);
@@ -3344,4 +3345,70 @@ test("#55 returns focus to the filter trigger after selecting", async ({
   await boardUpdate(page);
 
   await expect(details.locator("summary")).toBeFocused();
+
+test("#56 card star and journal affordances", async ({ page }) => {
+  await openBoard(page);
+  const firstId = await articleIdOf(page);
+  const firstCard = cardById(page, firstId);
+  await expect(firstCard.locator(".ik-card__star")).toBeHidden();
+
+  await firstCard.locator(".ik-card").hover();
+  await expect(firstCard.locator(".ik-card__star")).toBeVisible();
+  await firstCard.locator(".ik-card__star").click();
+  await expect(firstCard.locator(".ik-card__star")).toHaveAttribute(
+    "data-saved",
+    "true",
+  );
+  await page.mouse.move(0, 0);
+  await expect(firstCard.locator(".ik-card__star")).toBeVisible();
+
+  const secondId = await page
+    .locator("ik-card")
+    .nth(1)
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!secondId) throw new Error("the second card has no article id");
+  const secondCard = cardById(page, secondId);
+  await secondCard.locator(".ik-card").hover();
+  await page.keyboard.press("f");
+  await expect(secondCard.locator(".ik-card__star")).toHaveAttribute(
+    "data-saved",
+    "true",
+  );
+
+  await expect(page.locator(".ik-card__flags")).toHaveCount(0);
+
+  await secondCard.locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.fill("#ik-journal-entry", "A private note.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await page.keyboard.press("f");
+  await expect(page.locator(".ik-post__save")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await closePost(page);
+
+  await secondCard.locator(".ik-card").hover();
+  const journal = secondCard.locator(".ik-card__journal");
+  await expect(journal).toBeVisible();
+  await journal.hover();
+  await expect(journal.locator("span")).toBeVisible();
+});
+
+test.describe("coarse pointer card affordances", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("#56 shows the star on a mostly visible touch card", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const first = page.locator("ik-card").first();
+    await expect(first.locator(".ik-card__star")).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(first.locator(".ik-card__star")).toBeHidden();
+  });
 });

@@ -3,7 +3,7 @@ import type { Article } from "../data/types";
 import { relativeTime } from "../lib/format";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { badgeClockIcon } from "../ui/icons";
+import { badgeClockIcon, bookIcon, starIcon } from "../ui/icons";
 import "./ik-poster";
 
 export class IkCard extends IkElement {
@@ -12,6 +12,7 @@ export class IkCard extends IkElement {
     feedAvatar: { attribute: false },
     imageFailed: { state: true },
     journaled: { type: Boolean },
+    starVisible: { state: true },
     tabIndex: { type: Number },
   };
 
@@ -19,6 +20,7 @@ export class IkCard extends IkElement {
   feedAvatar?: string;
   imageFailed = false;
   journaled = false;
+  starVisible = false;
   tabIndex = 0;
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -78,6 +80,34 @@ export class IkCard extends IkElement {
             ${badgeClockIcon}
             <span>${relativeTime(article.publishedAt)}</span>
           </span>
+          <div class="ik-card__stack">
+            <button
+              class="ik-card__star"
+              type="button"
+              aria-pressed=${article.starred ? "true" : "false"}
+              aria-label=${article.starred ? "Unsave (F)" : "Save (F)"}
+              title=${article.starred ? "Unsave (F)" : "Save (F)"}
+              data-saved=${article.starred ? "true" : "false"}
+              data-star-visible=${this.starVisible ? "true" : "false"}
+              tabindex="-1"
+              @click=${this.toggleSave}
+            >
+              ${starIcon}
+            </button>
+            ${
+              this.journaled
+                ? html`
+                    <span
+                      class="ik-card__journal"
+                      role="img"
+                      aria-label="Has journal entries"
+                    >
+                      ${bookIcon}<span>Journal</span>
+                    </span>
+                  `
+                : nothing
+            }
+          </div>
         </div>
 
         <div class="ik-card__info">
@@ -92,28 +122,6 @@ export class IkCard extends IkElement {
         </div>
 
         <div class="ik-card__body">
-          ${
-            article.starred || this.journaled
-              ? html`
-                  <p class="ik-card__flags">
-                    ${
-                      article.starred
-                        ? html`<span class="ik-card__flag is-star"
-                            >Starred</span
-                          >`
-                        : nothing
-                    }
-                    ${
-                      this.journaled
-                        ? html`<span class="ik-card__flag is-journal"
-                            >Journal</span
-                          >`
-                        : nothing
-                    }
-                  </p>
-                `
-              : nothing
-          }
           <p class="ik-card__title">
             <span class=${tagClass}>[${article.tag}]</span>
             ${article.title}
@@ -134,6 +142,18 @@ export class IkCard extends IkElement {
       </article>
     `;
   }
+
+  private toggleSave = (event: Event): void => {
+    event.stopPropagation();
+    if (!this.article) return;
+    this.dispatchEvent(
+      new CustomEvent("ik-toggle-save", {
+        detail: { id: this.article.id, starred: !this.article.starred },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
 
   private open = (): void => {
     if (!this.article) return;

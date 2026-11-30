@@ -301,6 +301,7 @@ export class IkPostDialog extends IkElement {
             type="button"
             aria-pressed=${this.saved ? "true" : "false"}
             aria-label="Star post"
+            aria-keyshortcuts="F"
             title=${this.saved ? "Unstar post" : "Star post"}
             @click=${this.toggleSave}
           >
@@ -1071,6 +1072,11 @@ export class IkPostDialog extends IkElement {
       this.schedulePaneState();
     });
   };
+
+  toggleSaveFromKeyboard(): void {
+    if (!this.article) return;
+    this.toggleSave();
+  }
 
   private toggleSave = (): void => {
     if (!this.article) return;
