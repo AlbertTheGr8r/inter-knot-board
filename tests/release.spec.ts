@@ -3355,10 +3355,12 @@ test("#56 card star and journal affordances", async ({ page }) => {
   await firstCard.locator(".ik-card").hover();
   await expect(firstCard.locator(".ik-card__star")).toBeVisible();
   await firstCard.locator(".ik-card__star").click();
+  await boardUpdate(page);
   await expect(firstCard.locator(".ik-card__star")).toHaveAttribute(
     "data-saved",
     "true",
   );
+  await expect(page.locator(".ik-post")).toBeHidden();
   await page.mouse.move(0, 0);
   await expect(firstCard.locator(".ik-card__star")).toBeVisible();
 
@@ -3371,6 +3373,7 @@ test("#56 card star and journal affordances", async ({ page }) => {
   const secondCard = cardById(page, secondId);
   await secondCard.locator(".ik-card").hover();
   await page.keyboard.press("f");
+  await boardUpdate(page);
   await expect(secondCard.locator(".ik-card__star")).toHaveAttribute(
     "data-saved",
     "true",
@@ -3401,6 +3404,15 @@ test("#56 card star and journal affordances", async ({ page }) => {
 test.describe("coarse pointer card affordances", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+  test("#56 keeps source rename reachable on touch", async ({ page }) => {
+    await openBoard(page);
+    await page.locator('ui-tabs-tab[value="sources"] button').click();
+    const pencil = page.locator("[data-rename-feed]").first();
+    await expect(pencil).toBeVisible();
+    await pencil.click();
+    await expect(page.locator(".ik-source-title__input")).toBeVisible();
+  });
+
   test("#56 shows the star on a mostly visible touch card", async ({
     page,
   }) => {
@@ -3411,4 +3423,18 @@ test.describe("coarse pointer card affordances", () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(first.locator(".ik-card__star")).toBeHidden();
   });
+});
+
+test("#56 does not toggle cards behind the Proxy", async ({ page }) => {
+  await openBoard(page);
+  const firstId = await articleIdOf(page);
+  const firstCard = cardById(page, firstId);
+  await firstCard.locator(".ik-card").hover();
+  await page.getByRole("button", { name: /Open Proxy menu/ }).click();
+  await expect(page.locator(".ik-proxy__title")).toBeVisible();
+  await page.keyboard.press("f");
+  await expect(firstCard.locator(".ik-card__star")).toHaveAttribute(
+    "data-saved",
+    "false",
+  );
 });

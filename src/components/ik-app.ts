@@ -2525,6 +2525,8 @@ export class IkApp extends IkElement {
 
     if (
       event.key.toLowerCase() !== "f" ||
+      event.repeat ||
+      this.proxyOpen ||
       event.metaKey ||
       event.ctrlKey ||
       event.altKey
