@@ -787,6 +787,57 @@ describe("feed avatar persistence", () => {
     expect(app.writeError).toBeNull();
   });
 
+  it("ignores a stale avatar write after remove and re-add", async () => {
+    const app = makeApp();
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      feedInstances: Map<string, number>;
+      iconSeq: Map<string, number>;
+      iconSequence: number;
+      removeFeed: (id: string) => void;
+      createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
+    };
+    const first = internal.createFeed({
+      title: "First",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [first];
+    internal.committedIcons.set(first.id, undefined);
+    internal.iconSeq.set(first.id, 7);
+    internal.iconSequence = 7;
+
+    let release: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const pending = app.setFeedAvatar({
+      id: first.id,
+      avatar: "data:image/webp;base64,old",
+      opId: 1,
+    });
+    await vi.waitFor(() => expect(release).toBeDefined());
+
+    internal.removeFeed(first.id);
+    const readded = internal.createFeed({
+      title: "Re-added",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [readded];
+    release?.();
+    await pending;
+    await app.persistChain;
+
+    expect(app.feeds[0]?.id).toBe(readded.id);
+    expect(app.feeds[0]?.customIcon).toBeUndefined();
+    expect(internal.feedInstances.get(readded.id)).toBeGreaterThan(1);
+    expect(internal.iconSeq.get(readded.id)).toBe(7);
+    expect(internal.iconSequence).toBe(7);
+  });
+
   it("keeps reading and cache failures independently retryable", async () => {
     const app = makeApp();
     app.feeds = [feed()];
