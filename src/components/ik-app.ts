@@ -174,10 +174,13 @@ export class IkApp extends IkElement {
   private reading: ReadingState = emptyReadingState();
   private persistChain: Promise<void> = Promise.resolve();
   /**
-   * Avatar transactions whose feed write has not settled. A full save must
-   * not write the optimistic feed value while one is active.
+   * Avatar transactions whose feed write has not settled, keyed by feed. The
+   * baseline is the last committed avatar before the oldest pending change.
    */
-  private pendingAvatarWrites = 0;
+  private pendingAvatarFeeds = new Map<
+    string,
+    { token: symbol; baseline: string | undefined }
+  >();
   /** A full save deferred its feed half behind an avatar transaction. */
   private feedSaveDeferred = false;
   private readingChain: Promise<void> = Promise.resolve();
@@ -1086,16 +1089,50 @@ export class IkApp extends IkElement {
     ]);
   }
 
-  private beginAvatarTransaction(): void {
-    this.pendingAvatarWrites += 1;
+  private beginAvatarTransaction(
+    id: string,
+    baseline: string | undefined,
+  ): { token: symbol; baseline: string | undefined } {
+    const token = Symbol(id);
+    const pending = this.pendingAvatarFeeds.get(id);
+    const effective = pending ? pending.baseline : baseline;
+    this.pendingAvatarFeeds.set(id, { token, baseline: effective });
+    return { token, baseline: effective };
   }
 
   /** Queue one full save after the last avatar transaction settles. */
-  private endAvatarTransaction(): void {
-    this.pendingAvatarWrites = Math.max(0, this.pendingAvatarWrites - 1);
-    if (this.pendingAvatarWrites > 0 || !this.feedSaveDeferred) return;
+  private endAvatarTransaction(id: string, token: symbol): void {
+    if (this.pendingAvatarFeeds.get(id)?.token === token) {
+      this.pendingAvatarFeeds.delete(id);
+    }
+    if (this.pendingAvatarFeeds.size > 0 || !this.feedSaveDeferred) return;
     this.feedSaveDeferred = false;
     void this.persistState();
+  }
+
+  /**
+   * A transaction writes its own captured feed value; any other feed with a
+   * pending avatar is masked back to its baseline. This stops an earlier write
+   * from carrying a newer optimistic avatar that its owner may roll back.
+   */
+  private feedWriteSnapshot(owner?: {
+    id: string;
+    feed: Feed;
+    instance: number;
+  }): Feed[] {
+    if (this.pendingAvatarFeeds.size === 0) return this.feeds;
+    return this.feeds.map((feed) => {
+      if (owner?.id === feed.id) {
+        // A removed and re-added source keeps its id; never write the old
+        // instance's snapshot over the new one.
+        return (this.feedInstances.get(owner.id) ?? 0) === owner.instance
+          ? owner.feed
+          : feed;
+      }
+      const pending = this.pendingAvatarFeeds.get(feed.id);
+      if (!pending) return feed;
+      return withCustomIcon(feed, pending.baseline);
+    });
   }
 
   private persistState(): Promise<void> {
@@ -1104,7 +1141,7 @@ export class IkApp extends IkElement {
       // holds the optimistic avatar until that transaction commits or rolls
       // back. Keep the cache current and let the transaction queue a full save
       // behind itself.
-      if (this.pendingAvatarWrites > 0) {
+      if (this.pendingAvatarFeeds.size > 0) {
         this.feedSaveDeferred = true;
         try {
           await saveArticleCache(this.cache);
@@ -1177,10 +1214,11 @@ export class IkApp extends IkElement {
   private persistFeeds(
     announceFailure = true,
     rollback?: () => void,
+    owner?: { id: string; feed: Feed; instance: number },
   ): Promise<void> {
     const write = this.persistChain.then(async () => {
       try {
-        await saveFeeds(this.feeds);
+        await saveFeeds(this.feedWriteSnapshot(owner));
       } catch (error) {
         // Roll back before the next queued save reads state.
         rollback?.();
@@ -1451,6 +1489,7 @@ export class IkApp extends IkElement {
     const failedIds = new Set(failed.map((feed) => feed.id));
     for (const id of failedIds) {
       this.registerFeedInstance(id);
+      this.pendingAvatarFeeds.delete(id);
       this.committedIcons.delete(id);
       this.avatarOps.delete(id);
     }
@@ -1690,7 +1729,9 @@ export class IkApp extends IkElement {
       return;
     }
 
-    const previousIcon = current.customIcon;
+    const baseline = this.committedIcons.has(detail.id)
+      ? this.committedIcons.get(detail.id)
+      : current.customIcon;
     const written = detail.avatar || undefined;
     const revision = (current.avatarRevision ?? 0) + 1;
     const instance = this.feedInstances.get(detail.id) ?? 0;
@@ -1709,7 +1750,7 @@ export class IkApp extends IkElement {
           feed,
           this.committedIcons.has(detail.id)
             ? this.committedIcons.get(detail.id)
-            : previousIcon,
+            : transaction.baseline,
         );
       });
     };
@@ -1720,15 +1761,23 @@ export class IkApp extends IkElement {
       detail.opId === undefined ||
       this.avatarOps.get(detail.id) === detail.opId;
 
-    this.beginAvatarTransaction();
-    this.feeds = this.feeds.map((feed) =>
+    const transaction = this.beginAvatarTransaction(detail.id, baseline);
+    const nextFeeds = this.feeds.map((feed) =>
       feed.id === detail.id
         ? withCustomIcon({ ...feed, avatarRevision: revision }, written)
         : feed,
     );
+    this.feeds = nextFeeds;
+    const ownedFeed = nextFeeds.find((feed) => feed.id === detail.id);
 
     try {
-      await this.persistFeeds(false, rollback);
+      await this.persistFeeds(
+        false,
+        rollback,
+        ownedFeed ? { id: detail.id, feed: ownedFeed, instance } : undefined,
+      );
+      // A successful write is the committed value even if a newer operation
+      // has started; a later failure rolls back to it.
       if (isCurrent()) this.committedIcons.set(detail.id, written);
       const handled = detail.settle?.({ ok: true }) ?? false;
       if (!handled && isLatest() && isCurrent()) {
@@ -1748,7 +1797,7 @@ export class IkApp extends IkElement {
         this.announce("alert", message);
       }
     } finally {
-      this.endAvatarTransaction();
+      this.endAvatarTransaction(detail.id, transaction.token);
     }
   }
 
@@ -1848,11 +1897,15 @@ export class IkApp extends IkElement {
       });
     };
 
-    this.beginAvatarTransaction();
+    const transaction = this.beginAvatarTransaction(id, expectedAvatar);
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
 
     try {
-      await this.persistFeeds(false, rollback);
+      await this.persistFeeds(false, rollback, {
+        id,
+        feed: next,
+        instance,
+      });
       if (isCurrent()) {
         this.committedIcons.set(id, undefined);
         this.announce("status", `${feed.title} icon refreshed.`);
@@ -1860,7 +1913,7 @@ export class IkApp extends IkElement {
     } catch {
       this.announce("alert", `${feed.title} icon could not be saved.`);
     } finally {
-      this.endAvatarTransaction();
+      this.endAvatarTransaction(id, transaction.token);
     }
   }
 
@@ -1868,6 +1921,7 @@ export class IkApp extends IkElement {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
     delete this.cache[id];
     this.avatarOps.delete(id);
+    this.pendingAvatarFeeds.delete(id);
     this.committedIcons.delete(id);
     this.registerFeedInstance(id);
     const clearedSource = this.sourceFilter === id;

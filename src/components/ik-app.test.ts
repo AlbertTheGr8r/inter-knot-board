@@ -854,6 +854,186 @@ describe("feed avatar persistence", () => {
     expect(app.feeds[0]?.customIcon).toBe(committed);
   });
 
+  it("keeps a reset write from carrying a newer optimistic avatar", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    app.feeds = [{ ...feed(), customIcon: committed, avatarRevision: 1 }];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      resetFeedIcon: (id: string) => Promise<void>;
+      refreshFeedWithResult: (
+        feed: Feed,
+        options?: { awaitIcon?: boolean },
+      ) => Promise<{ feed: Feed; discoveredIcon?: string }>;
+    };
+    internal.committedIcons.set("f1", committed);
+    internal.refreshFeedWithResult = async () => ({
+      feed: app.feeds[0]!,
+      discoveredIcon: "https://example.com/icon.png",
+    });
+
+    const saved: Feed[][] = [];
+    let releaseFirst: (() => void) | undefined;
+    let call = 0;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      if (call === 3) return Promise.reject(new Error("avatar failed"));
+      saved.push(feeds);
+      return Promise.resolve();
+    });
+
+    const first = app.persistState();
+    await vi.waitFor(() => expect(releaseFirst).toBeDefined());
+
+    const reset = internal.resetFeedIcon("f1");
+    await vi.waitFor(() => expect(app.feeds[0]?.customIcon).toBeUndefined());
+    const avatar = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,newer",
+      opId: 1,
+    });
+
+    releaseFirst?.();
+    await first;
+    await reset;
+    await avatar;
+    await app.persistChain;
+
+    expect(saved.map((feeds) => feeds[0]?.customIcon)).not.toContain(
+      "data:image/webp;base64,newer",
+    );
+    expect(app.feeds[0]?.customIcon).toBeUndefined();
+  });
+
+  it("does not let overlapping avatars persist a failed newer value", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    app.feeds = [{ ...feed(), customIcon: committed, avatarRevision: 1 }];
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f1", committed);
+
+    const saved: Feed[][] = [];
+    let releaseFirst: (() => void) | undefined;
+    let call = 0;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      if (call === 3) return Promise.reject(new Error("newer failed"));
+      saved.push(feeds);
+      return Promise.resolve();
+    });
+
+    const first = app.persistState();
+    await vi.waitFor(() => expect(releaseFirst).toBeDefined());
+
+    const one = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,one",
+      opId: 1,
+    });
+    const two = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,two",
+      opId: 2,
+    });
+
+    releaseFirst?.();
+    await first;
+    await one;
+    await two;
+    await app.persistChain;
+
+    expect(saved.map((feeds) => feeds[0]?.customIcon)).not.toContain(
+      "data:image/webp;base64,two",
+    );
+    expect(app.feeds[0]?.customIcon).toBe("data:image/webp;base64,one");
+  });
+
+  it("masks another feed's pending avatar in a feed write", async () => {
+    const app = makeApp();
+    const oneCommitted = "data:image/webp;base64,one-committed";
+    const twoCommitted = "data:image/webp;base64,two-committed";
+    app.feeds = [
+      { ...feed(), id: "f1", customIcon: oneCommitted, avatarRevision: 1 },
+      {
+        ...feed(),
+        id: "f2",
+        title: "Second",
+        url: "https://example.com/second.xml",
+        customIcon: twoCommitted,
+        avatarRevision: 1,
+      },
+    ];
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f1", oneCommitted);
+    (
+      app as unknown as {
+        committedIcons: Map<string, string | undefined>;
+      }
+    ).committedIcons.set("f2", twoCommitted);
+
+    const saved: Feed[][] = [];
+    let releaseFirst: (() => void) | undefined;
+    let call = 0;
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      if (call === 3) return Promise.reject(new Error("second failed"));
+      saved.push(feeds);
+      return Promise.resolve();
+    });
+
+    const first = app.persistState();
+    await vi.waitFor(() => expect(releaseFirst).toBeDefined());
+
+    const one = app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,one",
+      opId: 1,
+    });
+    const two = app.setFeedAvatar({
+      id: "f2",
+      avatar: "data:image/webp;base64,two",
+      opId: 1,
+    });
+
+    releaseFirst?.();
+    await first;
+    await one;
+    await two;
+    await app.persistChain;
+
+    const written = saved[0] ?? [];
+    expect(written.find((feed) => feed.id === "f1")?.customIcon).toBe(
+      "data:image/webp;base64,one",
+    );
+    expect(written.find((feed) => feed.id === "f2")?.customIcon).toBe(
+      twoCommitted,
+    );
+    expect(app.feeds.find((feed) => feed.id === "f2")?.customIcon).toBe(
+      twoCommitted,
+    );
+  });
+
   it("keeps the last successful write after a later failure", async () => {
     const app = makeApp();
     app.feeds = [feed()];
@@ -916,13 +1096,17 @@ describe("feed avatar persistence", () => {
     internal.iconSeq.set(first.id, 7);
     internal.iconSequence = 7;
 
+    const writes: Feed[][] = [];
     let release: (() => void) | undefined;
-    vi.mocked(saveFeeds).mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      writes.push(feeds);
+      if (release === undefined) {
+        return new Promise<void>((resolve) => {
           release = resolve;
-        }),
-    );
+        });
+      }
+      return Promise.resolve();
+    });
 
     const pending = app.setFeedAvatar({
       id: first.id,
@@ -945,6 +1129,11 @@ describe("feed avatar persistence", () => {
     await pending;
     await app.persistChain;
 
+    // The in-flight write may carry the old instance, but the follow-up must
+    // persist the re-added source.
+    expect(writes.at(-1)?.[0]?.id).toBe(readded.id);
+    expect(writes.at(-1)?.[0]?.title).toBe("Re-added");
+    expect(writes.at(-1)?.[0]?.customIcon).toBeUndefined();
     expect(app.feeds[0]?.id).toBe(readded.id);
     expect(app.feeds[0]?.customIcon).toBeUndefined();
     expect(internal.feedInstances.get(readded.id)).toBeGreaterThan(1);
