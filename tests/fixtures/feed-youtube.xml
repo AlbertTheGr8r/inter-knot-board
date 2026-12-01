@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed
+  xmlns="http://www.w3.org/2005/Atom"
+  xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+  xmlns:media="http://search.yahoo.com/mrss/"
+>
+  <title>YouTube Test Channel</title>
+  <link rel="alternate" href="https://www.youtube.com/channel/UCtest" />
+  <author><name>YouTube Test Channel</name></author>
+  <id>yt:channel:UCtest</id>
+  <yt:channelId>UCtest</yt:channelId>
+  <entry>
+    <id>yt:video:test</id>
+    <title>YouTube test post</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=test" />
+    <published>2026-11-29T12:00:00+00:00</published>
+    <author><name>YouTube Test Channel</name></author>
+    <media:group>
+      <media:title>YouTube test post</media:title>
+      <media:thumbnail
+        url="https://fixtures.test/cover.png"
+        width="640"
+        height="360"
+      />
+      <media:description>A test video.</media:description>
+    </media:group>
+  </entry>
+</feed>

@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import type { Article } from "../data/types";
-import { initials, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
+import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 
 export interface HistoryEntry {
@@ -11,9 +12,11 @@ export interface HistoryEntry {
 export class IkHistory extends IkElement {
   static properties = {
     entries: { attribute: false },
+    feedAvatars: { attribute: false },
   };
 
   entries: HistoryEntry[] = [];
+  feedAvatars: Record<string, string> = {};
 
   render(): TemplateResult {
     return html`
@@ -45,11 +48,12 @@ export class IkHistory extends IkElement {
                           <span class="ik-history-row__time">
                             ${relativeTime(new Date(openedAt).toISOString())}
                           </span>
-                          <span
-                            class="ik-avatar ik-avatar--source"
-                            style=${`--ik-avatar:${article.feedColor}`}
-                            >${initials(article.feedTitle)}</span
-                          >
+                          ${avatar({
+                            name: article.feedTitle,
+                            color: article.feedColor,
+                            src: this.feedAvatars[article.feedId],
+                            className: "ik-avatar--source",
+                          })}
                           <span class="ik-history-row__body">
                             <span class="ik-history-row__source"
                               >${article.feedTitle}</span

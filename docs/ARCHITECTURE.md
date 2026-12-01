@@ -17,10 +17,36 @@ refreshes stale feeds with the browser transport, and feeds the sections,
 Journal filter, mindful timer, and pagination. The board starts empty; there is
 no demo dataset.
 
+The unreleased profile and feed icon work adds feed/source avatars and a local
+profile.
+
+Feed icons are discovered from feed metadata and a root `/favicon.ico` probe.
+Declared artwork is gated to square-ish images at least 32px; favicons are
+allowed down to 16px. YouTube feeds get a stable 144px platform icon from
+gstatic because their feeds carry no channel avatar. The effective icon is
+shared through a `feedAvatars` map so an avatar is not copied into every cached
+article. Stored icons carry `Feed.iconVersion`; a mismatch (or a custom image)
+makes Reset active. Reset refetches the feed, re-probes the stored icon, and
+replaces the current avatar only when discovery returns a usable icon; a failed
+fetch or empty discovery keeps the avatar and leaves Reset available. Readers
+can override a source with an upload or image URL; uploads are center-cropped
+to 128px WebP and stored on the feed, and CORS-enabled links are compressed the
+same way. The avatar primitive uses the UI SDK's loading and fallback contract;
+a CORS-enabled link is fetched and decoded once, while a blocked host or a
+format that cannot be re-encoded falls back to one image probe. HTTP links are
+rejected on HTTPS pages. Avatar and profile changes are reported saved only
+after IndexedDB or `localStorage` accepts them, and in-flight work is discarded
+when its editor closes or switches. A local profile name and photo (uploaded data URL or
+validated remote URL) live in `localStorage`, and the same profile appears in
+the topbar, Proxy header, and Journal notes.
+
+Source-specific exceptions and their removal conditions are indexed in
+[EXCEPTIONS.md](EXCEPTIONS.md).
+
 The post dialog chooses two columns by default and a three-column layout when
 comments or journal notes exist. Comments are not populated by RSS yet; the rail
-is ready for read-only comment sources. The local proxy and reader backends
-remain v0.3.0/v0.4.0 work, and the transport seam is kept so they can land
+is ready for read-only comment sources. The desktop bridge and reader backends
+remain v0.3.2/v0.4.0 work, and the transport seam is kept so they can land
 without rewriting the parser or UI.
 
 ## Stack
@@ -41,19 +67,19 @@ can be replaced without touching the design layer.
 
 ## Component map
 
-| Element            | Responsibility                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `<ik-app>`         | Owns feeds, cache, refresh, articles, journal, filters, read/saved state, timer.     |
-| `<ik-topbar>`      | Refresh control, mindful cap chip, `Board`/`Saved`/`Sources`/`History`.              |
-| `<ik-board>`       | Masonry layout, adaptive batch size, optional read-on-scroll observer.               |
-| `<ik-card>`        | One post: lead image or poster, clock/time badge, author strip, tag, title, preview. |
-| `<ik-poster>`      | Deterministic SVG/CSS poster for posts without a usable photo.                       |
-| `<ik-post-dialog>` | Two/three-column reader; scrollable media, comments/journal rail, private notes.     |
-| `<ik-sources>`     | Add feed, OPML import, per-feed status, retry/remove, source scope.                  |
-| `<ik-history>`     | Posts actually opened, not cards merely seen on the board.                           |
-| `<ik-proxy>`       | Profile, mindful cap, appearance, read-on-scroll, transport notes.                   |
-| `<ui-tabs>`        | ARIA tab behavior and panel selection.                                               |
-| `<ui-dialog>`      | Top-layer modal, focus trap, Escape, focus return.                                   |
+| Element            | Responsibility                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `<ik-app>`         | Owns feeds, cache, refresh, articles, journal, filters, read/saved state, timer.            |
+| `<ik-topbar>`      | Refresh control, local profile, mindful cap chip, `Board`/`Saved`/`Sources`/`History`.      |
+| `<ik-board>`       | Masonry layout, adaptive batch size, optional read-on-scroll observer.                      |
+| `<ik-card>`        | One post: lead image or poster, clock/time badge, author avatar strip, tag, title, preview. |
+| `<ik-poster>`      | Deterministic SVG/CSS poster for posts without a usable photo.                              |
+| `<ik-post-dialog>` | Two/three-column reader; scrollable media, comments/journal rail, private notes.            |
+| `<ik-sources>`     | Add feed, OPML import, per-feed status, avatar editor, retry/remove, source scope.          |
+| `<ik-history>`     | Posts actually opened, not cards merely seen on the board.                                  |
+| `<ik-proxy>`       | Inline local profile, mindful cap, appearance, read-on-scroll, transport notes.             |
+| `<ui-tabs>`        | ARIA tab behavior and panel selection.                                                      |
+| `<ui-dialog>`      | Top-layer modal, focus trap, Escape, focus return.                                          |
 
 The board uses a shortest-column placement in `ik-board.ts`: cards are assigned
 in feed order to the currently shortest column, which keeps each column
@@ -88,7 +114,7 @@ cap. Changing the cap starts a fresh session. `Unlimited` is explicit and is
 never the default. State is stored in `localStorage`; no network request is
 involved.
 
-## Data flow (v0.3.0)
+## Data flow
 
 ```
 feed URL / OPML file
@@ -140,8 +166,9 @@ parser and normalizer do not change.
 ## Storage
 
 - `localStorage`: mindful timer and cap, compact density, read-on-scroll
-  preference.
-- IndexedDB key `ik.feeds.v1`: feed metadata, last fetch, last error.
+  preference, and the local profile name/avatar.
+- IndexedDB key `ik.feeds.v1`: feed metadata, discovered icon and rules version,
+  custom avatar, last fetch, last error.
 - IndexedDB key `ik.articles.v1`: normalized articles, capped per feed. Saved and
   opened posts are retained beyond the cap.
 - IndexedDB key `ik.reading.v1`: read IDs, starred IDs, and opened timestamps.
@@ -150,7 +177,7 @@ parser and normalizer do not change.
   The snapshot keeps a note readable if the article later leaves the cache.
 - Secrets: API passwords/tokens belong in `sessionStorage` by default. Persisting
   them is an explicit opt-in with a warning; they are never written into URLs or
-  logs. v0.3.0 has no credentials to store.
+  logs. The app has no credentials to store.
 
 ## Rendering notes
 
@@ -215,7 +242,7 @@ parser and normalizer do not change.
   HTML sanitization, transport error classes, and cache/read-state preservation.
 - Post tests cover the two/three-column decision, media scroll edges, and the
   private journal add/remove/grouping helpers.
-- The local proxy suite is still planned for v0.3.0 and will cover URL validation
+- The local proxy suite is still planned for v0.3.2 and will cover URL validation
   and private-IP blocking.
 - CI runs `bun run check` (type-check, tests, production build) on every push and
   pull request.

@@ -31,6 +31,8 @@ export interface Article {
   feedColor: string;
   author: string;
   authorColor: string;
+  /** Explicit per-author avatar when the feed declares one (JSON Feed). */
+  authorAvatar?: string;
   title: string;
   excerpt: string;
   content: string[];
@@ -79,6 +81,14 @@ export interface Feed {
   title: string;
   siteUrl?: string;
   color: string;
+  /** Validated icon discovered from the feed or its site. */
+  icon?: string;
+  /** Rules version that produced the stored icon. */
+  iconVersion?: number;
+  /** Local override chosen by the reader; wins over the discovered icon. */
+  customIcon?: string;
+  /** Increments on every avatar choice so reset can detect a newer one. */
+  avatarRevision?: number;
   /** Preserved from OPML imports; folders are not shown yet. */
   folder?: string;
   addedAt: string;

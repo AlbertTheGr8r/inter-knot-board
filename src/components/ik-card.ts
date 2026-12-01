@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Article } from "../data/types";
-import { initials, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
+import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import { badgeClockIcon } from "../ui/icons";
 import "./ik-poster";
@@ -8,10 +9,12 @@ import "./ik-poster";
 export class IkCard extends IkElement {
   static properties = {
     article: { attribute: false },
+    feedAvatar: { attribute: false },
     imageFailed: { state: true },
   };
 
   article: Article | null = null;
+  feedAvatar?: string;
   imageFailed = false;
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -75,11 +78,12 @@ export class IkCard extends IkElement {
         </div>
 
         <div class="ik-card__info">
-          <span
-            class="ik-avatar ik-avatar--card"
-            style=${`--ik-avatar:${article.authorColor}`}
-            >${initials(article.author)}</span
-          >
+          ${avatar({
+            name: article.author,
+            color: article.authorColor,
+            src: article.authorAvatar ?? this.feedAvatar,
+            className: "ik-avatar--card",
+          })}
           <span class="ik-card__author">${article.author}</span>
           <i class="ik-card__rule" aria-hidden="true"></i>
         </div>

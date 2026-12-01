@@ -94,13 +94,32 @@ Shipped in this repository.
   unblocker. No server and no extension dependency.
 - The feed URL stays in the form when validation fails.
 
-## v0.3.1 — desktop bridge
+## v0.3.1 — profiles and feed icons
+
+In progress; not shipped. The work is still landing on a branch.
+
+- Feed icons from RSS channel images, Atom icon/logo, WebFeeds, iTunes artwork,
+  and JSON Feed metadata, gated to square images. Declared artwork keeps the
+  32px floor; favicons are allowed down to 16px. YouTube feeds use the stable
+  144px gstatic platform icon, not the missing channel avatar.
+- Reset to feed icon refetches and re-probes before replacing the current
+  avatar; a failed fetch or empty discovery keeps it and leaves Reset available.
+  Older feeds offer Reset until their stored icon version is current.
+- Per-source custom avatars from an upload or an image URL, with a reset back to
+  the feed icon. Uploads are center-cropped and stored locally as WebP.
+- A local display name and photo edited in place in the Proxy header, used by
+  the topbar and Journal notes. Nothing is uploaded or synced.
+- The post window's square top-right corner is restored.
+
+## v0.3.2 — desktop bridge
 
 - Tauri tray app with a Rust loopback fetch service.
 - SSRF guard, loopback bind, redirect/size/time limits, origin allowlist, and an
   optional bearer token.
 - Autostart, auto-update, and a settings field in the app for the bridge URL and
   token.
+- Full icon discovery from the site HTML, which the static browser cannot read
+  cross-origin.
 
 ## v0.4.0 — reader backends
 
@@ -108,6 +127,7 @@ Shipped in this repository.
 - Miniflux adapter via `X-Auth-Token`, with the CORS/reverse-proxy caveat.
 - Backend selection in settings; no secrets in the static bundle.
 - Clear separation: the app is the board UI; the backend owns fetching and sync.
+- Category and folder review for OPML and backend imports.
 
 ## v0.5.0 — daily-use polish
 

@@ -4,6 +4,8 @@ export interface ParsedItem {
   link?: string;
   publishedAt?: string;
   author?: string;
+  /** Explicit author image when the feed provides one. */
+  authorAvatar?: string;
   html?: string;
   text?: string;
   image?: string;
@@ -16,5 +18,7 @@ export interface ParsedFeed {
   siteUrl?: string;
   description?: string;
   format: "rss" | "atom" | "rdf" | "json";
+  /** Feed-level image candidates, most avatar-like first. */
+  icons?: string[];
   items: ParsedItem[];
 }

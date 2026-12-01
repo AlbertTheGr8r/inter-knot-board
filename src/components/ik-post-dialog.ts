@@ -1,13 +1,15 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import type { Article, JournalEntry } from "../data/types";
-import { compactNumber, initials, relativeTime } from "../lib/format";
+import { compactNumber, relativeTime } from "../lib/format";
 import { JOURNAL_MAX_LENGTH, journalForArticle } from "../lib/journal-store";
 import {
   mediaFadeState,
   mediaScrollState,
   postLayout,
 } from "../lib/post-layout";
+import { defaultProfile, profileInitials, type Profile } from "../lib/profile";
+import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import {
   chevronDownIcon,
@@ -48,6 +50,8 @@ export class IkPostDialog extends IkElement {
   static properties = {
     article: { attribute: false },
     journalEntries: { attribute: false },
+    feedAvatars: { attribute: false },
+    profile: { attribute: false },
     expanded: { state: true },
     saved: { state: true },
     imageFailed: { state: true },
@@ -69,6 +73,8 @@ export class IkPostDialog extends IkElement {
 
   article: Article | null = null;
   journalEntries: JournalEntry[] = [];
+  feedAvatars: Record<string, string> = {};
+  profile: Profile = defaultProfile();
   expanded = false;
   saved = false;
   imageFailed = false;
@@ -255,11 +261,13 @@ export class IkPostDialog extends IkElement {
 
     return html`
       <div class="ik-post__bar">
-        <span
-          class="ik-avatar ik-post__avatar"
-          style=${`--ik-avatar:${article.authorColor}`}
-          >${initials(article.author)}</span
-        >
+        ${avatar({
+          name: article.author,
+          color: article.authorColor,
+          src: article.authorAvatar ?? this.feedAvatars[article.feedId],
+          className: "ik-post__avatar",
+          loading: "eager",
+        })}
         <div class="ik-post__identity">
           <strong>${article.author}</strong>
           <span class="ik-post__date">${clockIcon}${posted}</span>
@@ -555,11 +563,11 @@ export class IkPostDialog extends IkElement {
         ${comments.map(
           (comment, index) => html`
             <article class="ik-post__rail-item">
-              <span
-                class="ik-avatar ik-post__avatar ik-post__avatar--sm"
-                style=${`--ik-avatar:${comment.color}`}
-                >${initials(comment.author)}</span
-              >
+              ${avatar({
+                name: comment.author,
+                color: comment.color,
+                className: "ik-post__avatar ik-post__avatar--sm",
+              })}
               <div class="ik-post__rail-body">
                 <header>
                   <strong>${comment.author}</strong>
@@ -623,11 +631,12 @@ export class IkPostDialog extends IkElement {
                 ${entries.map(
                   (entry) => html`
                     <article class="ik-post__rail-item">
-                      <span
-                        class="ik-avatar ik-post__avatar ik-post__avatar--sm"
-                        style="--ik-avatar:#f1d80a"
-                        >PX</span
-                      >
+                      ${avatar({
+                        name: this.profile.name,
+                        src: this.profile.avatar,
+                        className: "ik-post__avatar ik-post__avatar--sm",
+                        fallback: profileInitials(this.profile.name),
+                      })}
                       <div class="ik-post__rail-body">
                         <header>
                           <strong>You</strong>

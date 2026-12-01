@@ -12,6 +12,7 @@ import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 
 // UI SDK behaviors: unstyled custom elements, light DOM.
+import "@ui-sdk/web/avatar";
 import "@ui-sdk/web/dialog";
 import "@ui-sdk/web/tabs";
 

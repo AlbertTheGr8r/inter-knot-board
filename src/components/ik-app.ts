@@ -8,8 +8,10 @@ import {
   statusOf,
 } from "../lib/feed/errors";
 import { normalizeFeed } from "../lib/feed/normalize";
+import { ICON_RULES_VERSION, discoverFeedIcon } from "../lib/feed/icon";
 import type { OpmlResult } from "../lib/feed/opml";
 import { parseFeed } from "../lib/feed/parse";
+import type { ParsedFeed } from "../lib/feed/parse-types";
 import {
   isFeedStale,
   mapWithConcurrency,
@@ -63,6 +65,7 @@ import {
   saveCompact,
   saveReadOnScroll,
 } from "../lib/preferences";
+import { loadProfile, normalizeProfile, type Profile } from "../lib/profile";
 import { IkElement } from "../ui/base";
 import { infoIcon } from "../ui/icons";
 import "./ik-board";
@@ -100,9 +103,51 @@ const SCOPE_OPTIONS: ScopeOption[] = [
 
 type WriteKind = "reading" | "state" | "journal";
 
+interface FeedAvatarUpdate {
+  id: string;
+  avatar: string | null;
+  opId?: number;
+  settle?: (result: { ok: boolean; error?: string }) => boolean;
+}
+
+/** Icon fields owned by an avatar transaction, before its optimistic change. */
+interface CommittedIconFields {
+  icon?: string;
+  iconVersion?: number;
+  avatarRevision?: number;
+}
+
+function withCustomIcon(feed: Feed, customIcon: string | undefined): Feed {
+  const next = { ...feed };
+  if (customIcon) next.customIcon = customIcon;
+  else delete next.customIcon;
+  return next;
+}
+
+function withCommittedIconFields(
+  feed: Feed,
+  committed: CommittedIconFields,
+): Feed {
+  const next = { ...feed };
+  if (committed.icon) next.icon = committed.icon;
+  else delete next.icon;
+  if (committed.iconVersion !== undefined) {
+    next.iconVersion = committed.iconVersion;
+  } else {
+    delete next.iconVersion;
+  }
+  if (committed.avatarRevision !== undefined) {
+    next.avatarRevision = committed.avatarRevision;
+  } else {
+    delete next.avatarRevision;
+  }
+  return next;
+}
+
 export class IkApp extends IkElement {
   static properties = {
     feeds: { state: true },
+    feedAvatars: { state: true },
     articles: { state: true },
     journalEntries: { state: true },
     journalInfoOpen: { state: true },
@@ -119,6 +164,7 @@ export class IkApp extends IkElement {
     sourceFilter: { state: true },
     openedAt: { state: true },
     mindful: { state: true },
+    profile: { state: true },
     compact: { state: true },
     readOnScroll: { state: true },
     pageSize: { state: true },
@@ -127,6 +173,7 @@ export class IkApp extends IkElement {
   };
 
   feeds: Feed[] = [];
+  feedAvatars: Record<string, string> = {};
   articles: Article[] = [];
   journalEntries: JournalEntry[] = [];
   journalInfoOpen = false;
@@ -138,11 +185,13 @@ export class IkApp extends IkElement {
   liveStatus = "";
   liveAlert = "";
   writeError: { kind: WriteKind; message: string } | null = null;
+  private statePartsFailed = new Set<"feeds" | "cache">();
   section: Section = "board";
   scope: Scope = "all";
   sourceFilter: string | null = null;
   openedAt = new Map<string, number>();
   mindful: MindfulState = loadMindfulState();
+  profile: Profile = loadProfile();
   compact = loadCompact();
   readOnScroll = loadReadOnScroll();
   pageSize = 24;
@@ -151,6 +200,21 @@ export class IkApp extends IkElement {
   private cache: ArticleCache = {};
   private reading: ReadingState = emptyReadingState();
   private persistChain: Promise<void> = Promise.resolve();
+  /**
+   * Avatar transactions whose feed write has not settled, keyed by feed. The
+   * baseline and icon fields are the last committed values before the oldest
+   * pending change, so a sibling write cannot carry optimistic state.
+   */
+  private pendingAvatarFeeds = new Map<
+    string,
+    {
+      token: symbol;
+      baseline: string | undefined;
+      committed: CommittedIconFields;
+    }
+  >();
+  /** A full save deferred its feed half behind an avatar transaction. */
+  private feedSaveDeferred = false;
   private readingChain: Promise<void> = Promise.resolve();
   private journalWrite: Promise<void> | null = null;
   private journalDirty = false;
@@ -158,6 +222,12 @@ export class IkApp extends IkElement {
   private importToken = 0;
   private announceQueue: Promise<void> = Promise.resolve();
   private timerId = 0;
+  private iconJobs = new Map<string, Promise<string | undefined>>();
+  private avatarOps = new Map<string, number>();
+  private committedIcons = new Map<string, string | undefined>();
+  private feedInstances = new Map<string, number>();
+  private iconSeq = new Map<string, number>();
+  private iconSequence = 0;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -187,9 +257,31 @@ export class IkApp extends IkElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("feeds")) {
+      this.syncFeedAvatars();
+    }
     if (changed.has("section") && this.section === "sources") {
       this.querySelector<IkSources>("ik-sources")?.probeCors();
     }
+  }
+
+  private syncFeedAvatars(): void {
+    const next: Record<string, string> = {};
+    for (const feed of this.feeds) {
+      const icon = feed.customIcon ?? feed.icon;
+      if (icon) next[feed.id] = icon;
+    }
+
+    const current = this.feedAvatars;
+    const keys = Object.keys(next);
+    if (
+      keys.length === Object.keys(current).length &&
+      keys.every((key) => current[key] === next[key])
+    ) {
+      return;
+    }
+
+    this.feedAvatars = next;
   }
 
   disconnectedCallback(): void {
@@ -234,6 +326,7 @@ export class IkApp extends IkElement {
         <ik-topbar
           .unread=${this.unreadCount}
           .mindful=${this.mindful}
+          .profile=${this.profile}
           .busy=${busy}
           @ik-refresh=${this.onRefresh}
           @ik-open-proxy=${this.onOpenProxy}
@@ -264,12 +357,17 @@ export class IkApp extends IkElement {
               @ik-retry-failed=${this.onRetryFailed}
               @ik-remove-failed=${this.onRemoveFailed}
               @ik-open-source=${this.onOpenSource}
+              @ik-set-feed-avatar=${this.onSetFeedAvatar}
+              @ik-reset-feed-icon=${this.onResetFeedIcon}
               @ik-announce=${this.onAnnounce}
             ></ik-sources>
           </ui-tabs-panel>
 
           <ui-tabs-panel value="history">
-            <ik-history .entries=${this.historyEntries}></ik-history>
+            <ik-history
+              .entries=${this.historyEntries}
+              .feedAvatars=${this.feedAvatars}
+            ></ik-history>
           </ui-tabs-panel>
         </main>
 
@@ -277,6 +375,8 @@ export class IkApp extends IkElement {
 
         <ik-post-dialog
           .journalEntries=${this.journalEntries}
+          .feedAvatars=${this.feedAvatars}
+          .profile=${this.profile}
           @ik-post-closed=${this.onPostClosed}
           @ik-post-closed-complete=${this.onPostClosedComplete}
           @ik-toggle-save=${this.onToggleSave}
@@ -286,6 +386,7 @@ export class IkApp extends IkElement {
 
         <ik-proxy
           .mindful=${this.mindful}
+          .profile=${this.profile}
           .compact=${this.compact}
           .readOnScroll=${this.readOnScroll}
           @ik-mindful-cap=${this.onMindfulCap}
@@ -293,6 +394,7 @@ export class IkApp extends IkElement {
           @ik-mindful-reset=${this.onMindfulReset}
           @ik-density=${this.onDensity}
           @ik-read-on-scroll=${this.onReadOnScroll}
+          @ik-profile-updated=${this.onProfileUpdated}
           @ik-proxy-closed=${this.onProxyClosed}
         ></ik-proxy>
       </ui-tabs>
@@ -379,6 +481,7 @@ export class IkApp extends IkElement {
     return html`
       <ik-board
         .articles=${this.pagedVisible}
+        .feedAvatars=${this.feedAvatars}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
@@ -404,6 +507,7 @@ export class IkApp extends IkElement {
     return html`
       <ik-board
         .articles=${this.savedArticles}
+        .feedAvatars=${this.feedAvatars}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
@@ -718,6 +822,10 @@ export class IkApp extends IkElement {
     ]);
 
     this.feeds = feeds;
+    this.committedIcons.clear();
+    for (const feed of feeds) {
+      this.committedIcons.set(feed.id, feed.customIcon);
+    }
     this.cache = cache;
     this.reading = reading;
     this.journalEntries = journal;
@@ -809,6 +917,13 @@ export class IkApp extends IkElement {
     this.proxyOpen = false;
     this.lastInteraction = Date.now();
     this.pauseMindful();
+  };
+
+  private onProfileUpdated = (event: CustomEvent<Profile>): void => {
+    const next = normalizeProfile(event.detail);
+    const nameChanged = next.name !== this.profile.name;
+    this.profile = next;
+    if (nameChanged) this.announce("status", "Profile name updated.");
   };
 
   private onMindfulCap = (event: CustomEvent<number>): void => {
@@ -1006,35 +1121,230 @@ export class IkApp extends IkElement {
     ]);
   }
 
-  private persistState(): void {
-    const feeds = this.feeds;
-    const cache = this.cache;
-    const write = this.persistChain.then(async () => {
-      // Wait for both siblings; Promise.all would settle the queue while the
-      // other write is still in flight.
-      const results = await Promise.allSettled([
-        saveFeeds(feeds),
-        saveArticleCache(cache),
-      ]);
-      const failed = results.find(
-        (result): result is PromiseRejectedResult =>
-          result.status === "rejected",
+  private beginAvatarTransaction(
+    id: string,
+    baseline: string | undefined,
+    feed: Feed,
+  ): { token: symbol; baseline: string | undefined } {
+    const token = Symbol(id);
+    const pending = this.pendingAvatarFeeds.get(id);
+    const effective = pending ? pending.baseline : baseline;
+    const committed = pending
+      ? pending.committed
+      : {
+          icon: feed.icon,
+          iconVersion: feed.iconVersion,
+          avatarRevision: feed.avatarRevision,
+        };
+    this.pendingAvatarFeeds.set(id, { token, baseline: effective, committed });
+    return { token, baseline: effective };
+  }
+
+  /**
+   * Finish a transaction inside its save slot, before the next slot takes its
+   * snapshot. Queue one full save after the last transaction settles.
+   */
+  private finishAvatarTransaction(id: string, token: symbol): void {
+    if (this.pendingAvatarFeeds.get(id)?.token === token) {
+      this.pendingAvatarFeeds.delete(id);
+    }
+    if (this.pendingAvatarFeeds.size > 0 || !this.feedSaveDeferred) return;
+    this.feedSaveDeferred = false;
+    void this.persistState();
+  }
+
+  /**
+   * Reconcile IndexedDB with the settled in-memory state after a write that
+   * masked a sibling or failed. If other transactions are still pending, the
+   * full save waits behind the last one.
+   */
+  private queueCorrectiveSave(): void {
+    if (this.pendingAvatarFeeds.size > 0) {
+      this.feedSaveDeferred = true;
+      return;
+    }
+    this.feedSaveDeferred = false;
+    void this.persistState();
+  }
+
+  /** Safety net for paths that never reached a feed write. */
+  private endAvatarTransaction(id: string, token: symbol): void {
+    if (this.pendingAvatarFeeds.get(id)?.token !== token) return;
+    this.finishAvatarTransaction(id, token);
+  }
+
+  /**
+   * A transaction writes its own captured feed value; any other feed with a
+   * pending avatar is masked back to its complete last committed value. This
+   * stops a sibling write from persisting optimistic icon fields that their
+   * owner may roll back.
+   */
+  private feedWriteSnapshot(owner?: {
+    id: string;
+    feed: Feed;
+    instance: number;
+  }): Feed[] {
+    if (this.pendingAvatarFeeds.size === 0) return this.feeds;
+    return this.feeds.map((feed) => {
+      if (owner?.id === feed.id) {
+        // A removed and re-added source keeps its id; never write the old
+        // instance's snapshot over the new one.
+        return (this.feedInstances.get(owner.id) ?? 0) === owner.instance
+          ? owner.feed
+          : feed;
+      }
+      const pending = this.pendingAvatarFeeds.get(feed.id);
+      if (!pending) return feed;
+      // The latest landed avatar, not the oldest pre-window baseline: a
+      // sibling may have committed while this feed was still pending. The
+      // icon fields come from the transaction's own committed snapshot, since
+      // a reset also owns icon and iconVersion optimistically.
+      return withCustomIcon(
+        withCommittedIconFields(feed, pending.committed),
+        this.committedIcons.has(feed.id)
+          ? this.committedIcons.get(feed.id)
+          : pending.baseline,
       );
-      if (failed) throw failed.reason;
+    });
+  }
+
+  private persistState(): Promise<void> {
+    const write = this.persistChain.then(async () => {
+      // A feed write must not overtake an avatar transaction: the feed still
+      // holds the optimistic avatar until that transaction commits or rolls
+      // back. Keep the cache current and let the transaction queue a full save
+      // behind itself.
+      if (this.pendingAvatarFeeds.size > 0) {
+        this.feedSaveDeferred = true;
+        try {
+          await saveArticleCache(this.cache);
+          this.statePartsFailed.delete("cache");
+        } catch (error) {
+          this.statePartsFailed.add("cache");
+          throw error;
+        }
+        return;
+      }
+
+      // This write includes the latest feeds, so a deferred save is redundant.
+      this.feedSaveDeferred = false;
+
+      // Read at execution time so a queued save sees any rollback that ran
+      // before it, not the optimistic state captured when it was requested.
+      const [feedsResult, cacheResult] = await Promise.allSettled([
+        saveFeeds(this.feeds),
+        saveArticleCache(this.cache),
+      ]);
+      if (feedsResult.status === "fulfilled") {
+        this.statePartsFailed.delete("feeds");
+      } else {
+        this.statePartsFailed.add("feeds");
+      }
+      if (cacheResult.status === "fulfilled") {
+        this.statePartsFailed.delete("cache");
+      } else {
+        this.statePartsFailed.add("cache");
+      }
+      if (this.statePartsFailed.size > 0) {
+        throw feedsResult.status === "rejected"
+          ? feedsResult.reason
+          : cacheResult.status === "rejected"
+            ? cacheResult.reason
+            : new Error("State write failed.");
+      }
     });
     this.persistChain = write.catch(() => undefined);
-    void write.then(
-      () => this.clearWriteError("state"),
-      () => this.failWrite("state", "Feed data could not be saved."),
+    const settled = write.then(
+      () => this.syncStateWriteError(false),
+      (error: unknown) => {
+        this.syncStateWriteError(true);
+        throw error;
+      },
     );
+    // Fire-and-forget callers must not produce an unhandled rejection; callers
+    // that await this still receive the failure.
+    void settled.catch(() => undefined);
+    return settled;
+  }
+
+  private syncStateWriteError(announce: boolean): void {
+    if (this.statePartsFailed.size === 0) {
+      this.clearWriteError("state");
+      return;
+    }
+
+    const message =
+      this.statePartsFailed.size > 1
+        ? "Feed and article data could not be saved."
+        : this.statePartsFailed.has("feeds")
+          ? "Feed data could not be saved."
+          : "Article data could not be saved.";
+    if (announce) this.failWrite("state", message);
+    else this.recordWriteError("state", message);
+  }
+
+  /** Feed-only write for avatar changes; the article cache is irrelevant. */
+  private persistFeeds(
+    announceFailure = true,
+    rollback?: () => void,
+    owner?: {
+      id: string;
+      feed: Feed;
+      instance: number;
+      token: symbol;
+      commit: () => void;
+    },
+  ): Promise<void> {
+    const write = this.persistChain.then(async () => {
+      // A feed-only write masks every other pending feed. When more than one
+      // transaction is pending, this write carries masked state and needs a
+      // corrective full save once the chain settles.
+      const maskedSiblings = owner ? this.pendingAvatarFeeds.size > 1 : false;
+      try {
+        await saveFeeds(this.feedWriteSnapshot(owner));
+      } catch (error) {
+        // Roll back before the next queued save reads state.
+        rollback?.();
+        if (owner) this.finishAvatarTransaction(owner.id, owner.token);
+        if (maskedSiblings) this.queueCorrectiveSave();
+        throw error;
+      }
+      if (owner) {
+        // A removed or re-added source must not commit this instance.
+        if ((this.feedInstances.get(owner.id) ?? 0) === owner.instance) {
+          owner.commit();
+        }
+        this.finishAvatarTransaction(owner.id, owner.token);
+      }
+      if (maskedSiblings) this.queueCorrectiveSave();
+    });
+    this.persistChain = write.catch(() => undefined);
+    const settled = write.then(
+      () => {
+        this.statePartsFailed.delete("feeds");
+        this.syncStateWriteError(false);
+      },
+      (error: unknown) => {
+        this.statePartsFailed.add("feeds");
+        this.syncStateWriteError(announceFailure);
+        throw error;
+      },
+    );
+    void settled.catch(() => undefined);
+    return settled;
+  }
+
+  private registerFeedInstance(id: string): void {
+    this.feedInstances.set(id, (this.feedInstances.get(id) ?? 0) + 1);
   }
 
   private createFeed(seed: FeedSeed): Feed | null {
     const url = normalizeFeedUrl(seed.xmlUrl);
     if (!url) return null;
 
+    const id = feedIdForUrl(url);
     return {
-      id: feedIdForUrl(url),
+      id,
       url,
       title: seed.title.trim() || feedTitleFromUrl(url),
       siteUrl: seed.htmlUrl,
@@ -1068,21 +1378,39 @@ export class IkApp extends IkElement {
     this.announce("alert", message);
   }
 
+  private writeFailures = new Map<WriteKind, string>();
+
+  private syncWriteError(): void {
+    const entries = [...this.writeFailures.entries()];
+    this.writeError = entries.length
+      ? {
+          kind: entries[0][0],
+          message: entries.map(([, message]) => message).join(" "),
+        }
+      : null;
+  }
+
+  private recordWriteError(kind: WriteKind, message: string): void {
+    this.writeFailures.set(kind, message);
+    this.syncWriteError();
+  }
+
   private failWrite(kind: WriteKind, message: string): void {
-    this.writeError = { kind, message };
+    this.recordWriteError(kind, message);
     this.announce("alert", message);
   }
 
   private clearWriteError(kind: WriteKind): void {
-    if (this.writeError?.kind === kind) this.writeError = null;
+    if (this.writeFailures.delete(kind)) this.syncWriteError();
   }
 
   private retryWrite = (): void => {
-    const kind = this.writeError?.kind;
-    if (!kind) return;
-    if (kind === "reading") this.persistReading();
-    else if (kind === "state") this.persistState();
-    else void this.requestJournalWrite().catch(() => undefined);
+    const kinds = [...this.writeFailures.keys()];
+    for (const kind of kinds) {
+      if (kind === "reading") this.persistReading();
+      else if (kind === "state") this.persistState();
+      else void this.requestJournalWrite().catch(() => undefined);
+    }
   };
 
   private onAddFeed = (event: CustomEvent<string>): void => {
@@ -1117,6 +1445,7 @@ export class IkApp extends IkElement {
     }
 
     this.feeds = [...this.feeds, feed];
+    this.registerFeedInstance(feed.id);
     this.persistState();
     this.clearFeedInput();
 
@@ -1180,6 +1509,7 @@ export class IkApp extends IkElement {
     }
 
     this.feeds = [...this.feeds, ...imported];
+    for (const feed of imported) this.registerFeedInstance(feed.id);
     this.persistState();
     this.importStatus = `Importing ${imported.length} feeds…`;
 
@@ -1250,6 +1580,12 @@ export class IkApp extends IkElement {
     if (failed.length === 0) return;
 
     const failedIds = new Set(failed.map((feed) => feed.id));
+    for (const id of failedIds) {
+      this.registerFeedInstance(id);
+      this.pendingAvatarFeeds.delete(id);
+      this.committedIcons.delete(id);
+      this.avatarOps.delete(id);
+    }
     this.feeds = this.feeds.filter((feed) => !failedIds.has(feed.id));
     for (const id of failedIds) delete this.cache[id];
     if (this.sourceFilter && failedIds.has(this.sourceFilter)) {
@@ -1281,7 +1617,15 @@ export class IkApp extends IkElement {
   }
 
   private async refreshFeed(feed: Feed): Promise<Feed> {
-    if (this.busyIds.includes(feed.id)) return feed;
+    const result = await this.refreshFeedWithResult(feed);
+    return result.feed;
+  }
+
+  private async refreshFeedWithResult(
+    feed: Feed,
+    options: { awaitIcon?: boolean } = {},
+  ): Promise<{ feed: Feed; discoveredIcon?: string }> {
+    if (this.busyIds.includes(feed.id)) return { feed };
 
     this.busyIds = [...this.busyIds, feed.id];
 
@@ -1310,8 +1654,10 @@ export class IkApp extends IkElement {
         throw new FeedError("empty", "The feed returned no readable posts.");
       }
 
-      // The feed may have been removed while the request was in flight.
-      if (!this.feeds.some((item) => item.id === feed.id)) return feed;
+      // The feed may have been removed or edited while the request was in
+      // flight; merge into the current record so a newer avatar choice wins.
+      const live = this.feeds.find((item) => item.id === feed.id);
+      if (!live) return { feed };
 
       this.cache = {
         ...this.cache,
@@ -1323,12 +1669,12 @@ export class IkApp extends IkElement {
       };
 
       const nextFeed: Feed = {
-        ...feed,
+        ...live,
         title:
           parsed.title && parsed.title !== "Untitled feed"
             ? parsed.title
-            : feed.title,
-        siteUrl: parsed.siteUrl ?? feed.siteUrl,
+            : live.title,
+        siteUrl: parsed.siteUrl ?? live.siteUrl,
         lastFetchedAt: response.fetchedAt,
         lastCheckedAt: response.fetchedAt,
         lastError: undefined,
@@ -1338,11 +1684,33 @@ export class IkApp extends IkElement {
       );
       this.syncArticlesFromState();
       this.persistState();
-      return nextFeed;
+
+      // A custom avatar owns the displayed value; Reset re-discovers on demand.
+      if (!options.awaitIcon && nextFeed.customIcon) {
+        return { feed: nextFeed };
+      }
+
+      if (options.awaitIcon) {
+        const discoveredIcon = await this.resolveFeedIcon(
+          feed.id,
+          parsed,
+          nextFeed,
+          { apply: false },
+        );
+        return { feed: nextFeed, discoveredIcon };
+      }
+
+      void this.resolveFeedIcon(feed.id, parsed, nextFeed).catch(
+        () => undefined,
+      );
+      return { feed: nextFeed };
     } catch (error) {
       const checkedAt = new Date().toISOString();
+      const live = this.feeds.find((item) => item.id === feed.id);
+      if (!live) return { feed };
+
       const nextFeed: Feed = {
-        ...feed,
+        ...live,
         lastCheckedAt: checkedAt,
         lastError: {
           code: errorCode(error),
@@ -1355,15 +1723,321 @@ export class IkApp extends IkElement {
         item.id === feed.id ? nextFeed : item,
       );
       this.persistState();
-      return nextFeed;
+      return { feed: nextFeed };
     } finally {
       this.busyIds = this.busyIds.filter((id) => id !== feed.id);
+    }
+  }
+
+  private discoverIcon(
+    feedId: string,
+    parsed: ParsedFeed,
+    feed: Feed,
+  ): Promise<{ icon?: string; seq: number }> {
+    const seq = ++this.iconSequence;
+    this.iconSeq.set(feedId, seq);
+
+    const job = discoverFeedIcon(parsed, feed).catch(() => undefined);
+
+    this.iconJobs.set(feedId, job);
+    const release = () => {
+      if (this.iconJobs.get(feedId) === job) this.iconJobs.delete(feedId);
+    };
+    void job.then(release, release);
+    return job.then((icon) => ({ icon, seq }));
+  }
+
+  private async resolveFeedIcon(
+    feedId: string,
+    parsed: ParsedFeed,
+    feed: Feed,
+    options: { apply?: boolean } = {},
+  ): Promise<string | undefined> {
+    const instance = this.feedInstances.get(feedId) ?? 0;
+    const { icon, seq } = await this.discoverIcon(feedId, parsed, feed);
+
+    if (options.apply === false) return icon;
+
+    // A newer refresh or a re-added source owns the icon now.
+    if (
+      this.iconSeq.get(feedId) !== seq ||
+      (this.feedInstances.get(feedId) ?? 0) !== instance
+    ) {
+      return icon;
+    }
+
+    // The feed may have been removed while the icon probe was in flight.
+    const current = this.feeds.find((item) => item.id === feedId);
+    if (!current) return icon;
+
+    if (!icon) {
+      if (!current.icon) {
+        // Nothing to store yet. Leave the rules version stale so Reset can
+        // retry after the site adds artwork.
+        return icon;
+      }
+
+      // The stored icon failed its probe. Drop it and leave the version stale
+      // so Reset can rediscover a replacement.
+      this.feeds = this.feeds.map((item) => {
+        if (item.id !== feedId) return item;
+        const next = { ...item, iconVersion: undefined };
+        delete next.icon;
+        return next;
+      });
+      this.persistState();
+      return icon;
+    }
+
+    const nextIcon = icon;
+    if (
+      current.icon === nextIcon &&
+      current.iconVersion === ICON_RULES_VERSION
+    ) {
+      return icon;
+    }
+
+    this.feeds = this.feeds.map((item) =>
+      item.id === feedId
+        ? { ...item, icon: nextIcon, iconVersion: ICON_RULES_VERSION }
+        : item,
+    );
+    this.persistState();
+    return icon;
+  }
+
+  private onSetFeedAvatar = (event: CustomEvent<FeedAvatarUpdate>): void => {
+    void this.setFeedAvatar(event.detail);
+  };
+
+  private async setFeedAvatar(detail: FeedAvatarUpdate): Promise<void> {
+    if (!detail?.id) {
+      detail?.settle?.({ ok: false, error: "The avatar could not be saved." });
+      return;
+    }
+
+    const current = this.feeds.find((feed) => feed.id === detail.id);
+    if (!current) {
+      detail.settle?.({ ok: false, error: "That source no longer exists." });
+      return;
+    }
+
+    const baseline = this.committedIcons.has(detail.id)
+      ? this.committedIcons.get(detail.id)
+      : current.customIcon;
+    const written = detail.avatar || undefined;
+    const revision = (current.avatarRevision ?? 0) + 1;
+    const instance = this.feedInstances.get(detail.id) ?? 0;
+    const isCurrent = (): boolean =>
+      (this.feedInstances.get(detail.id) ?? 0) === instance;
+    const rollback = (): void => {
+      if (!isLatest() || !isCurrent()) return;
+      this.feeds = this.feeds.map((feed) => {
+        if (
+          feed.id !== detail.id ||
+          (feed.customIcon ?? undefined) !== written
+        ) {
+          return feed;
+        }
+        return withCustomIcon(
+          feed,
+          this.committedIcons.has(detail.id)
+            ? this.committedIcons.get(detail.id)
+            : transaction.baseline,
+        );
+      });
+    };
+    if (detail.opId !== undefined) {
+      this.avatarOps.set(detail.id, detail.opId);
+    }
+    const isLatest = (): boolean =>
+      detail.opId === undefined ||
+      this.avatarOps.get(detail.id) === detail.opId;
+
+    const transaction = this.beginAvatarTransaction(
+      detail.id,
+      baseline,
+      current,
+    );
+    const nextFeeds = this.feeds.map((feed) =>
+      feed.id === detail.id
+        ? withCustomIcon({ ...feed, avatarRevision: revision }, written)
+        : feed,
+    );
+    this.feeds = nextFeeds;
+    const ownedFeed = nextFeeds.find((feed) => feed.id === detail.id);
+
+    try {
+      await this.persistFeeds(
+        false,
+        rollback,
+        ownedFeed
+          ? {
+              id: detail.id,
+              feed: ownedFeed,
+              instance,
+              token: transaction.token,
+              commit: () => this.committedIcons.set(detail.id, written),
+            }
+          : undefined,
+      );
+      // A settle callback owns the outcome announcement. Returning false means
+      // the editor discarded this operation; do not report it as saved.
+      const settled = detail.settle?.({ ok: true });
+      if (settled === undefined && isLatest() && isCurrent()) {
+        this.announce(
+          "status",
+          detail.avatar ? "Source avatar updated." : "Source avatar reset.",
+        );
+      }
+    } catch (error) {
+      // The serialized rollback already restored the committed value.
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The avatar could not be saved.";
+      const settled = detail.settle?.({ ok: false, error: message });
+      if (settled === undefined && isLatest() && isCurrent()) {
+        this.announce("alert", message);
+      }
+    } finally {
+      this.endAvatarTransaction(detail.id, transaction.token);
+    }
+  }
+
+  private onResetFeedIcon = (event: CustomEvent<string>): void => {
+    void this.resetFeedIcon(event.detail);
+  };
+
+  /**
+   * Reset is transactional: the current avatar survives until the refetch
+   * finishes and discovery returns a usable icon. A failed fetch or probe
+   * leaves the stored icon and version alone, so Reset stays available.
+   */
+  private async resetFeedIcon(id: string): Promise<void> {
+    if (!id || this.busyIds.includes(id)) return;
+
+    const feed = this.feeds.find((item) => item.id === id);
+    if (!feed) return;
+
+    const expectedAvatar = feed.customIcon;
+    const expectedRevision = feed.avatarRevision ?? 0;
+    const instance = this.feedInstances.get(id) ?? 0;
+    const isCurrent = (): boolean =>
+      (this.feedInstances.get(id) ?? 0) === instance;
+    this.announce("status", `Refreshing ${feed.title} icon…`);
+
+    const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
+      feed,
+      { awaitIcon: true },
+    );
+
+    if (updated.lastError) {
+      this.announce(
+        "alert",
+        `${feed.title} icon could not refresh: ${updated.lastError.message}`,
+      );
+      return;
+    }
+
+    // The feed may have been removed or edited while discovery was running.
+    const current = this.feeds.find((item) => item.id === id);
+    if (!current) {
+      this.announce("status", `${feed.title} icon refresh cancelled.`);
+      return;
+    }
+
+    if (
+      !isCurrent() ||
+      current.customIcon !== expectedAvatar ||
+      (current.avatarRevision ?? 0) !== expectedRevision
+    ) {
+      this.announce(
+        "status",
+        `${feed.title} icon reset was skipped because the avatar changed.`,
+      );
+      return;
+    }
+
+    if (!discoveredIcon) {
+      this.announce(
+        "status",
+        `${feed.title} has no usable feed icon; the current avatar was kept.`,
+      );
+      return;
+    }
+
+    const next: Feed = {
+      ...current,
+      icon: discoveredIcon,
+      iconVersion: ICON_RULES_VERSION,
+      avatarRevision: (current.avatarRevision ?? 0) + 1,
+    };
+    const appliedRevision = next.avatarRevision;
+    delete next.customIcon;
+    // Restore only if this reset's values are still the ones in state; a
+    // newer avatar or icon wins. Runs inside the save chain so a queued full
+    // save cannot read the optimistic removal first.
+    const rollback = (): void => {
+      if (!isCurrent()) return;
+      this.feeds = this.feeds.map((item) => {
+        if (item.id !== id) return item;
+        // A newer avatar or reset wins completely.
+        if (item.customIcon || item.avatarRevision !== appliedRevision) {
+          return item;
+        }
+        // A newer refresh may have taken the icon fields; the failed reset
+        // must still restore the user's avatar.
+        const iconIsOurs =
+          item.icon === discoveredIcon &&
+          item.iconVersion === ICON_RULES_VERSION;
+        return withCustomIcon(
+          iconIsOurs
+            ? {
+                ...item,
+                icon: current.icon,
+                iconVersion: current.iconVersion,
+              }
+            : item,
+          this.committedIcons.has(id)
+            ? this.committedIcons.get(id)
+            : transaction.baseline,
+        );
+      });
+    };
+
+    const transaction = this.beginAvatarTransaction(
+      id,
+      expectedAvatar,
+      current,
+    );
+    this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
+
+    try {
+      await this.persistFeeds(false, rollback, {
+        id,
+        feed: next,
+        instance,
+        token: transaction.token,
+        commit: () => this.committedIcons.set(id, undefined),
+      });
+      if (isCurrent()) {
+        this.announce("status", `${feed.title} icon refreshed.`);
+      }
+    } catch {
+      this.announce("alert", `${feed.title} icon could not be saved.`);
+    } finally {
+      this.endAvatarTransaction(id, transaction.token);
     }
   }
 
   private removeFeed(id: string): void {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
     delete this.cache[id];
+    this.avatarOps.delete(id);
+    this.pendingAvatarFeeds.delete(id);
+    this.committedIcons.delete(id);
+    this.registerFeedInstance(id);
     const clearedSource = this.sourceFilter === id;
     if (clearedSource) this.sourceFilter = null;
     this.syncArticlesFromState();

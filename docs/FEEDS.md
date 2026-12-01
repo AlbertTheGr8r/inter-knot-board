@@ -25,7 +25,7 @@ Therefore:
 | Mode         | What it does                                                                     | Setup                                                   | Status |
 | ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------- | ------ |
 | `direct`     | `fetch(feedUrl, { mode: "cors" })` in the browser.                               | None.                                                   | v0.2.0 |
-| `localProxy` | Sends the feed URL to a loopback HTTP service, which fetches it server-side.     | Run `tools/local-api` and paste its URL in settings.    | v0.3.1 |
+| `localProxy` | Sends the feed URL to a loopback HTTP service, which fetches it server-side.     | Run `tools/local-api` and paste its URL in settings.    | v0.3.2 |
 | `freshrss`   | Uses FreshRSS's Google Reader API for subscriptions, articles, and read state.   | FreshRSS with API access enabled; API password.         | v0.4.0 |
 | `miniflux`   | Uses the Miniflux REST API.                                                      | Miniflux instance and API token; CORS or reverse proxy. | v0.4.0 |
 | `lemmy`      | Uses Lemmy's native community/user RSS feeds through the direct/proxy transport. | None beyond the feed URL.                               | v0.7.0 |
@@ -58,7 +58,7 @@ of sources, and YouTube's Atom feed is not among them.
   content type, too large, parse failure, empty feed. The UI shows the class and
   the next step, not a generic "failed".
 
-## Add-feed flow (v0.2.0)
+## Add-feed flow
 
 1. Normalize the input (trim, add `https://` when missing, reject non-HTTP(S),
    reject embedded credentials).
@@ -74,6 +74,73 @@ of sources, and YouTube's Atom feed is not among them.
 Add-feed discovery from an HTML page (`<link rel="alternate">`) is deferred to
 v0.2.2. A URL that returns HTML is stored as a failed feed so the user can see
 what happened and remove it.
+
+## Icons and avatars
+
+Deliberate source- and platform-specific behavior is indexed in
+[EXCEPTIONS.md](EXCEPTIONS.md).
+
+Feed icons are best-effort. The app reads the formats that publish one, probes
+the image, and keeps a quality gate rather than trusting the URL:
+
+| Source           | Field                      | Notes                                                |
+| ---------------- | -------------------------- | ---------------------------------------------------- |
+| RSS 2.0          | `<channel><image><url>`    | Often a banner or wordmark, not an avatar.           |
+| Atom             | `<icon>` then `<logo>`     | `icon` should be 1:1; `logo` is specified as 2:1.    |
+| WebFeeds         | `webfeeds:icon`            | 96×96 recommended; Mastodon uses it for avatars.     |
+| iTunes / podcast | `<itunes:image href>`      | Large square artwork.                                |
+| JSON Feed        | `icon`, then `favicon`     | Square, 512px / at least 64px in the spec.           |
+| JSON Feed        | `authors[].avatar`         | The only explicit per-author avatar.                 |
+| YouTube          | feed URL                   | 144px gstatic platform icon; not the channel avatar. |
+| Fallback         | site origin `/favicon.ico` | Usually 16–32px; often the platform's own mark.      |
+
+The probe accepts declared images at least 32×32. Favicons are allowed down to
+16×16 because some platforms expose nothing larger; they can look soft at card
+sizes. Both must have an aspect ratio between 0.8 and 1.25, which rejects the
+NYT-style 250×40 wordmark, Medium banners, and 16px wordmarks. If nothing
+passes, the existing coloured initials remain. An explicit JSON Feed author
+avatar wins on cards and the post header; otherwise the feed icon is used.
+
+YouTube feeds are detected from `youtube.com/feeds/videos.xml` and use
+`https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png`,
+the stable 144px icon from YouTube's manifest. That is the YouTube platform
+mark, so every YouTube feed shares it; the channel avatar is not in the feed.
+Use a custom source avatar or the v0.3.2 bridge for the real channel image.
+
+Icon rules are versioned. A feed whose stored icon predates the current rules,
+or that has a custom image, offers **Reset to feed icon**. Reset is
+transactional: it refetches the feed and re-probes the stored icon, then
+replaces the current avatar only when discovery returns a usable icon. That is
+how older feeds pick up the YouTube override and the 16px favicon floor without
+a special case in the display layer. A failed fetch or a probe that finds
+nothing keeps the current avatar, shows the exact error or outcome, and leaves
+Reset available. A normal refresh that leaves the feed with no icon at all
+leaves the stored rules version alone, so Reset can still retry after the site
+adds artwork. A stored icon is probed on refresh; if it no longer loads, it is
+dropped and the version stays stale so Reset can rediscover a replacement. A
+normal refresh also skips discovery while a custom avatar owns the display;
+Reset re-discovers on demand. An
+avatar chosen while the reset is running wins over the reset. Success is
+announced after discovery finishes, not when the feed body parses.
+
+This is not full favicon discovery. A static page cannot read the site's HTML
+cross-origin, so it cannot honour `<link rel="icon">` or `apple-touch-icon`. The
+browser path is limited to the feed metadata and a root `/favicon.ico` guess.
+The v0.3.2 desktop bridge can perform the full HTML discovery server-side, as
+Miniflux and FreshRSS do. No third-party favicon service is used: that would add
+a tracking request and a hosted dependency.
+
+Feed icons load directly from the feed's origin, like post images, with
+`referrerpolicy="no-referrer"`. A reader can override any source with an
+uploaded image (center-cropped to 128px WebP) or an image URL. A CORS-enabled
+link is fetched and decoded once and compressed locally. A host that blocks
+CORS, fails the fetch, or serves an image that cannot be re-encoded (SVG or
+undecodable) is validated with one image probe and keeps its URL when it
+renders. A response over 8 MB or an image beyond the decode dimension limit is
+rejected instead of probed. HTTP links are rejected on HTTPS pages.
+A custom avatar is reported saved only after IndexedDB accepts the feed record,
+and pending work is discarded when its editor closes or switches. The local
+profile photo is separate, stored only in this browser, and never uploaded.
 
 ## CORS unblockers (optional)
 
@@ -98,7 +165,7 @@ after enabling it.
   The app has no dependency on it; if it disappears, the guidance still reads
   correctly and direct feeds are unaffected.
 
-## Local proxy contract (planned, v0.3.1)
+## Local proxy contract (planned, v0.3.2)
 
 A single-file Bun server under `tools/local-api/`. It is an example for one
 trusted user on the same machine, not a hosted service.
