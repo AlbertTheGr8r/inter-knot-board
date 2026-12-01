@@ -44,6 +44,12 @@ const PANE_SELECTORS = [
   ".ik-post__rail-scroll",
 ] as const;
 
+const INNER_PANE_SELECTORS = [
+  ".ik-post__figure",
+  ".ik-post__content-pane",
+  ".ik-post__rail-pane",
+] as const;
+
 function relativeLabel(iso: string): string {
   const relative = relativeTime(iso);
   if (relative === "now") return "just now";
@@ -1054,6 +1060,16 @@ export class IkPostDialog extends IkElement {
 
   private toggleExpanded = (): void => {
     this.expanded = !this.expanded;
+    if (this.expanded) return;
+    // A collapsed pane hides its arrows, so it must not stay scrolled away
+    // from the title when the reader collapses a long block.
+    void this.updateComplete.then(() => {
+      const scroller = this.querySelector<HTMLElement>(
+        ".ik-post__content-scroll",
+      );
+      if (scroller) scroller.scrollTop = 0;
+      this.schedulePaneState();
+    });
   };
 
   private toggleSave = (): void => {
@@ -1127,9 +1143,9 @@ export class IkPostDialog extends IkElement {
     this.paneObserver?.disconnect();
     if (typeof ResizeObserver === "undefined") return;
     this.paneObserver = new ResizeObserver(() => this.syncPaneState());
-    for (const selector of PANE_SELECTORS) {
-      const scroller = this.querySelector<HTMLElement>(selector);
-      if (scroller) this.paneObserver.observe(scroller);
+    for (const selector of [...PANE_SELECTORS, ...INNER_PANE_SELECTORS]) {
+      const pane = this.querySelector<HTMLElement>(selector);
+      if (pane) this.paneObserver.observe(pane);
     }
   }
 
