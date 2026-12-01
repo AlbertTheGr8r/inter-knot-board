@@ -2479,7 +2479,15 @@ export class IkApp extends IkElement {
 
   private closeFilter(): void {
     const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
-    if (details) details.open = false;
+    if (!details) return;
+    const hadFocus = details.contains(document.activeElement);
+    details.open = false;
+    if (!hadFocus) return;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLElement>(
+        ".ik-filter:not([open]) > .ik-filter__button",
+      )?.focus({ preventScroll: true });
+    });
   }
 
   private onDensity = (event: Event): void => {
