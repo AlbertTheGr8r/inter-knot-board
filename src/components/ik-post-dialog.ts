@@ -19,6 +19,7 @@ import {
   infoIcon,
   lockIcon,
   starIcon,
+  starOutlineIcon,
   trashIcon,
   triangleDownIcon,
   triangleUpIcon,
@@ -299,11 +300,11 @@ export class IkPostDialog extends IkElement {
             class=${`ik-post__save${this.saved ? " is-saved" : ""}`}
             type="button"
             aria-pressed=${this.saved ? "true" : "false"}
-            aria-label=${this.saved ? "Unstar post" : "Star post"}
+            aria-label="Star post"
             title=${this.saved ? "Unstar post" : "Star post"}
             @click=${this.toggleSave}
           >
-            ${starIcon}
+            ${this.saved ? starIcon : starOutlineIcon}
           </button>
           <button
             class="ik-post__close"

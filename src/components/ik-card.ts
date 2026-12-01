@@ -41,6 +41,12 @@ export class IkCard extends IkElement {
 
     const tagClass =
       article.tag === "Urgent" ? "ik-tag ik-tag--urgent" : "ik-tag";
+    const badges = [
+      article.starred ? "Starred" : "",
+      this.journaled ? "Journal" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     return html`
       <article
@@ -122,7 +128,7 @@ export class IkCard extends IkElement {
           aria-haspopup="dialog"
           aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
             article.publishedAt,
-          )}.`}
+          )}.${badges ? ` ${badges}.` : ""}`}
           @click=${this.open}
         ></button>
       </article>
