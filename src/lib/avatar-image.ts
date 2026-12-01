@@ -1,4 +1,5 @@
 import { probeImage } from "./image";
+import { exceedsImageDecodeLimit, readImageDimensions } from "./image-size";
 
 export const AVATAR_MAX_INPUT_BYTES = 8 * 1024 * 1024;
 export const AVATAR_MAX_DATA_URL_BYTES = 320 * 1024;
@@ -89,6 +90,20 @@ async function renderAvatarFile(
   }
   if (file.size > AVATAR_MAX_INPUT_BYTES) {
     throw new Error("That image is too large. Choose one under 8 MB.");
+  }
+
+  // The byte cap alone does not bound decoded memory: a tiny, highly
+  // compressed image can declare enormous dimensions. Parse the whole
+  // (already size-capped) payload so markers behind a large EXIF block are
+  // still seen before the browser decoder runs.
+  let dimensions: ReturnType<typeof readImageDimensions> = null;
+  try {
+    dimensions = readImageDimensions(new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    // Unknown header layout: decoding still validates the image.
+  }
+  if (dimensions && exceedsImageDecodeLimit(dimensions)) {
+    throw new AvatarTooLargeError("That image is too large to process.");
   }
 
   const decoded = await decodeImage(file);
@@ -188,8 +203,8 @@ export function avatarUrlError(raw: string): string | null {
 }
 
 export class AvatarTooLargeError extends Error {
-  constructor() {
-    super("That image is too large. Choose one under 8 MB.");
+  constructor(message = "That image is too large. Choose one under 8 MB.") {
+    super(message);
     this.name = "AvatarTooLargeError";
   }
 }
@@ -308,7 +323,10 @@ export async function prepareRemoteAvatar(
         width: rendered.width,
         height: rendered.height,
       };
-    } catch {
+    } catch (error) {
+      // A decoded dimension limit must not fall back to an unbounded image
+      // load: that would decode the same oversized image again.
+      if (error instanceof AvatarTooLargeError) throw error;
       // Oversized data URL or decode failure; the URL may still render.
     }
   }

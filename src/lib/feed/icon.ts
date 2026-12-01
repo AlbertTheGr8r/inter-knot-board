@@ -6,6 +6,9 @@ export const MIN_FEED_ICON_SIZE = 32;
 export const MIN_FAVICON_SIZE = 16;
 export const MIN_FEED_ICON_ASPECT = 0.8;
 export const MAX_FEED_ICON_ASPECT = 1.25;
+/** Bound feed-controlled probing so one hostile feed cannot stall refresh. */
+export const MAX_DECLARED_ICON_CANDIDATES = 3;
+export const MAX_ICON_PROBE_BUDGET_MS = 12_000;
 
 /** Bump when icon discovery rules change so old feeds offer a reset. */
 export const ICON_RULES_VERSION = 1;
@@ -89,7 +92,10 @@ export async function discoverFeedIcon(
   if (isYouTubeFeed(feed.url)) {
     candidates.push({ url: YOUTUBE_ICON_URL, minSize: MIN_FEED_ICON_SIZE });
   }
-  for (const url of parsed.icons ?? []) {
+  for (const url of (parsed.icons ?? []).slice(
+    0,
+    MAX_DECLARED_ICON_CANDIDATES,
+  )) {
     candidates.push({ url, minSize: MIN_FEED_ICON_SIZE });
   }
   const favicon = faviconCandidate(parsed.siteUrl ?? feed.siteUrl, feed.url);
@@ -101,13 +107,35 @@ export async function discoverFeedIcon(
   }
 
   const seen = new Set<string>();
+  const deadline = Date.now() + MAX_ICON_PROBE_BUDGET_MS;
   for (const candidate of candidates) {
     if (seen.has(candidate.url)) continue;
     seen.add(candidate.url);
 
-    const size = await probe(candidate.url);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const size = await withDeadline(probe(candidate.url), remaining);
     if (isUsableFeedIcon(size, candidate.minSize)) return candidate.url;
   }
 
   return undefined;
+}
+
+function withDeadline<T>(
+  work: Promise<T>,
+  remainingMs: number,
+): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), remainingMs);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
 }
