@@ -1149,6 +1149,123 @@ describe("feed avatar persistence", () => {
     ).toBeUndefined();
   });
 
+  it("masks every committed icon field for a pending sibling", () => {
+    const app = makeApp();
+    const committedAvatar = "data:image/webp;base64,committed";
+    app.feeds = [
+      {
+        ...feed(),
+        icon: "https://example.com/new.png",
+        iconVersion: 8,
+        avatarRevision: 3,
+      },
+    ];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      pendingAvatarFeeds: Map<
+        string,
+        {
+          token: symbol;
+          baseline: string | undefined;
+          committed: {
+            icon?: string;
+            iconVersion?: number;
+            avatarRevision?: number;
+          };
+        }
+      >;
+      feedWriteSnapshot: () => Feed[];
+    };
+    internal.committedIcons.set("f1", committedAvatar);
+    internal.pendingAvatarFeeds.set("f1", {
+      token: Symbol("reset"),
+      baseline: committedAvatar,
+      committed: {
+        icon: "https://example.com/old.png",
+        iconVersion: 2,
+        avatarRevision: 1,
+      },
+    });
+
+    const snapshot = internal.feedWriteSnapshot()[0]!;
+    expect(snapshot.icon).toBe("https://example.com/old.png");
+    expect(snapshot.iconVersion).toBe(2);
+    expect(snapshot.avatarRevision).toBe(1);
+    expect(snapshot.customIcon).toBe(committedAvatar);
+  });
+
+  it("queues a corrective full save after a masked transaction", async () => {
+    const app = makeApp();
+    const committed = "data:image/webp;base64,committed";
+    const token = Symbol("reset");
+    app.feeds = [
+      {
+        ...feed(),
+        customIcon: committed,
+        icon: "https://example.com/new-icon.png",
+        iconVersion: 3,
+        avatarRevision: 2,
+      },
+    ];
+    const internal = app as unknown as {
+      committedIcons: Map<string, string | undefined>;
+      pendingAvatarFeeds: Map<
+        string,
+        {
+          token: symbol;
+          baseline: string | undefined;
+          committed: {
+            icon?: string;
+            iconVersion?: number;
+            avatarRevision?: number;
+          };
+        }
+      >;
+      queueCorrectiveSave: () => void;
+      finishAvatarTransaction: (id: string, token: symbol) => void;
+    };
+    internal.committedIcons.set("f1", committed);
+    internal.pendingAvatarFeeds.set("f1", {
+      token,
+      baseline: committed,
+      committed: {
+        icon: "https://example.com/old-icon.png",
+        iconVersion: 2,
+        avatarRevision: 1,
+      },
+    });
+
+    const saved: Feed[][] = [];
+    vi.mocked(saveFeeds).mockImplementation((feeds: Feed[]) => {
+      saved.push(feeds.map((item) => ({ ...item })));
+      return Promise.resolve();
+    });
+
+    internal.queueCorrectiveSave();
+    // The failed transaction rolls back before the corrective save runs.
+    app.feeds = app.feeds.map((item) =>
+      item.id === "f1"
+        ? {
+            ...item,
+            customIcon: committed,
+            icon: "https://example.com/old-icon.png",
+            iconVersion: 2,
+            avatarRevision: 1,
+          }
+        : item,
+    );
+    internal.finishAvatarTransaction("f1", token);
+    await app.persistChain;
+
+    const last = saved.at(-1) ?? [];
+    expect(last.find((item) => item.id === "f1")?.customIcon).toBe(committed);
+    expect(last.find((item) => item.id === "f1")?.icon).toBe(
+      "https://example.com/old-icon.png",
+    );
+    expect(last.find((item) => item.id === "f1")?.iconVersion).toBe(2);
+    expect(last.find((item) => item.id === "f1")?.avatarRevision).toBe(1);
+  });
+
   it("restores the avatar when a failed reset loses the icon race", async () => {
     const app = makeApp();
     const committed = "data:image/webp;base64,committed";

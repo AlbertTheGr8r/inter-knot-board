@@ -110,10 +110,37 @@ interface FeedAvatarUpdate {
   settle?: (result: { ok: boolean; error?: string }) => boolean;
 }
 
+/** Icon fields owned by an avatar transaction, before its optimistic change. */
+interface CommittedIconFields {
+  icon?: string;
+  iconVersion?: number;
+  avatarRevision?: number;
+}
+
 function withCustomIcon(feed: Feed, customIcon: string | undefined): Feed {
   const next = { ...feed };
   if (customIcon) next.customIcon = customIcon;
   else delete next.customIcon;
+  return next;
+}
+
+function withCommittedIconFields(
+  feed: Feed,
+  committed: CommittedIconFields,
+): Feed {
+  const next = { ...feed };
+  if (committed.icon) next.icon = committed.icon;
+  else delete next.icon;
+  if (committed.iconVersion !== undefined) {
+    next.iconVersion = committed.iconVersion;
+  } else {
+    delete next.iconVersion;
+  }
+  if (committed.avatarRevision !== undefined) {
+    next.avatarRevision = committed.avatarRevision;
+  } else {
+    delete next.avatarRevision;
+  }
   return next;
 }
 
@@ -175,11 +202,16 @@ export class IkApp extends IkElement {
   private persistChain: Promise<void> = Promise.resolve();
   /**
    * Avatar transactions whose feed write has not settled, keyed by feed. The
-   * baseline is the last committed avatar before the oldest pending change.
+   * baseline and icon fields are the last committed values before the oldest
+   * pending change, so a sibling write cannot carry optimistic state.
    */
   private pendingAvatarFeeds = new Map<
     string,
-    { token: symbol; baseline: string | undefined }
+    {
+      token: symbol;
+      baseline: string | undefined;
+      committed: CommittedIconFields;
+    }
   >();
   /** A full save deferred its feed half behind an avatar transaction. */
   private feedSaveDeferred = false;
@@ -1092,11 +1124,19 @@ export class IkApp extends IkElement {
   private beginAvatarTransaction(
     id: string,
     baseline: string | undefined,
+    feed: Feed,
   ): { token: symbol; baseline: string | undefined } {
     const token = Symbol(id);
     const pending = this.pendingAvatarFeeds.get(id);
     const effective = pending ? pending.baseline : baseline;
-    this.pendingAvatarFeeds.set(id, { token, baseline: effective });
+    const committed = pending
+      ? pending.committed
+      : {
+          icon: feed.icon,
+          iconVersion: feed.iconVersion,
+          avatarRevision: feed.avatarRevision,
+        };
+    this.pendingAvatarFeeds.set(id, { token, baseline: effective, committed });
     return { token, baseline: effective };
   }
 
@@ -1113,16 +1153,31 @@ export class IkApp extends IkElement {
     void this.persistState();
   }
 
+  /**
+   * Reconcile IndexedDB with the settled in-memory state after a write that
+   * masked a sibling or failed. If other transactions are still pending, the
+   * full save waits behind the last one.
+   */
+  private queueCorrectiveSave(): void {
+    if (this.pendingAvatarFeeds.size > 0) {
+      this.feedSaveDeferred = true;
+      return;
+    }
+    this.feedSaveDeferred = false;
+    void this.persistState();
+  }
+
   /** Safety net for paths that never reached a feed write. */
   private endAvatarTransaction(id: string, token: symbol): void {
+    if (this.pendingAvatarFeeds.get(id)?.token !== token) return;
     this.finishAvatarTransaction(id, token);
   }
 
   /**
    * A transaction writes its own captured feed value; any other feed with a
-   * pending avatar is masked back to its last committed value. This stops an
-   * earlier write from carrying a newer optimistic avatar that its owner may
-   * roll back.
+   * pending avatar is masked back to its complete last committed value. This
+   * stops a sibling write from persisting optimistic icon fields that their
+   * owner may roll back.
    */
   private feedWriteSnapshot(owner?: {
     id: string;
@@ -1140,10 +1195,12 @@ export class IkApp extends IkElement {
       }
       const pending = this.pendingAvatarFeeds.get(feed.id);
       if (!pending) return feed;
-      // The latest landed value, not the oldest pre-window baseline: a
-      // sibling may have committed while this feed was still pending.
+      // The latest landed avatar, not the oldest pre-window baseline: a
+      // sibling may have committed while this feed was still pending. The
+      // icon fields come from the transaction's own committed snapshot, since
+      // a reset also owns icon and iconVersion optimistically.
       return withCustomIcon(
-        feed,
+        withCommittedIconFields(feed, pending.committed),
         this.committedIcons.has(feed.id)
           ? this.committedIcons.get(feed.id)
           : pending.baseline,
@@ -1239,12 +1296,17 @@ export class IkApp extends IkElement {
     },
   ): Promise<void> {
     const write = this.persistChain.then(async () => {
+      // A feed-only write masks every other pending feed. When more than one
+      // transaction is pending, this write carries masked state and needs a
+      // corrective full save once the chain settles.
+      const maskedSiblings = owner ? this.pendingAvatarFeeds.size > 1 : false;
       try {
         await saveFeeds(this.feedWriteSnapshot(owner));
       } catch (error) {
         // Roll back before the next queued save reads state.
         rollback?.();
         if (owner) this.finishAvatarTransaction(owner.id, owner.token);
+        if (maskedSiblings) this.queueCorrectiveSave();
         throw error;
       }
       if (owner) {
@@ -1254,6 +1316,7 @@ export class IkApp extends IkElement {
         }
         this.finishAvatarTransaction(owner.id, owner.token);
       }
+      if (maskedSiblings) this.queueCorrectiveSave();
     });
     this.persistChain = write.catch(() => undefined);
     const settled = write.then(
@@ -1791,7 +1854,11 @@ export class IkApp extends IkElement {
       detail.opId === undefined ||
       this.avatarOps.get(detail.id) === detail.opId;
 
-    const transaction = this.beginAvatarTransaction(detail.id, baseline);
+    const transaction = this.beginAvatarTransaction(
+      detail.id,
+      baseline,
+      current,
+    );
     const nextFeeds = this.feeds.map((feed) =>
       feed.id === detail.id
         ? withCustomIcon({ ...feed, avatarRevision: revision }, written)
@@ -1937,7 +2004,11 @@ export class IkApp extends IkElement {
       });
     };
 
-    const transaction = this.beginAvatarTransaction(id, expectedAvatar);
+    const transaction = this.beginAvatarTransaction(
+      id,
+      expectedAvatar,
+      current,
+    );
     this.feeds = this.feeds.map((item) => (item.id === id ? next : item));
 
     try {
