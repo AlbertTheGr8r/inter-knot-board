@@ -77,10 +77,13 @@ export class IkBoard extends IkElement {
     }
     if (changed.has("articles") || changed.has("columns")) {
       const ids = new Set(this.columns.flat().map((article) => article.id));
-      if (!this.activeId || !ids.has(this.activeId)) {
+      const activeRemoved = Boolean(this.activeId && !ids.has(this.activeId));
+      if (!this.activeId || activeRemoved) {
         this.activeId = this.columns[0]?.[0]?.id ?? null;
       }
-      if (this.focusWithin && this.activeId) {
+      // Reading-state updates rebuild `articles` without removing the focused
+      // card. Only restore focus when the active card is actually gone.
+      if (this.focusWithin && activeRemoved && this.activeId) {
         const id = this.activeId;
         void this.updateComplete.then(() => this.focusCard(id));
       }
@@ -171,16 +174,12 @@ export class IkBoard extends IkElement {
       case "ArrowUp":
         next = this.columns[position.column]?.[position.row - 1];
         break;
-      case "ArrowRight": {
-        const column = this.columns[position.column + 1];
-        next = column?.[Math.min(position.row, column.length - 1)];
+      case "ArrowRight":
+        next = this.nearestInDirection(id, "right");
         break;
-      }
-      case "ArrowLeft": {
-        const column = this.columns[position.column - 1];
-        next = column?.[Math.min(position.row, column.length - 1)];
+      case "ArrowLeft":
+        next = this.nearestInDirection(id, "left");
         break;
-      }
       case "Home":
         next = this.columns[position.column]?.[0];
         break;
@@ -199,6 +198,59 @@ export class IkBoard extends IkElement {
     const nextId = next.id;
     void this.updateComplete.then(() => this.focusCard(nextId));
   };
+
+  /**
+   * Masonry columns have unequal heights, so the same row index can be far
+   * away from the card beside the focused one. Pick the nearest rendered card
+   * in the requested direction, preferring vertical overlap.
+   */
+  private nearestInDirection(
+    id: string,
+    direction: "left" | "right",
+  ): Article | undefined {
+    const cards = Array.from(this.querySelectorAll<HTMLElement>("ik-card"));
+    const current = cards.find(
+      (host) =>
+        host
+          .querySelector<HTMLElement>(".ik-card")
+          ?.getAttribute("data-article-id") === id,
+    );
+    if (!current) return undefined;
+    const origin = current.getBoundingClientRect();
+
+    let best: Article | undefined;
+    let bestOverlap = -1;
+    let bestDistance = Infinity;
+    for (const host of cards) {
+      const cardId = host
+        .querySelector<HTMLElement>(".ik-card")
+        ?.getAttribute("data-article-id");
+      if (!cardId || cardId === id) continue;
+      const rect = host.getBoundingClientRect();
+      const ahead =
+        direction === "right"
+          ? rect.left >= origin.right - 1
+          : rect.right <= origin.left + 1;
+      if (!ahead) continue;
+      const overlap = Math.max(
+        0,
+        Math.min(origin.bottom, rect.bottom) - Math.max(origin.top, rect.top),
+      );
+      const distance =
+        direction === "right"
+          ? rect.left - origin.right
+          : origin.left - rect.right;
+      if (
+        overlap > bestOverlap ||
+        (overlap === bestOverlap && distance < bestDistance)
+      ) {
+        best = this.articles.find((article) => article.id === cardId);
+        bestOverlap = overlap;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
 
   private findPosition(id: string): { column: number; row: number } | null {
     for (let column = 0; column < this.columns.length; column += 1) {

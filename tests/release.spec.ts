@@ -3167,6 +3167,62 @@ test("#51 moves through the board with arrows and one tab stop", async ({
   await page.keyboard.press("Shift+Tab");
   await expect.poll(() => focusedCardId(page)).toBe(downId);
 
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => focusedCardId(page)).not.toBeNull();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => focusedCardId(page)).not.toBeNull();
+  const beforeHome = await page.evaluate(() => {
+    const card = document.activeElement?.closest("ik-card");
+    return card?.getBoundingClientRect().left ?? -1;
+  });
+  await page.keyboard.press("Home");
+  const afterHome = await page.evaluate(() => {
+    const card = document.activeElement?.closest("ik-card");
+    return card?.getBoundingClientRect().left ?? -1;
+  });
+  expect(afterHome).toBe(beforeHome);
+  await page.keyboard.press("End");
+  const afterEnd = await page.evaluate(() => {
+    const card = document.activeElement?.closest("ik-card");
+    return card?.getBoundingClientRect().left ?? -1;
+  });
+  expect(afterEnd).toBe(beforeHome);
+
   await page.keyboard.press("Enter");
   await expect(page.locator(".ik-post")).toBeVisible();
+});
+
+test("#55 names the star control stably and describes card badges", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card__open").click();
+  const star = page.getByRole("button", { name: "Star post" });
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await expect(star).toHaveAttribute("title", "Unstar post");
+  await page.locator(".ik-post__close").click();
+  await boardUpdate(page);
+  await expect(
+    page.locator('ik-card .ik-card__open[aria-label*="Starred"]'),
+  ).toHaveCount(1);
+});
+
+test("#55 keeps card focus when reading state changes", async ({ page }) => {
+  await openBoard(page);
+  const focused = page.locator("ik-card").first().locator(".ik-card__open");
+  const id = await articleIdOf(page);
+  await focused.focus();
+  await page.evaluate((articleId) => {
+    document.querySelector("ik-board")?.dispatchEvent(
+      new CustomEvent("ik-mark-read", {
+        detail: [articleId],
+        bubbles: true,
+      }),
+    );
+  }, id);
+  await boardUpdate(page);
+
+  expect(await focusedCardId(page)).toBe(id);
 });
