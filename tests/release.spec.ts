@@ -3207,13 +3207,30 @@ test("#55 names the star control stably and describes card badges", async ({
   await expect(
     page.locator('ik-card .ik-card__open[aria-label*="Starred"]'),
   ).toHaveCount(1);
+
+  await page.reload();
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(
+    page.locator('ik-card .ik-card__open[aria-label*="Starred"]'),
+  ).toHaveCount(1);
 });
 
 test("#55 keeps card focus when reading state changes", async ({ page }) => {
   await openBoard(page);
+  await page.evaluate(() => {
+    (window as unknown as { focusCount: number }).focusCount = 0;
+    document.addEventListener("focusin", (event) => {
+      if ((event.target as HTMLElement).classList.contains("ik-card__open")) {
+        (window as unknown as { focusCount: number }).focusCount += 1;
+      }
+    });
+  });
   const focused = page.locator("ik-card").first().locator(".ik-card__open");
   const id = await articleIdOf(page);
   await focused.focus();
+  const beforeScroll = await page.evaluate(
+    () => document.scrollingElement?.scrollTop ?? 0,
+  );
   await page.evaluate((articleId) => {
     document.querySelector("ik-board")?.dispatchEvent(
       new CustomEvent("ik-mark-read", {
@@ -3225,4 +3242,92 @@ test("#55 keeps card focus when reading state changes", async ({ page }) => {
   await boardUpdate(page);
 
   expect(await focusedCardId(page)).toBe(id);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { focusCount: number }).focusCount,
+    ),
+  ).toBe(1);
+  expect(
+    await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0),
+  ).toBe(beforeScroll);
+});
+
+test("#55 moves right to the vertically nearest card", async ({ page }) => {
+  await openBoard(page);
+  await settleFrames(page);
+  await page.evaluate(() => {
+    const columns = Array.from(
+      document.querySelectorAll<HTMLElement>(".ik-board__col"),
+    );
+    columns.forEach((column, index) => {
+      Array.from(column.querySelectorAll<HTMLElement>("ik-card")).forEach(
+        (card) => {
+          card.style.height = index === 0 ? "180px" : "420px";
+        },
+      );
+    });
+  });
+  await settleFrames(page);
+  const layout = await page.evaluate(() => {
+    const columns = Array.from(
+      document.querySelectorAll<HTMLElement>(".ik-board__col"),
+    );
+    const cards = (column: HTMLElement) =>
+      Array.from(column.querySelectorAll<HTMLElement>("ik-card")).map(
+        (host) => ({
+          id: host
+            .querySelector<HTMLElement>(".ik-card")
+            ?.getAttribute("data-article-id"),
+          rect: host.getBoundingClientRect(),
+        }),
+      );
+    for (let column = 0; column < columns.length - 1; column += 1) {
+      const from = cards(columns[column]!);
+      const to = cards(columns[column + 1]!);
+      for (let row = 1; row < from.length; row += 1) {
+        const source = from[row]!;
+        const byIndex = to[Math.min(row, to.length - 1)];
+        const overlap = (rect: DOMRect): number =>
+          Math.max(
+            0,
+            Math.min(source.rect.bottom, rect.bottom) -
+              Math.max(source.rect.top, rect.top),
+          );
+        const nearest = to.reduce(
+          (best, candidate) =>
+            overlap(candidate.rect) > overlap(best.rect) ? candidate : best,
+          to[0]!,
+        );
+        if (byIndex && byIndex.id !== nearest.id) {
+          return { source: source.id, expected: nearest.id };
+        }
+      }
+    }
+    return { source: undefined, expected: undefined };
+  });
+  expect(layout.source, "expected unequal-height columns").toBeTruthy();
+  const focusedSource = await page.evaluate((source) => {
+    const button = document.querySelector<HTMLElement>(
+      `.ik-card[data-article-id="${source}"] .ik-card__open`,
+    );
+    button?.focus();
+    return Boolean(button);
+  }, layout.source);
+  expect(focusedSource, "source card should still be rendered").toBe(true);
+  await page.keyboard.press("ArrowRight");
+
+  await expect.poll(() => focusedCardId(page)).toBe(layout.expected);
+});
+
+test("#55 returns focus to the filter trigger after selecting", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const details = page.locator(".ik-filter");
+  await details.locator("summary").click();
+  await details.locator('button[aria-selected="false"]').first().focus();
+  await details.locator('button[aria-selected="false"]').first().click();
+  await boardUpdate(page);
+
+  await expect(details.locator("summary")).toBeFocused();
 });

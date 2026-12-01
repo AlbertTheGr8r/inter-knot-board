@@ -82,10 +82,15 @@ export class IkBoard extends IkElement {
         this.activeId = this.columns[0]?.[0]?.id ?? null;
       }
       // Reading-state updates rebuild `articles` without removing the focused
-      // card. Only restore focus when the active card is actually gone.
-      if (this.focusWithin && activeRemoved && this.activeId) {
+      // card. Restore only when the update actually displaced focus: a passive
+      // update leaves the focused card mounted and must not move the reader.
+      if (this.focusWithin && this.activeId) {
         const id = this.activeId;
-        void this.updateComplete.then(() => this.focusCard(id));
+        void this.updateComplete.then(() => {
+          const active = document.activeElement as HTMLElement | null;
+          if (active && this.contains(active)) return;
+          this.focusCard(id, true);
+        });
       }
     }
   }
@@ -262,10 +267,10 @@ export class IkBoard extends IkElement {
     return null;
   }
 
-  private focusCard(id: string): void {
+  private focusCard(id: string, preventScroll = false): void {
     this.querySelector<HTMLElement>(
       `.ik-card[data-article-id="${CSS.escape(id)}"] .ik-card__open`,
-    )?.focus();
+    )?.focus({ preventScroll });
   }
 
   private scheduleLayout(): void {
