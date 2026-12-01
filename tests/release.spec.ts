@@ -3225,9 +3225,23 @@ test("#55 keeps card focus when reading state changes", async ({ page }) => {
       }
     });
   });
-  const focused = page.locator("ik-card").first().locator(".ik-card__open");
-  const id = await articleIdOf(page);
-  await focused.focus();
+  const ids = await page.evaluate(() =>
+    Array.from(document.querySelectorAll(".ik-card")).map((card) =>
+      card.getAttribute("data-article-id"),
+    ),
+  );
+  const activeId = ids[0]!;
+  const focusedId = ids[1]!;
+  await page
+    .locator(`.ik-card[data-article-id="${focusedId}"] .ik-card__open`)
+    .focus();
+  // Make the board's active card differ from the focused one so an old-style
+  // restoration would visibly steal focus.
+  await page.evaluate((id) => {
+    (
+      document.querySelector("ik-board") as unknown as { activeId: string }
+    ).activeId = id;
+  }, activeId);
   const beforeScroll = await page.evaluate(
     () => document.scrollingElement?.scrollTop ?? 0,
   );
@@ -3238,10 +3252,10 @@ test("#55 keeps card focus when reading state changes", async ({ page }) => {
         bubbles: true,
       }),
     );
-  }, id);
+  }, activeId);
   await boardUpdate(page);
 
-  expect(await focusedCardId(page)).toBe(id);
+  expect(await focusedCardId(page)).toBe(focusedId);
   expect(
     await page.evaluate(
       () => (window as unknown as { focusCount: number }).focusCount,
