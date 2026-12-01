@@ -4,6 +4,7 @@ import {
   avatarUrlError,
   normalizeAvatarUrl,
   readCappedBody,
+  resizeAvatarFile,
 } from "./avatar-image";
 
 afterEach(() => {
@@ -40,6 +41,25 @@ describe("avatar URLs", () => {
   it("reports empty and malformed values", () => {
     expect(avatarUrlError("")).toBe("Enter an image URL.");
     expect(avatarUrlError("not a url")).toBe("Enter a valid image URL.");
+  });
+});
+
+describe("avatar decode limits", () => {
+  it("rejects an oversized declared size before decoding", async () => {
+    const header = new Uint8Array(24);
+    header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    header.set([0x49, 0x48, 0x44, 0x52], 12);
+    header.set([0, 0, 78, 96], 16); // 20000
+    header.set([0, 0, 78, 96], 20);
+    const file = {
+      type: "image/png",
+      size: 100,
+      slice: () => ({ arrayBuffer: async () => header.buffer }),
+    } as unknown as File;
+
+    await expect(resizeAvatarFile(file)).rejects.toThrow(
+      "too large to process",
+    );
   });
 });
 
