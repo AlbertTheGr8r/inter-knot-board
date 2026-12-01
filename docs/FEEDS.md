@@ -136,8 +136,8 @@ uploaded image (center-cropped to 128px WebP) or an image URL. A CORS-enabled
 link is fetched and decoded once and compressed locally. A host that blocks
 CORS, fails the fetch, or serves an image that cannot be re-encoded (SVG or
 undecodable) is validated with one image probe and keeps its URL when it
-renders. A response over 8 MB is rejected instead of probed. HTTP links are
-rejected on HTTPS pages.
+renders. A response over 8 MB or an image beyond the decode dimension limit is
+rejected instead of probed. HTTP links are rejected on HTTPS pages.
 A custom avatar is reported saved only after IndexedDB accepts the feed record,
 and pending work is discarded when its editor closes or switches. The local
 profile photo is separate, stored only in this browser, and never uploaded.
