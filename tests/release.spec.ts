@@ -2860,3 +2860,177 @@ test("validates a profile photo URL", async ({ page }) => {
     page.locator(".ik-proxy__head .ik-avatar__image"),
   ).toHaveAttribute("src", /^data:image\/webp/);
 });
+
+test("#47 keeps a custom feed name across reload", async ({ page }) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await page.locator("[data-rename-feed]").first().click();
+
+  const input = page.locator(".ik-source-title__input");
+  await expect(input).toBeFocused();
+  await input.fill("My source");
+  await page
+    .locator(".ik-source-title__row")
+    .getByRole("button", { name: "Save" })
+    .click();
+
+  await expect(page.locator(".ik-source-card__body strong").first()).toHaveText(
+    "My source",
+  );
+  await expect(page.locator(".ik-live--status")).toContainText(
+    "Source renamed.",
+  );
+
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(page.locator(".ik-card__author").first()).toHaveText(
+    "My source",
+  );
+  await page.locator(".ik-card").first().click();
+  await expect(page.locator(".ik-post__identity strong")).toHaveText(
+    "My source",
+  );
+  await expect(page.locator(".ik-post__meta strong")).toHaveText("My source");
+  await closePost(page);
+
+  await page.reload();
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(page.locator(".ik-card__author").first()).toHaveText(
+    "My source",
+  );
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+  await expect(page.locator(".ik-source-card__body strong").first()).toHaveText(
+    "My source",
+  );
+});
+
+test("#48 exposes the post image as a new-tab link", async ({ page }) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  const link = page.getByRole("link", { name: "Open image in a new tab" });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", COVER_URL);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+test("#49 scrolls content and journal with triangle controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  const mediaPath = await page
+    .locator(".ik-post__media-arrow.is-up svg path")
+    .getAttribute("d");
+  expect(mediaPath).toContain("M3.2 10.8");
+
+  await page.evaluate(() => {
+    const content = document.querySelector(".ik-post__content");
+    const scroller = document.querySelector<HTMLElement>(
+      ".ik-post__content-scroll",
+    );
+    if (!content || !scroller) throw new Error("content pane is missing");
+    const tall = document.createElement("div");
+    tall.style.height = "2000px";
+    content.append(tall);
+    scroller.scrollTop = 100;
+    scroller.dispatchEvent(new Event("scroll"));
+  });
+
+  const contentDown = page.locator(
+    ".ik-post__content-pane .ik-post__scroll-arrow.is-down",
+  );
+  await expect(contentDown).toBeVisible();
+  await expect(
+    page.locator(".ik-post__content-pane .ik-post__scroll-arrow.is-up"),
+  ).toBeVisible();
+
+  await contentDown.focus();
+  await page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>(
+      ".ik-post__content-scroll",
+    );
+    if (!scroller) throw new Error("content scroller is missing");
+    scroller.scrollTop = scroller.scrollHeight;
+    scroller.dispatchEvent(new Event("scroll"));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document.activeElement?.classList.contains("ik-post__content-scroll"),
+      ),
+    )
+    .toBe(true);
+
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await expect(page.locator(".ik-post__rail-pane")).toBeVisible();
+  await page.evaluate(() => {
+    const rail = document.querySelector<HTMLElement>(".ik-post__rail-scroll");
+    if (!rail) throw new Error("journal rail is missing");
+    const tall = document.createElement("div");
+    tall.style.height = "2000px";
+    rail.append(tall);
+    rail.scrollTop = 100;
+    rail.dispatchEvent(new Event("scroll"));
+  });
+
+  await expect(
+    page.locator(".ik-post__rail-pane .ik-post__scroll-arrow.is-down"),
+  ).toBeVisible();
+  await expect(
+    page.locator(".ik-post__rail-pane .ik-post__scroll-arrow.is-up"),
+  ).toBeVisible();
+
+  await page.evaluate(() => {
+    const rail = document.querySelector<HTMLElement>(".ik-post__rail-scroll");
+    if (!rail) throw new Error("journal rail is missing");
+    rail.scrollTop = rail.scrollHeight;
+    rail.dispatchEvent(new Event("scroll"));
+  });
+  await expect(
+    page.locator(".ik-post__rail-pane .ik-post__scroll-arrow.is-down"),
+  ).toBeHidden();
+});
+
+test.describe("coarse pointer post panes", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("#49 keeps mobile padding and grows coarse targets", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    await page.locator("ik-card").first().locator(".ik-card").click();
+    await expect(page.locator(".ik-post")).toBeVisible();
+
+    const padding = await page
+      .locator(".ik-post__content-scroll")
+      .evaluate((element) => getComputedStyle(element).paddingRight);
+    expect(padding).toBe("18px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      const content = document.querySelector(".ik-post__content");
+      const scroller = document.querySelector<HTMLElement>(
+        ".ik-post__content-scroll",
+      );
+      if (!content || !scroller) throw new Error("content pane is missing");
+      const tall = document.createElement("div");
+      tall.style.height = "2000px";
+      content.append(tall);
+      scroller.scrollTop = 100;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    const target = await page
+      .locator(".ik-post__content-pane .ik-post__scroll-arrow.is-down")
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { width: style.width, height: style.height };
+      });
+    expect(target).toEqual({ width: "44px", height: "44px" });
+  });
+});

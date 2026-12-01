@@ -39,6 +39,17 @@ describe("parseOpml", () => {
     expect(result.duplicates).toBe(1);
   });
 
+  it("distinguishes an explicit outline name from the URL fallback", () => {
+    const result = parseOpml(`<?xml version="1.0"?>
+      <opml version="2.0"><body>
+        <outline text="Named" type="rss" xmlUrl="https://example.com/named.xml" />
+        <outline type="rss" xmlUrl="https://example.com/bare.xml" />
+      </body></opml>`);
+
+    expect(result.feeds[0]?.hasTitle).toBe(true);
+    expect(result.feeds[1]?.hasTitle).toBe(false);
+  });
+
   it("rejects malformed OPML", () => {
     expect(() => parseOpml("<opml><body>")).toThrow(/valid XML/);
   });

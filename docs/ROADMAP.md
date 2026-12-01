@@ -55,7 +55,8 @@ Shipped in this repository.
 - Two-column post reader for posts without comments or journal notes.
 - Three-column reader with a third rail when comments or notes exist.
 - Private per-post Journal notes stored locally, with add and delete.
-- `Journal` filter plus an info point for the dedicated Journal tab in design.
+- `Journal` filter plus an info point. Saved will collect starred posts and
+  journal entries in v0.3.3.
 - Scrollable long post images with sharp fades and up/down arrows.
 - Collapsed posts fit a single page, with an inline `Expand` and `Collapse` control.
 - Restyled post window, backdrop, header, image card, content card, and rail.
@@ -111,15 +112,25 @@ In progress; not shipped. The work is still landing on a branch.
   the topbar and Journal notes. Nothing is uploaded or synced.
 - The post window's square top-right corner is restored.
 
-## v0.3.2 — desktop bridge
+## v0.3.2 — feed usability
 
-- Tauri tray app with a Rust loopback fetch service.
-- SSRF guard, loopback bind, redirect/size/time limits, origin allowlist, and an
-  optional bearer token.
-- Autostart, auto-update, and a settings field in the app for the bridge URL and
-  token.
-- Full icon discovery from the site HTML, which the static browser cannot read
-  cross-origin.
+- Retire the local bridge and document the CORS-only direct path.
+- Custom feed display names, preserved across refresh and OPML import.
+- Open post images in a new tab.
+- Scroll controls for post content and the Journal rail, with triangle arrows.
+
+## v0.3.3 — reading interaction
+
+- Saved tab collects starred posts and journaled posts, filtered by All,
+  Starred, and Journals.
+- The post header uses a circular star control instead of "Save" wording.
+- Board keyboard navigation: one tab stop, spatial arrow keys, and a native card
+  control.
+
+## v0.3.4 — cleanup
+
+- In-app post image viewer.
+- Remaining accessibility and structure issues from the 0.3.x sequence.
 
 ## v0.4.0 — reader backends
 
@@ -131,7 +142,7 @@ In progress; not shipped. The work is still landing on a branch.
 
 ## v0.5.0 — daily-use polish
 
-- Dedicated Journal section in the top navigation.
+- Journal search and export.
 - Add-feed discovery from an HTML page (`<link rel="alternate">`).
 - OPML export.
 - Search across titles and article text.

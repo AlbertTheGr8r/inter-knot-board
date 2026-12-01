@@ -12,6 +12,7 @@ import {
   saveReadingState,
 } from "../lib/feed/store";
 import { saveJournal } from "../lib/journal-store";
+import { fetchFeed } from "../lib/feed/transport";
 import { IkApp } from "./ik-app";
 
 vi.mock("../lib/feed/store", async (importOriginal) => {
@@ -27,12 +28,17 @@ vi.mock("../lib/journal-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/journal-store")>();
   return { ...actual, saveJournal: vi.fn(async () => {}) };
 });
+vi.mock("../lib/feed/transport", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/feed/transport")>();
+  return { ...actual, fetchFeed: vi.fn() };
+});
 
 beforeEach(() => {
   vi.mocked(saveReadingState).mockReset().mockResolvedValue(undefined);
   vi.mocked(saveJournal).mockReset().mockResolvedValue(undefined);
   vi.mocked(saveFeeds).mockReset().mockResolvedValue(undefined);
   vi.mocked(saveArticleCache).mockReset().mockResolvedValue(undefined);
+  vi.mocked(fetchFeed).mockReset().mockRejectedValue(new Error("blocked"));
 });
 
 Object.defineProperty(window, "matchMedia", {
@@ -1716,5 +1722,302 @@ describe("feed avatar persistence", () => {
     resolveSecond?.();
     await two;
     expect(app.feeds[0].customIcon).toBe(same);
+  });
+});
+
+describe("feed display names", () => {
+  const source = (): Feed => ({
+    id: "f1",
+    url: "https://example.com/feed.xml",
+    title: "Example",
+    color: "#f1d80a",
+    addedAt: "2025-01-01T00:00:00.000Z",
+  });
+
+  const withCachedArticle = (app: TestApp): void => {
+    app.cache = {
+      f1: [
+        article("a", "2025-01-01", {
+          feedId: "f1",
+          feedTitle: "Example",
+          author: "Example",
+          authorColor: "#b18cff",
+        }),
+      ],
+    };
+    app.articles = applyReadingState(flattenCache(app.cache), app.reading);
+  };
+
+  const rename = (app: TestApp, title: string | null): Promise<void> =>
+    (
+      app as unknown as {
+        renameFeed: (detail: {
+          id: string;
+          title: string | null;
+          settle?: (result: { ok: boolean; error?: string }) => boolean;
+        }) => Promise<void>;
+      }
+    ).renameFeed({
+      id: "f1",
+      title,
+      settle: () => true,
+    });
+
+  it("renames a source and updates cached labels", async () => {
+    const app = makeApp();
+    app.feeds = [source()];
+    withCachedArticle(app);
+
+    await rename(app, "  My   source  ");
+
+    expect(app.feeds[0]?.customTitle).toBe("My source");
+    expect(app.cache.f1?.[0]?.feedTitle).toBe("My source");
+    expect(app.cache.f1?.[0]?.author).toBe("My source");
+    expect(app.articles[0]?.feedTitle).toBe("My source");
+    expect(app.articles[0]?.author).toBe("My source");
+  });
+
+  it("clears back to the feed title", async () => {
+    const app = makeApp();
+    app.feeds = [{ ...source(), customTitle: "My source" }];
+    withCachedArticle(app);
+
+    await rename(app, null);
+
+    expect(app.feeds[0]?.customTitle).toBeUndefined();
+    expect(app.cache.f1?.[0]?.feedTitle).toBe("Example");
+    expect(app.articles[0]?.feedTitle).toBe("Example");
+  });
+
+  it("rolls back when the rename cannot be saved", async () => {
+    const app = makeApp();
+    app.feeds = [source()];
+    withCachedArticle(app);
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("disk"));
+
+    const results: Array<{ ok: boolean; error?: string }> = [];
+    await (
+      app as unknown as {
+        renameFeed: (detail: {
+          id: string;
+          title: string | null;
+          settle?: (result: { ok: boolean; error?: string }) => boolean;
+        }) => Promise<void>;
+      }
+    ).renameFeed({
+      id: "f1",
+      title: "My source",
+      settle: (result) => {
+        results.push(result);
+        return true;
+      },
+    });
+
+    expect(app.feeds[0]?.customTitle).toBeUndefined();
+    expect(app.cache.f1?.[0]?.feedTitle).toBe("Example");
+    expect(results).toEqual([{ ok: false, error: "disk" }]);
+  });
+
+  it("persists the reverted labels after a partial rename failure", async () => {
+    const app = makeApp();
+    app.feeds = [source()];
+    withCachedArticle(app);
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("disk"));
+
+    await rename(app, "My source");
+    await app.persistChain;
+
+    const lastCache = vi.mocked(saveArticleCache).mock.calls.at(-1)?.[0];
+    expect(lastCache?.f1?.[0]?.feedTitle).toBe("Example");
+    expect(lastCache?.f1?.[0]?.author).toBe("Example");
+    expect(app.feeds[0]?.customTitle).toBeUndefined();
+  });
+
+  it("does not let a stale rename failure roll back a newer name", async () => {
+    const app = makeApp();
+    app.feeds = [source()];
+    let rejectFirst: ((error: Error) => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectFirst = reject;
+        }),
+    );
+
+    const first = rename(app, "First");
+    await vi.waitFor(() => expect(rejectFirst).toBeDefined());
+    const second = rename(app, "Second");
+    rejectFirst?.(new Error("disk"));
+    await first;
+    await second;
+    await app.persistChain;
+
+    expect(app.feeds[0]?.customTitle).toBe("Second");
+  });
+
+  it("keeps an explicit author that matches the old feed name", async () => {
+    const app = makeApp();
+    app.feeds = [{ ...source(), customTitle: "My source" }];
+    app.cache = {
+      f1: [
+        article("a", "2025-01-01", {
+          feedId: "f1",
+          feedTitle: "My source",
+          author: "My source",
+          authorIsFallback: false,
+        }),
+      ],
+    };
+    app.articles = applyReadingState(flattenCache(app.cache), app.reading);
+
+    await rename(app, "New name");
+
+    expect(app.cache.f1?.[0]?.feedTitle).toBe("New name");
+    expect(app.cache.f1?.[0]?.author).toBe("My source");
+  });
+
+  it("keeps the custom name across refresh and labels new posts with it", async () => {
+    const app = makeApp();
+    app.feeds = [
+      {
+        ...source(),
+        customTitle: "My source",
+        customIcon: "data:image/png;base64,abc",
+      },
+    ];
+    vi.mocked(fetchFeed).mockResolvedValueOnce({
+      body: `<?xml version="1.0"?><rss version="2.0"><channel><title>Fetched title</title><link>https://example.com/</link><description>Feed</description><item><title>Post</title><link>https://example.com/post</link><guid>p1</guid><pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate><description>Body</description></item></channel></rss>`,
+      contentType: "application/rss+xml",
+      finalUrl: "https://example.com/feed.xml",
+      fetchedAt: "2025-01-01T00:00:00.000Z",
+    });
+
+    const result = await (
+      app as unknown as {
+        refreshFeedWithResult: (
+          feed: Feed,
+          options?: { awaitIcon?: boolean },
+        ) => Promise<{ feed: Feed }>;
+      }
+    ).refreshFeedWithResult(app.feeds[0]!);
+
+    expect(result.feed.customTitle).toBe("My source");
+    expect(result.feed.title).toBe("Fetched title");
+    expect(app.cache.f1?.[0]?.feedTitle).toBe("My source");
+    expect(app.cache.f1?.[0]?.author).toBe("My source");
+  });
+
+  it("does not roll a rename into a re-added source", async () => {
+    const app = makeApp();
+    const internal = app as unknown as {
+      createFeed: (seed: { title: string; xmlUrl: string }) => Feed;
+      feedInstances: Map<string, number>;
+      registerFeedInstance: (id: string) => void;
+      removeFeed: (id: string) => void;
+      renameFeed: (detail: {
+        id: string;
+        title: string | null;
+        settle?: (result: { ok: boolean; error?: string }) => boolean;
+      }) => Promise<void>;
+    };
+    const first = internal.createFeed({
+      title: "First",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [first];
+    internal.registerFeedInstance(first.id);
+
+    let release: (() => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const results: Array<{ ok: boolean; error?: string }> = [];
+    const pending = internal.renameFeed({
+      id: first.id,
+      title: "Renamed",
+      settle: (result) => {
+        results.push(result);
+        return true;
+      },
+    });
+    await vi.waitFor(() => expect(release).toBeDefined());
+
+    internal.removeFeed(first.id);
+    const readded = internal.createFeed({
+      title: "Readded",
+      xmlUrl: "https://example.com/feed.xml",
+    });
+    app.feeds = [{ ...readded, customTitle: "Readded Name" }];
+    internal.registerFeedInstance(readded.id);
+    release?.();
+    await pending;
+    await app.persistChain;
+
+    expect(app.feeds[0]?.customTitle).toBe("Readded Name");
+    expect(results[0]?.ok).toBe(false);
+  });
+
+  it("keeps OPML outline names as custom titles", async () => {
+    const app = makeApp();
+
+    await (
+      app as unknown as {
+        importOpml: (result: {
+          feeds: Array<{
+            title: string;
+            xmlUrl: string;
+            hasTitle?: boolean;
+          }>;
+          duplicates: number;
+          invalid: number;
+          skipped: number;
+        }) => Promise<void>;
+      }
+    ).importOpml({
+      feeds: [
+        {
+          title: "Curated name",
+          xmlUrl: "https://example.com/feed.xml",
+          hasTitle: true,
+        },
+      ],
+      duplicates: 0,
+      invalid: 0,
+      skipped: 0,
+    });
+
+    expect(app.feeds[0]?.customTitle).toBe("Curated name");
+  });
+
+  it("does not invent a custom name for a nameless OPML outline", async () => {
+    const app = makeApp();
+
+    await (
+      app as unknown as {
+        importOpml: (result: {
+          feeds: Array<{ title: string; xmlUrl: string; hasTitle?: boolean }>;
+          duplicates: number;
+          invalid: number;
+          skipped: number;
+        }) => Promise<void>;
+      }
+    ).importOpml({
+      feeds: [
+        {
+          title: "fixtures.test",
+          xmlUrl: "https://example.com/feed.xml",
+          hasTitle: false,
+        },
+      ],
+      duplicates: 0,
+      invalid: 0,
+      skipped: 0,
+    });
+
+    expect(app.feeds[0]?.customTitle).toBeUndefined();
   });
 });

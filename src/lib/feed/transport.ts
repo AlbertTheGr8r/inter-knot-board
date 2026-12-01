@@ -92,7 +92,7 @@ export async function fetchFeed(
       if (error instanceof TypeError) {
         throw new FeedError(
           "cors",
-          "The browser blocked this feed. It does not allow direct cross-origin fetches (CORS); the local proxy is the next milestone.",
+          "The browser blocked this feed. It does not allow direct cross-origin fetches (CORS). A per-site CORS unblocker for this Board site can make it readable.",
         );
       }
       throw new FeedError(

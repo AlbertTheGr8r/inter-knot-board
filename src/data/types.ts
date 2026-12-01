@@ -31,6 +31,8 @@ export interface Article {
   feedColor: string;
   author: string;
   authorColor: string;
+  /** True when the author was derived from the feed title, not declared. */
+  authorIsFallback?: boolean;
   /** Explicit per-author avatar when the feed declares one (JSON Feed). */
   authorAvatar?: string;
   title: string;
@@ -79,6 +81,8 @@ export interface Feed {
   id: string;
   url: string;
   title: string;
+  /** Local display name chosen by the reader; falls back to title. */
+  customTitle?: string;
   siteUrl?: string;
   color: string;
   /** Validated icon discovered from the feed or its site. */

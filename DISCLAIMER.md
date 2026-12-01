@@ -24,8 +24,8 @@ This is not a service, a hosted product, or a replacement for a feed
 aggregator. There are no accounts, payments, analytics, or tracking. Feed
 content belongs to its publishers: the reader only displays what a feed
 provides, hotlinks its images, and links back to the original post. The public
-site is static; direct fetching happens in the visitor's browser, and a local
-proxy or reader backend is opt-in.
+site is static; direct fetching happens in the visitor's browser, and a reader
+backend is opt-in.
 
 ## License
 

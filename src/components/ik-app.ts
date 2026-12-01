@@ -11,6 +11,7 @@ import { normalizeFeed } from "../lib/feed/normalize";
 import { ICON_RULES_VERSION, discoverFeedIcon } from "../lib/feed/icon";
 import type { OpmlResult } from "../lib/feed/opml";
 import { parseFeed } from "../lib/feed/parse";
+import { feedDisplayTitle, normalizeFeedTitle } from "../lib/feed/title";
 import type { ParsedFeed } from "../lib/feed/parse-types";
 import {
   isFeedStale,
@@ -33,6 +34,7 @@ import {
 } from "../lib/feed/store";
 import { fetchFeed } from "../lib/feed/transport";
 import {
+  authorColorForName,
   feedColorForUrl,
   feedIdForUrl,
   feedTitleFromUrl,
@@ -110,6 +112,12 @@ interface FeedAvatarUpdate {
   settle?: (result: { ok: boolean; error?: string }) => boolean;
 }
 
+interface FeedRenameUpdate {
+  id: string;
+  title: string | null;
+  settle?: (result: { ok: boolean; error?: string }) => boolean;
+}
+
 /** Icon fields owned by an avatar transaction, before its optimistic change. */
 interface CommittedIconFields {
   icon?: string;
@@ -122,6 +130,18 @@ function withCustomIcon(feed: Feed, customIcon: string | undefined): Feed {
   if (customIcon) next.customIcon = customIcon;
   else delete next.customIcon;
   return next;
+}
+
+function withCustomTitle(feed: Feed, customTitle: string | undefined): Feed {
+  const next = { ...feed };
+  if (customTitle) next.customTitle = customTitle;
+  else delete next.customTitle;
+  return next;
+}
+
+/** Legacy cached articles lack the provenance flag; fall back to name matching. */
+function hasFallbackAuthor(article: Article, names: Set<string>): boolean {
+  return article.authorIsFallback ?? names.has(article.author);
 }
 
 function withCommittedIconFields(
@@ -224,6 +244,7 @@ export class IkApp extends IkElement {
   private timerId = 0;
   private iconJobs = new Map<string, Promise<string | undefined>>();
   private avatarOps = new Map<string, number>();
+  private renameOps = new Map<string, number>();
   private committedIcons = new Map<string, string | undefined>();
   private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
@@ -358,6 +379,7 @@ export class IkApp extends IkElement {
               @ik-remove-failed=${this.onRemoveFailed}
               @ik-open-source=${this.onOpenSource}
               @ik-set-feed-avatar=${this.onSetFeedAvatar}
+              @ik-rename-feed=${this.onRenameFeed}
               @ik-reset-feed-icon=${this.onResetFeedIcon}
               @ik-announce=${this.onAnnounce}
             ></ik-sources>
@@ -529,7 +551,7 @@ export class IkApp extends IkElement {
             ${
               hasFeeds
                 ? `${this.feeds.length} ${this.feeds.length === 1 ? "feed is" : "feeds are"} wired up, but ${failed > 0 ? `${failed} could not load.` : "none returned posts."} Check Sources for the exact error.`
-                : "Feeds are fetched directly by your browser. Paste a feed URL or import a FreshRSS/OPML export to start. Only feeds that allow cross-origin reads will load until the local proxy lands."
+                : "Feeds are fetched directly by your browser. Paste a feed URL or import a FreshRSS/OPML export to start. Only feeds that allow cross-origin reads will load; a per-site CORS unblocker can add the rest."
             }
           </p>
           <button
@@ -590,7 +612,7 @@ export class IkApp extends IkElement {
                   ? html`
                       <p class="ik-filter__journal-note" id="ik-journal-info">
                         Private field log. Entries stay on this device and are
-                        never posted. A dedicated Journal tab is being designed.
+                        never posted.
                       </p>
                     `
                   : nothing
@@ -741,7 +763,7 @@ export class IkApp extends IkElement {
     for (const feed of this.feeds) {
       sources.set(feed.id, {
         id: feed.id,
-        title: feed.title,
+        title: feedDisplayTitle(feed),
         color: feed.color,
         unread: 0,
         total: 0,
@@ -774,8 +796,9 @@ export class IkApp extends IkElement {
 
   private get filterLabel(): string {
     if (this.sourceFilter) {
+      const feed = this.feeds.find((item) => item.id === this.sourceFilter);
       return (
-        this.feeds.find((feed) => feed.id === this.sourceFilter)?.title ??
+        (feed ? feedDisplayTitle(feed) : undefined) ??
         this.articles.find((article) => article.feedId === this.sourceFilter)
           ?.feedTitle ??
         "Source"
@@ -1491,6 +1514,10 @@ export class IkApp extends IkElement {
         duplicates += 1;
         continue;
       }
+      // The outline text is the reader's curated name; keep it across refresh.
+      if (seed.hasTitle) {
+        feed.customTitle = normalizeFeedTitle(seed.title) || undefined;
+      }
       existing.add(feed.url);
       imported.push(feed);
     }
@@ -1549,10 +1576,10 @@ export class IkApp extends IkElement {
       if (updated.lastError) {
         this.announce(
           "alert",
-          `${feed.title} could not refresh: ${updated.lastError.message}`,
+          `${feedDisplayTitle(feed)} could not refresh: ${updated.lastError.message}`,
         );
       } else {
-        this.announce("status", `${feed.title} updated.`);
+        this.announce("status", `${feedDisplayTitle(feed)} updated.`);
       }
     });
   };
@@ -1585,6 +1612,7 @@ export class IkApp extends IkElement {
       this.pendingAvatarFeeds.delete(id);
       this.committedIcons.delete(id);
       this.avatarOps.delete(id);
+      this.renameOps.delete(id);
     }
     this.feeds = this.feeds.filter((feed) => !failedIds.has(feed.id));
     for (const id of failedIds) delete this.cache[id];
@@ -1639,41 +1667,63 @@ export class IkApp extends IkElement {
         throw new FeedError("empty", "The feed returned no posts.");
       }
 
+      // The feed may have been removed or renamed while the request was in
+      // flight; use the current record for the display name.
+      const live = this.feeds.find((item) => item.id === feed.id);
+      if (!live) return { feed };
+
+      const parsedTitle =
+        parsed.title && parsed.title !== "Untitled feed"
+          ? parsed.title
+          : live.title;
+      const displayTitle = feedDisplayTitle({ ...live, title: parsedTitle });
       const articles = normalizeFeed(
         parsed,
-        {
-          ...feed,
-          title:
-            parsed.title && parsed.title !== "Untitled feed"
-              ? parsed.title
-              : feed.title,
-        },
+        { ...live, title: parsedTitle },
         response.fetchedAt,
       );
       if (articles.length === 0) {
         throw new FeedError("empty", "The feed returned no readable posts.");
       }
 
-      // The feed may have been removed or edited while the request was in
-      // flight; merge into the current record so a newer avatar choice wins.
-      const live = this.feeds.find((item) => item.id === feed.id);
-      if (!live) return { feed };
-
-      this.cache = {
-        ...this.cache,
-        [feed.id]: mergeArticles(
-          this.cache[feed.id] ?? [],
-          articles,
-          this.retainedIds(),
-        ),
-      };
+      const fallbackNames = new Set([
+        parsedTitle,
+        live.title,
+        feedDisplayTitle(live),
+      ]);
+      const fallbackColor = authorColorForName(displayTitle);
+      const merged = mergeArticles(
+        this.cache[feed.id] ?? [],
+        articles,
+        this.retainedIds(),
+      ).map((article) => {
+        const isFallbackAuthor = hasFallbackAuthor(article, fallbackNames);
+        if (article.feedTitle === displayTitle) {
+          if (!isFallbackAuthor) return article;
+          if (
+            article.author === displayTitle &&
+            article.authorColor === fallbackColor
+          ) {
+            return article;
+          }
+        }
+        return {
+          ...article,
+          feedTitle: displayTitle,
+          ...(isFallbackAuthor
+            ? {
+                author: displayTitle,
+                authorColor: fallbackColor,
+                authorIsFallback: true,
+              }
+            : {}),
+        };
+      });
+      this.cache = { ...this.cache, [feed.id]: merged };
 
       const nextFeed: Feed = {
         ...live,
-        title:
-          parsed.title && parsed.title !== "Untitled feed"
-            ? parsed.title
-            : live.title,
+        title: parsedTitle,
         siteUrl: parsed.siteUrl ?? live.siteUrl,
         lastFetchedAt: response.fetchedAt,
         lastCheckedAt: response.fetchedAt,
@@ -1905,6 +1955,129 @@ export class IkApp extends IkElement {
     }
   }
 
+  private onRenameFeed = (event: CustomEvent<FeedRenameUpdate>): void => {
+    void this.renameFeed(event.detail);
+  };
+
+  private async renameFeed(detail: FeedRenameUpdate): Promise<void> {
+    if (!detail?.id) {
+      detail?.settle?.({
+        ok: false,
+        error: "The source could not be renamed.",
+      });
+      return;
+    }
+
+    const feed = this.feeds.find((item) => item.id === detail.id);
+    if (!feed) {
+      detail.settle?.({ ok: false, error: "That source no longer exists." });
+      return;
+    }
+
+    const customTitle = normalizeFeedTitle(detail.title) || undefined;
+    if ((feed.customTitle ?? undefined) === customTitle) {
+      detail.settle?.({ ok: true });
+      return;
+    }
+
+    const instance = this.feedInstances.get(feed.id) ?? 0;
+    const opId = (this.renameOps.get(feed.id) ?? 0) + 1;
+    this.renameOps.set(feed.id, opId);
+    const isCurrent = (): boolean =>
+      (this.feedInstances.get(feed.id) ?? 0) === instance;
+    const isLatest = (): boolean => (this.renameOps.get(feed.id) ?? 0) === opId;
+    const previousTitle = feed.customTitle;
+    const previousDisplay = feedDisplayTitle(feed);
+    const nextFeed = withCustomTitle(feed, customTitle);
+    const displayTitle = feedDisplayTitle(nextFeed);
+    this.feeds = this.feeds.map((item) =>
+      item.id === feed.id ? nextFeed : item,
+    );
+    this.applyFeedTitleToCache(feed.id, previousDisplay, displayTitle);
+
+    try {
+      await this.persistState();
+      if (!isCurrent() || !isLatest()) {
+        detail.settle?.({ ok: false, error: "That source changed." });
+        return;
+      }
+      detail.settle?.({ ok: true });
+      this.announce(
+        "status",
+        customTitle ? "Source renamed." : "Source name reset.",
+      );
+    } catch (error) {
+      if (!isCurrent() || !isLatest()) {
+        detail.settle?.({ ok: false, error: "That source changed." });
+        return;
+      }
+      this.feeds = this.feeds.map((item) =>
+        item.id === feed.id ? withCustomTitle(item, previousTitle) : item,
+      );
+      const renamedAuthors = new Set([displayTitle]);
+      const revert = (article: Article): Article => {
+        if (article.feedId !== feed.id) return article;
+        const isFallbackAuthor = hasFallbackAuthor(article, renamedAuthors);
+        if (article.feedTitle !== displayTitle && !isFallbackAuthor) {
+          return article;
+        }
+        return {
+          ...article,
+          feedTitle: previousDisplay,
+          ...(isFallbackAuthor
+            ? {
+                author: previousDisplay,
+                authorColor: authorColorForName(previousDisplay),
+                authorIsFallback: true,
+              }
+            : {}),
+        };
+      };
+      const cached = this.cache[feed.id];
+      if (cached) {
+        this.cache = { ...this.cache, [feed.id]: cached.map(revert) };
+      }
+      this.articles = this.articles.map(revert);
+      // Rollback must reach IndexedDB too: persistState writes feeds and cache
+      // independently, so one half may already hold the rejected name.
+      void this.persistState();
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The source name could not be saved.";
+      detail.settle?.({ ok: false, error: message });
+    }
+  }
+
+  private applyFeedTitleToCache(
+    feedId: string,
+    previousTitle: string,
+    title: string,
+  ): void {
+    const previousNames = new Set([previousTitle]);
+    const update = (article: Article): Article => {
+      if (article.feedId !== feedId) return article;
+      const isFallbackAuthor = hasFallbackAuthor(article, previousNames);
+      if (article.feedTitle === title && !isFallbackAuthor) return article;
+      return {
+        ...article,
+        feedTitle: title,
+        ...(isFallbackAuthor
+          ? {
+              author: title,
+              authorColor: authorColorForName(title),
+              authorIsFallback: true,
+            }
+          : {}),
+      };
+    };
+    const cached = this.cache[feedId];
+    if (cached) {
+      this.cache = { ...this.cache, [feedId]: cached.map(update) };
+    }
+    this.articles = this.articles.map(update);
+  }
+
   private onResetFeedIcon = (event: CustomEvent<string>): void => {
     void this.resetFeedIcon(event.detail);
   };
@@ -1925,7 +2098,7 @@ export class IkApp extends IkElement {
     const instance = this.feedInstances.get(id) ?? 0;
     const isCurrent = (): boolean =>
       (this.feedInstances.get(id) ?? 0) === instance;
-    this.announce("status", `Refreshing ${feed.title} icon…`);
+    this.announce("status", `Refreshing ${feedDisplayTitle(feed)} icon…`);
 
     const { feed: updated, discoveredIcon } = await this.refreshFeedWithResult(
       feed,
@@ -1935,7 +2108,7 @@ export class IkApp extends IkElement {
     if (updated.lastError) {
       this.announce(
         "alert",
-        `${feed.title} icon could not refresh: ${updated.lastError.message}`,
+        `${feedDisplayTitle(feed)} icon could not refresh: ${updated.lastError.message}`,
       );
       return;
     }
@@ -1943,7 +2116,10 @@ export class IkApp extends IkElement {
     // The feed may have been removed or edited while discovery was running.
     const current = this.feeds.find((item) => item.id === id);
     if (!current) {
-      this.announce("status", `${feed.title} icon refresh cancelled.`);
+      this.announce(
+        "status",
+        `${feedDisplayTitle(feed)} icon refresh cancelled.`,
+      );
       return;
     }
 
@@ -1954,7 +2130,7 @@ export class IkApp extends IkElement {
     ) {
       this.announce(
         "status",
-        `${feed.title} icon reset was skipped because the avatar changed.`,
+        `${feedDisplayTitle(feed)} icon reset was skipped because the avatar changed.`,
       );
       return;
     }
@@ -1962,7 +2138,7 @@ export class IkApp extends IkElement {
     if (!discoveredIcon) {
       this.announce(
         "status",
-        `${feed.title} has no usable feed icon; the current avatar was kept.`,
+        `${feedDisplayTitle(feed)} has no usable feed icon; the current avatar was kept.`,
       );
       return;
     }
@@ -2022,10 +2198,13 @@ export class IkApp extends IkElement {
         commit: () => this.committedIcons.set(id, undefined),
       });
       if (isCurrent()) {
-        this.announce("status", `${feed.title} icon refreshed.`);
+        this.announce("status", `${feedDisplayTitle(feed)} icon refreshed.`);
       }
     } catch {
-      this.announce("alert", `${feed.title} icon could not be saved.`);
+      this.announce(
+        "alert",
+        `${feedDisplayTitle(feed)} icon could not be saved.`,
+      );
     } finally {
       this.endAvatarTransaction(id, transaction.token);
     }
@@ -2035,6 +2214,7 @@ export class IkApp extends IkElement {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
     delete this.cache[id];
     this.avatarOps.delete(id);
+    this.renameOps.delete(id);
     this.pendingAvatarFeeds.delete(id);
     this.committedIcons.delete(id);
     this.registerFeedInstance(id);

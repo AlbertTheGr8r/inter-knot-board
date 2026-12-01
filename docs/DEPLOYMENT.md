@@ -58,8 +58,7 @@ form-action 'none';
 
 Why `connect-src 'self' https:`: direct feeds live on arbitrary HTTPS origins,
 so the browser must be allowed to fetch them. Feed HTML is sanitized separately;
-the CSP is not the sanitizer. The v0.3.2 desktop bridge will add its loopback
-origin to this list.
+the CSP is not the sanitizer. There is no loopback origin to allow.
 
 Why `style-src 'unsafe-inline'`: the poster and card components set CSS custom
 properties through `style` attributes. Tightening this requires moving those
@@ -81,19 +80,11 @@ browser console for violations.
 
 ## Daily use from Pages
 
-The public site is the UI and fetches CORS-enabled feeds directly in the browser;
-a per-site CORS unblocker covers the rest today. The desktop bridge is planned
-for v0.3.2; once it exists, it runs on the same machine:
-
-```bash
-# After v0.3.2:
-LOCAL_API_TOKEN=... bun run tools/local-api/index.ts
-```
-
-The page calls `http://127.0.0.1:<port>`. Browsers treat loopback as a
-potentially trustworthy origin, but this must be verified in the browsers you
-use. If a browser blocks the request from an HTTPS page, run the app locally
-(`bun run dev`) for that session instead. The bridge is never deployed to Pages.
+The public site is the UI and fetches CORS-enabled feeds directly in the browser.
+A per-site CORS unblocker covers feeds that do not send
+`Access-Control-Allow-Origin`. The app runs no bundled local server and triggers
+no local-network permission. FreshRSS and Miniflux add server-side fetching in
+v0.4.0.
 
 ## Custom domain
 

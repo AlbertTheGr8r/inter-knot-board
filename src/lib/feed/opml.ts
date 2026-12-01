@@ -4,6 +4,8 @@ import { feedTitleFromUrl, normalizeFeedUrl } from "./url";
 
 export interface OpmlFeed {
   title: string;
+  /** True when the outline carried an explicit text/title. */
+  hasTitle?: boolean;
   xmlUrl: string;
   htmlUrl?: string;
   folder?: string;
@@ -53,6 +55,7 @@ function walk(
 
       result.feeds.push({
         title: title || feedTitleFromUrl(normalized),
+        hasTitle: Boolean(title),
         xmlUrl: normalized,
         htmlUrl: normalizeSiteUrl(attribute(outline, "htmlUrl")),
         folder,

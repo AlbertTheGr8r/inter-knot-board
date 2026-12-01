@@ -16,25 +16,25 @@ Therefore:
 - **Direct fetch is the default.** It is the only mode that needs zero setup.
 - **No public CORS proxy is shipped or recommended.** A public proxy sees every
   URL and every article you read, and can disappear at any time.
-- **A local proxy is the supported escape hatch** for feeds that block CORS.
+- **A per-site CORS unblocker is the supported escape hatch** for feeds that
+  block CORS.
 - **FreshRSS/Miniflux are the supported sync backends.** We consume their APIs
   rather than building another aggregator.
 
 ## Modes
 
-| Mode         | What it does                                                                     | Setup                                                   | Status |
-| ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------- | ------ |
-| `direct`     | `fetch(feedUrl, { mode: "cors" })` in the browser.                               | None.                                                   | v0.2.0 |
-| `localProxy` | Sends the feed URL to a loopback HTTP service, which fetches it server-side.     | Run `tools/local-api` and paste its URL in settings.    | v0.3.2 |
-| `freshrss`   | Uses FreshRSS's Google Reader API for subscriptions, articles, and read state.   | FreshRSS with API access enabled; API password.         | v0.4.0 |
-| `miniflux`   | Uses the Miniflux REST API.                                                      | Miniflux instance and API token; CORS or reverse proxy. | v0.4.0 |
-| `lemmy`      | Uses Lemmy's native community/user RSS feeds through the direct/proxy transport. | None beyond the feed URL.                               | v0.7.0 |
+| Mode       | What it does                                                                   | Setup                                                   | Status |
+| ---------- | ------------------------------------------------------------------------------ | ------------------------------------------------------- | ------ |
+| `direct`   | `fetch(feedUrl, { mode: "cors" })` in the browser.                             | None.                                                   | v0.2.0 |
+| `freshrss` | Uses FreshRSS's Google Reader API for subscriptions, articles, and read state. | FreshRSS with API access enabled; API password.         | v0.4.0 |
+| `miniflux` | Uses the Miniflux REST API.                                                    | Miniflux instance and API token; CORS or reverse proxy. | v0.4.0 |
+| `lemmy`    | Uses Lemmy's native community/user RSS feeds through the direct transport.     | None beyond the feed URL.                               | v0.7.0 |
 
 Transport selection is explicit. If a direct fetch fails, the app explains the
 failure and the Sources row keeps the exact error; it never silently reroutes a
-feed through a third party. The local proxy is not implemented yet. Folder
-management is deferred until the FreshRSS phase, when imported categories need a
-review and conflict flow.
+feed through a third party. Reader backends are planned for v0.4.0. Folder
+management is deferred until then, when imported categories need a review and
+conflict flow.
 
 The practical consequence: only feeds that send `Access-Control-Allow-Origin`
 load on the public Pages build. In a typical FreshRSS export that is a minority
@@ -49,7 +49,7 @@ of sources, and YouTube's Atom feed is not among them.
   `Content-Type` against XML, RSS/Atom, or JSON Feed types.
 - **Redirects.** The browser follows redirects; the final URL must still be
   HTTPS on an HTTPS page. The app cannot inspect intermediate hops from a
-  cross-origin response, which is one reason the local proxy matters.
+  cross-origin response, which is one reason a reader backend matters.
 - **User agent.** The browser's default user agent is used. The app does not
   spoof a reader or crawler identity.
 - **Response encoding.** `charset` from `Content-Type` is honored when the
@@ -72,7 +72,7 @@ of sources, and YouTube's Atom feed is not among them.
    that, refresh is manual.
 
 Add-feed discovery from an HTML page (`<link rel="alternate">`) is deferred to
-v0.2.2. A URL that returns HTML is stored as a failed feed so the user can see
+v0.5.0. A URL that returns HTML is stored as a failed feed so the user can see
 what happened and remove it.
 
 ## Icons and avatars
@@ -105,7 +105,7 @@ YouTube feeds are detected from `youtube.com/feeds/videos.xml` and use
 `https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png`,
 the stable 144px icon from YouTube's manifest. That is the YouTube platform
 mark, so every YouTube feed shares it; the channel avatar is not in the feed.
-Use a custom source avatar or the v0.3.2 bridge for the real channel image.
+Use a custom source avatar or a reader backend for the real channel image.
 
 Icon rules are versioned. A feed whose stored icon predates the current rules,
 or that has a custom image, offers **Reset to feed icon**. Reset is
@@ -126,9 +126,10 @@ announced after discovery finishes, not when the feed body parses.
 This is not full favicon discovery. A static page cannot read the site's HTML
 cross-origin, so it cannot honour `<link rel="icon">` or `apple-touch-icon`. The
 browser path is limited to the feed metadata and a root `/favicon.ico` guess.
-The v0.3.2 desktop bridge can perform the full HTML discovery server-side, as
-Miniflux and FreshRSS do. No third-party favicon service is used: that would add
-a tracking request and a hosted dependency.
+When the v0.4.0 adapters land, they can take icons from FreshRSS or Miniflux's
+server-side HTML discovery; the static app stays on feed metadata and the root
+`/favicon.ico` guess. No third-party favicon service is used: that would add a
+tracking request and a hosted dependency.
 
 Feed icons load directly from the feed's origin, like post images, with
 `referrerpolicy="no-referrer"`. A reader can override any source with an
@@ -147,9 +148,10 @@ profile photo is separate, stored only in this browser, and never uploaded.
 Some feeds, including YouTube's own Atom feeds, never send
 `Access-Control-Allow-Origin`, so a browser page cannot read them. A per-site
 CORS unblocker — a browser extension that rewrites the response headers for one
-site at a time — makes those feeds readable without a server. The app keeps one accepted result per page load, retries an unknown answer,
-and pairs two CORS-hostile targets with a CORS-enabled control request. Reload
-after enabling it.
+site at a time — makes those feeds readable without a server. The app keeps one
+accepted result per page load, retries an unknown answer, and pairs two
+CORS-hostile targets (`example.com`, `example.org`) with a CORS-enabled control
+request (`api.github.com`). Reload after enabling it.
 
 - Scope: approve the Board site, not the feed's site. The Board makes the
   cross-origin request; enabling only the feed's origin does nothing. Enabling
@@ -165,41 +167,29 @@ after enabling it.
   The app has no dependency on it; if it disappears, the guidance still reads
   correctly and direct feeds are unaffected.
 
-## Local proxy contract (planned, v0.3.2)
+## Direct-mode coverage
 
-A single-file Bun server under `tools/local-api/`. It is an example for one
-trusted user on the same machine, not a hosted service.
+| Source                                   | Direct                                   | With a CORS unblocker | v0.4 backend |
+| ---------------------------------------- | ---------------------------------------- | --------------------- | ------------ |
+| Feed sends `Access-Control-Allow-Origin` | Yes                                      | Yes                   | Yes          |
+| Feed has no CORS, no login or bot wall   | No                                       | Yes                   | Yes          |
+| Anti-bot, Cloudflare, or an IP quota     | No                                       | Unreliable            | Partial      |
+| No feed; HTML only                       | No                                       | No                    | FreshRSS     |
+| Login or cookies                         | No                                       | No                    | Partial      |
+| Paywall or DRM                           | No                                       | No                    | No           |
+| RSSHub route                             | Only if the instance sets `ALLOW_ORIGIN` | Yes                   | Yes          |
 
-```
-GET /health
-  -> { "ok": true, "version": "0.1.0" }
+`Partial` means a backend can sometimes fetch the source but does not bypass a
+paywall, DRM, or every anti-bot wall. `FreshRSS` means only FreshRSS's HTML+XPath
+feeds cover this; Miniflux needs a real feed URL.
 
-GET /feed?url=<encoded feed URL>
-  Authorization: Bearer <optional token>
-  -> 200 with the upstream body
-      Content-Type preserved
-      X-Final-Url: the URL after redirects
-  -> 4xx/5xx with { "error": { "code": "...", "message": "..." } }
-```
+RSSHub generates feeds for sites that do not publish one, but it rejects CORS by
+default. A self-hosted instance can set `ALLOW_ORIGIN` to the Board origin;
+otherwise the extension is required. Public instances are demo-grade and may be
+rate-limited.
 
-The server must, at minimum:
-
-- Bind `127.0.0.1` by default, never `0.0.0.0`.
-- Allow only `http`/`https` targets; require HTTPS except for loopback targets.
-- Resolve the hostname and reject loopback, private, link-local, multicast,
-  unspecified, and cloud-metadata addresses. Re-check every redirect.
-- Limit redirects to 5, timeout to 10 s, response body to 5 MB.
-- Allow only feed/XML/JSON content types.
-- Send CORS headers only for an explicit origin allowlist (the Pages origin and
-  localhost dev origins), with `Vary: Origin`.
-- Require a bearer token when one is configured. The token is generated or set
-  by the user; it is never committed.
-- Rate-limit per client (for example, 60 requests/minute).
-- Avoid logging full feed URLs, which may contain private tokens.
-- Strip cookies and never forward browser credentials upstream.
-
-The app stores the proxy URL in `localStorage`; the token goes in
-`sessionStorage` by default. Both are user-controlled and removable.
+The shipped app runs no bundled local server and triggers no local-network
+permission.
 
 ## FreshRSS
 
@@ -248,9 +238,8 @@ to the reverse-proxy note instead of falling back to a third-party proxy.
 ## Lemmy
 
 Lemmy publishes native RSS for communities, users, local timelines, and the
-federated timeline. Those are ordinary feeds and reuse the direct/proxy
-transport. Read-only scope and the comment caveat are documented in
-[LEMMY.md](LEMMY.md).
+federated timeline. Those are ordinary feeds and reuse the direct transport.
+Read-only scope and the comment caveat are documented in [LEMMY.md](LEMMY.md).
 
 ## OPML
 

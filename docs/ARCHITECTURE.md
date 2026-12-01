@@ -5,8 +5,8 @@ repository, and the deployed site has no accounts, database, or API.
 
 The design goal is narrow: make a feed reader that feels like a board of posts.
 The engineering goal is equally narrow: keep the static build small enough to
-read, and make the feed transport replaceable so a local proxy or an existing
-reader backend can be added without rewriting the UI.
+read, and make the feed transport replaceable so an existing reader backend can
+be added without rewriting the UI.
 
 ## Status
 
@@ -45,9 +45,9 @@ Source-specific exceptions and their removal conditions are indexed in
 
 The post dialog chooses two columns by default and a three-column layout when
 comments or journal notes exist. Comments are not populated by RSS yet; the rail
-is ready for read-only comment sources. The desktop bridge and reader backends
-remain v0.3.2/v0.4.0 work, and the transport seam is kept so they can land
-without rewriting the parser or UI.
+is ready for read-only comment sources. Reader backends remain v0.4.0 work, and
+the transport seam is kept so they can land without rewriting the parser or UI.
+There is no local bridge: direct mode is CORS-only.
 
 ## Stack
 
@@ -97,7 +97,8 @@ upward; the scope group is pinned at the bottom so it stays near the pointer
 when the source list is long.
 
 The Journal controls include an info point explaining that entries are stored
-only on this device and that the dedicated Journal section is still in design.
+only on this device; Saved will collect starred posts and journal entries in
+v0.3.3.
 
 Opening a post marks it read and adds an entry to History. Read-on-scroll, when
 enabled, marks a card read after the whole card has been visible for 1.5 seconds;
@@ -158,8 +159,8 @@ export function fetchFeed(
 ): Promise<FeedResponse>;
 ```
 
-Direct is the only implemented transport. A local proxy or reader backend is
-opt-in and never silently substituted for a failing direct request. The fetch
+Direct is the only implemented transport. A reader backend is opt-in and never
+silently substituted for a failing direct request. The fetch
 module returns the same `FeedResponse` shape those transports will use, so the
 parser and normalizer do not change.
 
@@ -242,7 +243,8 @@ parser and normalizer do not change.
   HTML sanitization, transport error classes, and cache/read-state preservation.
 - Post tests cover the two/three-column decision, media scroll edges, and the
   private journal add/remove/grouping helpers.
-- The local proxy suite is still planned for v0.3.2 and will cover URL validation
-  and private-IP blocking.
+- The reader backend suite is planned for v0.4.0 and will cover backend URL
+  validation and token handling. It does not block private IPs; a user-hosted
+  FreshRSS or Miniflux may live on a LAN.
 - CI runs `bun run check` (type-check, tests, production build) on every push and
   pull request.

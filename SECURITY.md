@@ -16,7 +16,7 @@ private channel, without details, URLs, tokens, or reproduction steps.
 Include:
 
 - Affected version/commit and browser.
-- The affected surface: UI, feed parsing, dialog rendering, local proxy, build.
+- The affected surface: UI, feed parsing, dialog rendering, reader backend, build.
 - Reproduction steps and impact.
 - Whether a token or private feed URL is involved (never paste the secret).
 
@@ -30,11 +30,13 @@ Inter-Knot Board is a static client. The realistic threats are:
    iframes, event attributes, and unsafe URL schemes are removed. Links open
    with `noopener noreferrer nofollow`, and remote images use a no-referrer
    policy.
-2. **A malicious or compromised local proxy.** The proxy sees feed URLs and
-   content. It must bind to loopback, require a token, enforce an origin
-   allowlist, and block SSRF targets. It is not a hosted service.
-3. **Token leakage.** Reader API passwords/tokens are stored in
-   `sessionStorage` by default, never in URLs, logs, or the static bundle.
+2. **A malicious or compromised reader backend.** FreshRSS or Miniflux is
+   user-configured and sees feed URLs and content. Treat it as a trusted
+   endpoint; the app talks only to that configured endpoint and never through a
+   public proxy.
+3. **Token leakage.** When reader adapters land, their API passwords/tokens
+   will be stored in `sessionStorage` by default, never in URLs, logs, or the
+   static bundle.
    Persisting a token is an explicit opt-in with a warning.
 4. **Dependency compromise.** The build is static, but the bundled JavaScript
    is still code. The lockfile is committed; CI runs `bun audit`, CodeQL and the
@@ -60,10 +62,9 @@ and protecting a user from a compromised browser or extension.
 - The production CSP is injected at build time (see `vite.config.ts`).
   `connect-src 'self' https:` is intentional: arbitrary HTTPS feeds are the
   feature. Sanitization, not the CSP, protects article HTML.
-- The local proxy, when added, must implement the checklist in
-  [docs/FEEDS.md](docs/FEEDS.md): loopback bind, SSRF guard on every redirect,
-  size/time limits, content-type allowlist, origin allowlist, optional bearer
-  token, rate limit, and no full-URL logging.
+- Reader backends are user-configured and opt-in. The app sends only the
+  backend URL and token; it does not route feed requests through a public
+  service. Backend URL validation and token handling land with the adapters.
 - `.env`, `reference/`, and personal OPML exports are ignored by git.
 
 ## Known limitations
@@ -77,7 +78,8 @@ and protecting a user from a compromised browser or extension.
 - Sanitization reduces XSS risk; it does not make arbitrary feed HTML trusted.
 - The app runs with the privileges of the page. A malicious browser extension
   is outside the threat model.
-- The local proxy is an example, not a hardened internet-facing service.
+- Reader backends are external services and sit outside the app's security
+  boundary.
 - The UI SDK is pinned beta software; review its releases before upgrading.
 
 ## Dependency policy

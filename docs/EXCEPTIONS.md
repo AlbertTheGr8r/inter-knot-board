@@ -60,8 +60,8 @@ condition is met.
 - **Fallback:** declared artwork, site favicon, stored icon, then initials.
 - **Tests:** `src/lib/feed/icon.test.ts`, `tests/release.spec.ts`.
 - **Review trigger:** YouTube changes or removes the `gstatic` asset.
-- **Removal:** when the feed exposes a channel avatar, or the desktop bridge can
-  read the channel page.
+- **Removal:** when the feed exposes a channel avatar, or a reader backend
+  supplies a feed icon.
 
 ### Feed-icon quality gate and favicon fallback
 
@@ -119,7 +119,7 @@ condition is met.
   photos.
 - **Review trigger:** a supported browser cannot decode WebP, or the size caps
   change.
-- **Removal:** when the desktop bridge can normalize images server-side.
+- **Removal:** if a reader backend takes over avatar storage and normalization.
 
 ### Default `PX` profile mark
 

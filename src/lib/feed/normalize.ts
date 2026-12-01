@@ -48,10 +48,13 @@ function clampAspect(value: number | undefined): number | undefined {
   return Math.max(0.9, Math.min(1.9, value));
 }
 
-function authorName(value: string | undefined, fallback: string): string {
+function authorName(
+  value: string | undefined,
+  fallback: string,
+): { name: string; fallback: boolean } {
   const name = value?.replace(/\s+/g, " ").trim();
-  if (!name || name.includes("@")) return fallback;
-  return name;
+  if (!name || name.includes("@")) return { name: fallback, fallback: true };
+  return { name, fallback: false };
 }
 
 function normalizeItem(
@@ -99,8 +102,9 @@ function normalizeItem(
     feedId: feed.id,
     feedTitle,
     feedColor: feed.color,
-    author,
-    authorColor: authorColorForName(author),
+    author: author.name,
+    authorColor: authorColorForName(author.name),
+    authorIsFallback: author.fallback,
     authorAvatar: item.authorAvatar,
     title,
     excerpt,
