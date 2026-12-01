@@ -134,9 +134,9 @@ Feed icons load directly from the feed's origin, like post images, with
 `referrerpolicy="no-referrer"`. A reader can override any source with an
 uploaded image (center-cropped to 128px WebP) or an image URL. A CORS-enabled
 link is fetched and decoded once and compressed locally. A host that blocks
-CORS, fails the fetch, or serves an image that cannot be re-encoded (SVG,
-oversized, or undecodable) is validated with one image probe and keeps its URL
-when it renders. HTTP links are
+CORS, fails the fetch, or serves an image that cannot be re-encoded (SVG or
+undecodable) is validated with one image probe and keeps its URL when it
+renders. A response over 8 MB is rejected instead of probed. HTTP links are
 rejected on HTTPS pages.
 A custom avatar is reported saved only after IndexedDB accepts the feed record,
 and pending work is discarded when its editor closes or switches. The local

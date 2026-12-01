@@ -110,9 +110,10 @@ condition is met.
   `src/lib/avatar-image.ts`.
 - **Fallback:** a failed upload or write restores the previous avatar. A
   CORS-enabled link is fetched and decoded once; a blocked host, failed fetch,
-  unsupported type, oversized response, or decode failure falls back to one
-  image probe and keeps the URL when it renders. HTTP links are rejected on
-  HTTPS pages. With no avatar, the initials remain.
+  unsupported type, or decode failure falls back to one image probe and keeps
+  the URL when it renders. A response over 8 MB is rejected outright, without
+  a probe. HTTP links are rejected on HTTPS pages. With no avatar, the initials
+  remain.
 - **Tests:** `src/lib/avatar-image.test.ts` for URL policy;
   `tests/release.spec.ts` for uploads, compression, SVG fallback, and profile
   photos.
