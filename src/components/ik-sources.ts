@@ -383,13 +383,13 @@ export class IkSources extends IkElement {
               >${feedHost(feed.siteUrl ?? feed.url)}</span
             >
             <span class="ik-source-card__meta">
-              ${summary?.total ?? 0}
+              <b>${summary?.total ?? 0}</b>
               ${(summary?.total ?? 0) === 1 ? "post" : "posts"}
               ${
                 error
                   ? nothing
                   : summary && summary.unread > 0
-                    ? html` · ${summary.unread} unread`
+                    ? html` · <b>${summary.unread}</b> unread`
                     : html` · caught up`
               }
               · ${updated}

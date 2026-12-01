@@ -201,12 +201,19 @@ ik-card:has(.ik-card__open:focus-visible) {
 .ik-card__star {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid var(--ik-muted);
   border-radius: 50%;
-  background: rgba(8, 8, 9, 0.88);
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  box-shadow:
+    inset 0 1px 0 #4b4b4b,
+    inset 0 0 0 4px #313130,
+    0 8px 22px rgba(0, 0, 0, 0.5);
   color: #fff;
   opacity: 0;
   visibility: hidden;
@@ -215,7 +222,6 @@ ik-card:has(.ik-card__open:focus-visible) {
   transition:
     color 0.15s ease,
     border-color 0.15s ease,
-    background 0.15s ease,
     opacity 0.15s ease;
 }
 
@@ -227,14 +233,15 @@ ik-card:has(.ik-card__open:focus-visible) {
   pointer-events: auto;
 }
 
-.ik-card__star:hover {
+.ik-card__star:hover,
+.ik-card__star:focus-visible {
   border-color: var(--ik-accent);
   color: var(--ik-accent);
 }
 
 .ik-card__star:focus-visible {
   outline: 2px solid var(--ik-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .ik-card__star svg {
@@ -243,14 +250,12 @@ ik-card:has(.ik-card__open:focus-visible) {
 }
 
 .ik-card__star[data-saved="true"] {
-  border-color: var(--ik-accent);
+  border-color: var(--ik-muted);
+  color: var(--ik-accent);
 }
 
-.ik-card__star[data-saved="true"] svg path {
-  fill: var(--ik-accent);
-  stroke: #000;
-  stroke-width: 1.6;
-  paint-order: stroke;
+.ik-card__star[data-saved="true"]:hover {
+  border-color: var(--ik-accent);
 }
 
 .ik-card__journal {
@@ -259,7 +264,9 @@ ik-card:has(.ik-card__open:focus-visible) {
   justify-content: center;
   width: 30px;
   height: 30px;
+  max-width: 30px;
   padding: 0;
+  overflow: hidden;
   border: 1px solid transparent;
   border-radius: 50%;
   background:
@@ -272,14 +279,13 @@ ik-card:has(.ik-card__open:focus-visible) {
       )
       border-box;
   color: #fff;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
+  font-family: "Archivo Black", "Arial Black", sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
-  max-width: 30px;
-  overflow: hidden;
   transition:
     max-width 0.16s ease,
     padding 0.16s ease,
@@ -288,20 +294,21 @@ ik-card:has(.ik-card__open:focus-visible) {
 
 .ik-card__journal svg {
   flex: 0 0 auto;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
 }
 
 .ik-card__journal span {
   display: none;
-  margin-left: 6px;
-  -webkit-text-stroke: 0.7px var(--ik-journal-text-stroke);
+  margin-right: 8px;
+  -webkit-text-stroke: 1px var(--ik-journal-text-stroke);
 }
 
 .ik-card__journal:hover {
   width: auto;
   max-width: 200px;
-  padding: 0 10px 0 8px;
+  padding: 0 5px 0 12px;
+  justify-content: flex-end;
   border-radius: 999px;
 }
 
@@ -386,6 +393,7 @@ ik-card:has(.ik-card__open:focus-visible) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+  box-shadow: var(--ik-control-shadow);
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
@@ -637,12 +645,26 @@ ik-app.is-syncing .ik-board {
 }
 
 .ik-filter__source-count {
+  display: inline-flex;
   flex: 0 0 auto;
-  color: inherit;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid rgba(241, 216, 10, 0.45);
+  border-radius: 999px;
+  background: rgba(241, 216, 10, 0.1);
+  color: var(--ik-accent);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
-  opacity: 0.65;
+}
+
+.ik-filter__menu button[aria-selected="true"] .ik-filter__source-count {
+  border-color: var(--ik-accent-ink);
+  background: transparent;
+  color: var(--ik-accent-ink);
 }
 
 .ik-filter__check {
@@ -700,6 +722,7 @@ ik-app.is-syncing .ik-board {
   font-weight: 800;
   letter-spacing: 0.04em;
   cursor: pointer;
+  box-shadow: var(--ik-control-shadow);
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,

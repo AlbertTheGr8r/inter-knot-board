@@ -488,11 +488,6 @@ export class IkPostDialog extends IkElement {
                 .replace(/[^a-z0-9]+/g, "-")
                 .replace(/^-|-$/g, "")}</span
             >
-            ${
-              article.picked
-                ? html`<span class="ik-chip ik-chip--blue">starred</span>`
-                : nothing
-            }
           </div>
 
           <div class="ik-post__content-actions">

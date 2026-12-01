@@ -3,7 +3,7 @@ import type { Article } from "../data/types";
 import { relativeTime } from "../lib/format";
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
-import { badgeClockIcon, bookIcon, starIcon } from "../ui/icons";
+import { clockIcon, journalIcon, starIcon } from "../ui/icons";
 import "./ik-poster";
 
 export class IkCard extends IkElement {
@@ -77,7 +77,7 @@ export class IkCard extends IkElement {
               : html`<ik-poster .article=${article}></ik-poster>`
           }
           <span class="ik-card__time">
-            ${badgeClockIcon}
+            ${clockIcon}
             <span>${relativeTime(article.publishedAt)}</span>
           </span>
           <div class="ik-card__stack">
@@ -103,7 +103,7 @@ export class IkCard extends IkElement {
                       role="img"
                       aria-label="Has journal entries"
                     >
-                      ${bookIcon}<span>Journal</span>
+                      <span>Journal</span>${journalIcon}
                     </span>
                   `
                 : nothing

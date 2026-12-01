@@ -68,6 +68,7 @@
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: var(--ik-control-shadow);
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,
@@ -447,23 +448,17 @@
   transition: filter 0.15s ease;
 }
 
-.ik-source-card__avatar:hover .ik-avatar,
-.ik-source-card__avatar:focus-visible .ik-avatar,
-.ik-source-card__avatar[aria-expanded="true"] .ik-avatar {
-  filter: brightness(0.5);
-}
-
 .ik-source-card__avatar-pencil {
   position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--ik-line-strong);
+  width: 100%;
+  height: 100%;
+  border: 0;
   border-radius: 50%;
-  background: #0b0b0c;
-  color: #fff;
-  box-shadow: 0 0 0 2px #000;
+  background: rgba(0, 0, 0, 0.62);
+  color: var(--ik-accent);
   opacity: 0;
   transition: opacity 0.15s ease;
   pointer-events: none;
@@ -476,8 +471,8 @@
 }
 
 .ik-source-card__avatar-pencil svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 .ik-source-card__main {
@@ -514,10 +509,22 @@
 }
 
 .ik-source-card__title-row {
+  position: relative;
+  z-index: 2;
   display: flex;
   gap: 6px;
   align-items: center;
   min-width: 0;
+  pointer-events: none;
+}
+
+.ik-source-card__title-row strong {
+  pointer-events: auto;
+}
+
+.ik-source-card__title-row:hover strong,
+.ik-source-card__title-row:hover .ik-source-card__name-edit {
+  color: var(--ik-accent);
 }
 
 .ik-source-card__title-row strong {
@@ -545,11 +552,15 @@
 }
 
 .ik-source-card__meta {
-  color: var(--ik-cyan);
+  color: var(--ik-muted);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.ik-source-card__meta b {
+  color: var(--ik-text-soft);
 }
 
 .ik-source-card__error {
@@ -591,10 +602,13 @@
 
 .ik-source-card:hover .ik-source-card__name-edit,
 .ik-source-card:focus-within .ik-source-card__name-edit {
-  color: var(--ik-accent);
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+}
+
+.ik-source-card__name-edit:hover {
+  color: var(--ik-accent);
 }
 
 .ik-source-card__name-edit:focus-visible {
@@ -624,16 +638,19 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--ik-line-strong);
+  border: 2px solid var(--ik-muted);
   border-radius: 50%;
-  background: rgba(18, 18, 20, 0.72);
-  color: var(--ik-text-soft);
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  box-shadow: var(--ik-control-shadow);
+  color: #fff;
   font: inherit;
   cursor: pointer;
   transition:
     color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color 0.15s ease;
 }
 
 .ik-source-card__action svg {
@@ -659,9 +676,9 @@
 .ik-source-card__action--remove {
   border-color: var(--ik-danger-border);
   background: var(--ik-danger-fill);
+  background-image: none;
   color: var(--ik-danger-content);
-  font-size: 18px;
-  line-height: 1;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
 
 .ik-source-card__action--remove:hover:not(:disabled) {

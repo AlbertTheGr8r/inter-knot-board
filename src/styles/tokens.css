@@ -23,7 +23,10 @@
 
   --ik-button-fill: #1a1b1b;
   --ik-button-fill-hover: #202020;
-  --ik-button-border: #6b6b6b;
+  --ik-button-border: var(--ik-muted);
+  --ik-control-shadow:
+    inset 0 1px 0 #4b4b4b, inset 0 0 0 4px #313130,
+    0 8px 22px rgba(0, 0, 0, 0.5);
   --ik-button-content: #fff;
   --ik-danger-fill: #0b0b0b;
   --ik-danger-border: var(--ik-red-bright);
