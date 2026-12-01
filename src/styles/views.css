@@ -813,6 +813,15 @@
     min-width: 44px;
     min-height: 44px;
   }
+
+  .ik-source-title__button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ik-source-title__input {
+    min-height: 44px;
+  }
 }
 
 .ik-source-avatar__hint {
