@@ -1266,6 +1266,22 @@ describe("feed avatar persistence", () => {
     expect(last.find((item) => item.id === "f1")?.avatarRevision).toBe(1);
   });
 
+  it("does not announce an avatar the editor discarded", async () => {
+    const app = makeApp();
+    app.feeds = [feed()];
+
+    await app.setFeedAvatar({
+      id: "f1",
+      avatar: "data:image/webp;base64,discarded",
+      opId: 1,
+      settle: () => false,
+    });
+    await (app as unknown as { announceQueue: Promise<void> }).announceQueue;
+
+    const liveStatus = (app as unknown as { liveStatus: string }).liveStatus;
+    expect(liveStatus).not.toContain("Source avatar updated.");
+  });
+
   it("restores the avatar when a failed reset loses the icon race", async () => {
     const app = makeApp();
     const committed = "data:image/webp;base64,committed";

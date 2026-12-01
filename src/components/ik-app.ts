@@ -1881,8 +1881,10 @@ export class IkApp extends IkElement {
             }
           : undefined,
       );
-      const handled = detail.settle?.({ ok: true }) ?? false;
-      if (!handled && isLatest() && isCurrent()) {
+      // A settle callback owns the outcome announcement. Returning false means
+      // the editor discarded this operation; do not report it as saved.
+      const settled = detail.settle?.({ ok: true });
+      if (settled === undefined && isLatest() && isCurrent()) {
         this.announce(
           "status",
           detail.avatar ? "Source avatar updated." : "Source avatar reset.",
@@ -1894,8 +1896,8 @@ export class IkApp extends IkElement {
         error instanceof Error
           ? error.message
           : "The avatar could not be saved.";
-      const handled = detail.settle?.({ ok: false, error: message }) ?? false;
-      if (!handled && isLatest() && isCurrent()) {
+      const settled = detail.settle?.({ ok: false, error: message });
+      if (settled === undefined && isLatest() && isCurrent()) {
         this.announce("alert", message);
       }
     } finally {
