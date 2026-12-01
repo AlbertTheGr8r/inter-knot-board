@@ -689,12 +689,19 @@ export class IkSources extends IkElement {
     this.titleError = "";
     this.titleBusy = false;
     if (!id) return;
-    void this.updateComplete.then(() => {
-      this.querySelector<HTMLButtonElement>(
-        `[data-rename-feed="${id}"]`,
-      )?.focus();
-    });
+    this.restoreTitleFocus(`[data-rename-feed="${id}"]`);
   };
+
+  /** Only move focus when the reader has not deliberately moved elsewhere. */
+  private restoreTitleFocus(selector: string): void {
+    void this.updateComplete.then(() => {
+      const active = document.activeElement as HTMLElement | null;
+      const movedOutside =
+        active && active !== document.body && !this.contains(active);
+      if (movedOutside) return;
+      this.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    });
+  }
 
   private onTitleInput = (event: Event): void => {
     this.titleDraft = (event.target as HTMLInputElement).value;
@@ -747,11 +754,7 @@ export class IkSources extends IkElement {
     }
 
     this.titleError = result.error ?? "The source name could not be saved.";
-    void this.updateComplete.then(() => {
-      this.querySelector<HTMLInputElement>(
-        `#ik-title-input-${this.titleEditId}`,
-      )?.focus();
-    });
+    this.restoreTitleFocus(`#ik-title-input-${this.titleEditId}`);
     return true;
   }
 

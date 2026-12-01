@@ -325,6 +325,58 @@ describe("IkSources rename editor lifecycle", () => {
     sources.remove();
   });
 
+  it("does not let a cancelled rename settle into a later editor", async () => {
+    const sources = new IkSources();
+    sources.feeds = [
+      feed(),
+      {
+        ...feed(),
+        id: "f2",
+        title: "Second",
+        url: "https://example.com/2.xml",
+      },
+    ];
+    document.body.append(sources);
+    await sources.updateComplete;
+
+    const details: Array<Record<string, unknown>> = [];
+    sources.addEventListener("ik-rename-feed", (event) => {
+      details.push((event as CustomEvent<Record<string, unknown>>).detail);
+    });
+
+    sources
+      .querySelector<HTMLButtonElement>('[data-rename-feed="f1"]')
+      ?.click();
+    await sources.updateComplete;
+    const firstInput =
+      sources.querySelector<HTMLInputElement>("#ik-title-input-f1")!;
+    firstInput.value = "One";
+    firstInput.dispatchEvent(new Event("input", { bubbles: true }));
+    sources
+      .querySelector("form.ik-source-title")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await sources.updateComplete;
+
+    firstInput.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await sources.updateComplete;
+    sources
+      .querySelector<HTMLButtonElement>('[data-rename-feed="f2"]')
+      ?.click();
+    await sources.updateComplete;
+
+    const settled = (
+      details[0]!.settle as (result: { ok: boolean; error?: string }) => boolean
+    )({ ok: false, error: "disk" });
+    await sources.updateComplete;
+
+    expect(settled).toBe(false);
+    expect(sources.querySelector("#ik-title-input-f2")).not.toBeNull();
+    expect(sources.querySelector(".ik-source-title__error")).toBeNull();
+    sources.remove();
+  });
+
   it("cancels the editor with Escape", async () => {
     const sources = new IkSources();
     sources.feeds = [feed()];
