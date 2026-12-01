@@ -1,5 +1,4 @@
 /** Decode limits applied before an image is handed to the browser decoder. */
-export const IMAGE_HEADER_BYTES = 256 * 1024;
 export const MAX_IMAGE_DIMENSION = 8192;
 export const MAX_IMAGE_PIXELS = 20_000_000;
 

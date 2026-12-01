@@ -54,7 +54,30 @@ describe("avatar decode limits", () => {
     const file = {
       type: "image/png",
       size: 100,
-      slice: () => ({ arrayBuffer: async () => header.buffer }),
+      arrayBuffer: async () => header.buffer,
+    } as unknown as File;
+
+    await expect(resizeAvatarFile(file)).rejects.toThrow(
+      "too large to process",
+    );
+  });
+
+  it("rejects a JPEG whose size sits behind two large EXIF blocks", async () => {
+    const bytes = new Uint8Array(131100);
+    bytes.set([0xff, 0xd8], 0);
+    for (const at of [2, 65537]) {
+      bytes.set([0xff, 0xe1], at);
+      bytes.set([0xff, 0xfd], at + 2); // segment length 65533
+    }
+    const sof = 131072;
+    bytes.set([0xff, 0xc0], sof);
+    bytes.set([0, 17], sof + 2);
+    bytes.set([78, 32], sof + 5); // height 20000
+    bytes.set([78, 32], sof + 7); // width 20000
+    const file = {
+      type: "image/jpeg",
+      size: bytes.length,
+      arrayBuffer: async () => bytes.buffer,
     } as unknown as File;
 
     await expect(resizeAvatarFile(file)).rejects.toThrow(
