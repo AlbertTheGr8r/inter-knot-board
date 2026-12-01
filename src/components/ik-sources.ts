@@ -586,6 +586,10 @@ export class IkSources extends IkElement {
 
   private onAvatarUrlInput = (event: Event): void => {
     this.avatarUrl = (event.target as HTMLInputElement).value;
+    // Editing the field invalidates an in-flight fetch so its result cannot
+    // land against a URL the reader has already replaced.
+    this.avatarOp += 1;
+    this.avatarBusy = false;
     this.avatarError = "";
     this.avatarStatus = "";
   };

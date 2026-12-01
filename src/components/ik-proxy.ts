@@ -633,6 +633,10 @@ export class IkProxy extends IkElement {
 
   private onPhotoUrlInput = (event: Event): void => {
     this.photoUrl = (event.target as HTMLInputElement).value;
+    // A changed URL invalidates the in-flight fetch; its result must not be
+    // reported as saved for a field the reader has since edited.
+    this.photoOp += 1;
+    this.photoBusy = false;
     this.photoError = "";
     this.photoStatus = "";
   };
