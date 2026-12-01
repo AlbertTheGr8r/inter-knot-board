@@ -132,6 +132,11 @@ function withCustomTitle(feed: Feed, customTitle: string | undefined): Feed {
   return next;
 }
 
+/** Legacy cached articles lack the provenance flag; fall back to name matching. */
+function hasFallbackAuthor(article: Article, names: Set<string>): boolean {
+  return article.authorIsFallback ?? names.has(article.author);
+}
+
 export class IkApp extends IkElement {
   static properties = {
     feeds: { state: true },
@@ -207,6 +212,7 @@ export class IkApp extends IkElement {
   private timerId = 0;
   private iconJobs = new Map<string, Promise<string | undefined>>();
   private avatarOps = new Map<string, number>();
+  private renameOps = new Map<string, number>();
   private committedIcons = new Map<string, string | undefined>();
   private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
@@ -1543,6 +1549,7 @@ export class IkApp extends IkElement {
       this.pendingAvatarFeeds.delete(id);
       this.committedIcons.delete(id);
       this.avatarOps.delete(id);
+      this.renameOps.delete(id);
     }
     this.feeds = this.feeds.filter((feed) => !failedIds.has(feed.id));
     for (const id of failedIds) delete this.cache[id];
@@ -1627,7 +1634,7 @@ export class IkApp extends IkElement {
         articles,
         this.retainedIds(),
       ).map((article) => {
-        const isFallbackAuthor = fallbackNames.has(article.author);
+        const isFallbackAuthor = hasFallbackAuthor(article, fallbackNames);
         if (article.feedTitle === displayTitle) {
           if (!isFallbackAuthor) return article;
           if (
@@ -1641,7 +1648,11 @@ export class IkApp extends IkElement {
           ...article,
           feedTitle: displayTitle,
           ...(isFallbackAuthor
-            ? { author: displayTitle, authorColor: fallbackColor }
+            ? {
+                author: displayTitle,
+                authorColor: fallbackColor,
+                authorIsFallback: true,
+              }
             : {}),
         };
       });
@@ -1901,8 +1912,11 @@ export class IkApp extends IkElement {
     }
 
     const instance = this.feedInstances.get(feed.id) ?? 0;
+    const opId = (this.renameOps.get(feed.id) ?? 0) + 1;
+    this.renameOps.set(feed.id, opId);
     const isCurrent = (): boolean =>
       (this.feedInstances.get(feed.id) ?? 0) === instance;
+    const isLatest = (): boolean => (this.renameOps.get(feed.id) ?? 0) === opId;
     const previousTitle = feed.customTitle;
     const previousDisplay = feedDisplayTitle(feed);
     const nextFeed = withCustomTitle(feed, customTitle);
@@ -1914,7 +1928,7 @@ export class IkApp extends IkElement {
 
     try {
       await this.persistState();
-      if (!isCurrent()) {
+      if (!isCurrent() || !isLatest()) {
         detail.settle?.({ ok: false, error: "That source changed." });
         return;
       }
@@ -1924,16 +1938,17 @@ export class IkApp extends IkElement {
         customTitle ? "Source renamed." : "Source name reset.",
       );
     } catch (error) {
-      if (!isCurrent()) {
+      if (!isCurrent() || !isLatest()) {
         detail.settle?.({ ok: false, error: "That source changed." });
         return;
       }
       this.feeds = this.feeds.map((item) =>
         item.id === feed.id ? withCustomTitle(item, previousTitle) : item,
       );
+      const renamedAuthors = new Set([displayTitle]);
       const revert = (article: Article): Article => {
         if (article.feedId !== feed.id) return article;
-        const isFallbackAuthor = article.author === displayTitle;
+        const isFallbackAuthor = hasFallbackAuthor(article, renamedAuthors);
         if (article.feedTitle !== displayTitle && !isFallbackAuthor) {
           return article;
         }
@@ -1944,6 +1959,7 @@ export class IkApp extends IkElement {
             ? {
                 author: previousDisplay,
                 authorColor: authorColorForName(previousDisplay),
+                authorIsFallback: true,
               }
             : {}),
         };
@@ -1953,6 +1969,9 @@ export class IkApp extends IkElement {
         this.cache = { ...this.cache, [feed.id]: cached.map(revert) };
       }
       this.articles = this.articles.map(revert);
+      // Rollback must reach IndexedDB too: persistState writes feeds and cache
+      // independently, so one half may already hold the rejected name.
+      void this.persistState();
       const message =
         error instanceof Error
           ? error.message
@@ -1966,15 +1985,20 @@ export class IkApp extends IkElement {
     previousTitle: string,
     title: string,
   ): void {
+    const previousNames = new Set([previousTitle]);
     const update = (article: Article): Article => {
       if (article.feedId !== feedId) return article;
-      const isFallbackAuthor = article.author === previousTitle;
+      const isFallbackAuthor = hasFallbackAuthor(article, previousNames);
       if (article.feedTitle === title && !isFallbackAuthor) return article;
       return {
         ...article,
         feedTitle: title,
         ...(isFallbackAuthor
-          ? { author: title, authorColor: authorColorForName(title) }
+          ? {
+              author: title,
+              authorColor: authorColorForName(title),
+              authorIsFallback: true,
+            }
           : {}),
       };
     };
@@ -2117,6 +2141,7 @@ export class IkApp extends IkElement {
     this.feeds = this.feeds.filter((feed) => feed.id !== id);
     delete this.cache[id];
     this.avatarOps.delete(id);
+    this.renameOps.delete(id);
     this.pendingAvatarFeeds.delete(id);
     this.committedIcons.delete(id);
     this.registerFeedInstance(id);

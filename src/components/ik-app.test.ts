@@ -1685,6 +1685,64 @@ describe("feed display names", () => {
     expect(results).toEqual([{ ok: false, error: "disk" }]);
   });
 
+  it("persists the reverted labels after a partial rename failure", async () => {
+    const app = makeApp();
+    app.feeds = [source()];
+    withCachedArticle(app);
+    vi.mocked(saveFeeds).mockRejectedValueOnce(new Error("disk"));
+
+    await rename(app, "My source");
+    await app.persistChain;
+
+    const lastCache = vi.mocked(saveArticleCache).mock.calls.at(-1)?.[0];
+    expect(lastCache?.f1?.[0]?.feedTitle).toBe("Example");
+    expect(lastCache?.f1?.[0]?.author).toBe("Example");
+    expect(app.feeds[0]?.customTitle).toBeUndefined();
+  });
+
+  it("does not let a stale rename failure roll back a newer name", async () => {
+    const app = makeApp();
+    app.feeds = [source()];
+    let rejectFirst: ((error: Error) => void) | undefined;
+    vi.mocked(saveFeeds).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectFirst = reject;
+        }),
+    );
+
+    const first = rename(app, "First");
+    await vi.waitFor(() => expect(rejectFirst).toBeDefined());
+    const second = rename(app, "Second");
+    rejectFirst?.(new Error("disk"));
+    await first;
+    await second;
+    await app.persistChain;
+
+    expect(app.feeds[0]?.customTitle).toBe("Second");
+  });
+
+  it("keeps an explicit author that matches the old feed name", async () => {
+    const app = makeApp();
+    app.feeds = [{ ...source(), customTitle: "My source" }];
+    app.cache = {
+      f1: [
+        article("a", "2025-01-01", {
+          feedId: "f1",
+          feedTitle: "My source",
+          author: "My source",
+          authorIsFallback: false,
+        }),
+      ],
+    };
+    app.articles = applyReadingState(flattenCache(app.cache), app.reading);
+
+    await rename(app, "New name");
+
+    expect(app.cache.f1?.[0]?.feedTitle).toBe("New name");
+    expect(app.cache.f1?.[0]?.author).toBe("My source");
+  });
+
   it("keeps the custom name across refresh and labels new posts with it", async () => {
     const app = makeApp();
     app.feeds = [

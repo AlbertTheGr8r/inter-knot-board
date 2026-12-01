@@ -31,6 +31,8 @@ export interface Article {
   feedColor: string;
   author: string;
   authorColor: string;
+  /** True when the author was derived from the feed title, not declared. */
+  authorIsFallback?: boolean;
   /** Explicit per-author avatar when the feed declares one (JSON Feed). */
   authorAvatar?: string;
   title: string;
