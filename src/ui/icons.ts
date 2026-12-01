@@ -90,6 +90,12 @@ export const starIcon = svg`
   </svg>
 `;
 
+export const starOutlineIcon = svg`
+  <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+    <path d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"></path>
+  </svg>
+`;
+
 export const closeIcon = svg`
   <svg viewBox="0 0 24 24" aria-hidden="true" class="ik-icon" fill="none" stroke="currentColor" stroke-linecap="round">
     <path d="M6 6l12 12M18 6 6 18"></path>

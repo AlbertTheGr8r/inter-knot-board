@@ -170,17 +170,14 @@ ui-dialog-close {
 .ik-post__save {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  width: 42px;
   height: 42px;
-  padding: 0 15px;
+  padding: 0;
   border: 1px solid #313131;
-  border-radius: 9px;
+  border-radius: 50%;
   background: #161617;
   color: #b3b2b3;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -189,8 +186,13 @@ ui-dialog-close {
 }
 
 .ik-post__save svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
+}
+
+.ik-post__save:focus-visible {
+  outline: 2px solid var(--ik-accent);
+  outline-offset: 2px;
 }
 
 .ik-post__save:hover {
@@ -1548,6 +1550,11 @@ ui-dialog-close {
 }
 
 @media (pointer: coarse) {
+  .ik-post__save {
+    width: 44px;
+    height: 44px;
+  }
+
   .ik-post__scroll-arrow {
     width: 44px;
     height: 44px;

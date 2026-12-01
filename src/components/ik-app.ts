@@ -1,6 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { Article, Feed, JournalEntry } from "../data/types";
-import { filterArticles, type Scope } from "../lib/article-filter";
+import {
+  filterArticles,
+  matchesSavedFilter,
+  type SavedFilter,
+  type Scope,
+} from "../lib/article-filter";
 import {
   FeedError,
   errorCode,
@@ -89,6 +94,11 @@ interface ScopeOption {
   label: string;
 }
 
+interface SavedFilterOption {
+  value: SavedFilter;
+  label: string;
+}
+
 interface FeedSeed {
   title: string;
   xmlUrl: string;
@@ -100,7 +110,12 @@ const SCOPE_OPTIONS: ScopeOption[] = [
   { value: "all", label: "All" },
   { value: "unread", label: "Unread" },
   { value: "read", label: "Read" },
-  { value: "journal", label: "Journal" },
+];
+
+const SAVED_FILTER_OPTIONS: SavedFilterOption[] = [
+  { value: "all", label: "All" },
+  { value: "starred", label: "Starred" },
+  { value: "journal", label: "Journals" },
 ];
 
 type WriteKind = "reading" | "state" | "journal";
@@ -181,6 +196,7 @@ export class IkApp extends IkElement {
     writeError: { state: true },
     section: { state: true },
     scope: { state: true },
+    savedFilter: { state: true },
     sourceFilter: { state: true },
     openedAt: { state: true },
     mindful: { state: true },
@@ -208,6 +224,7 @@ export class IkApp extends IkElement {
   private statePartsFailed = new Set<"feeds" | "cache">();
   section: Section = "board";
   scope: Scope = "all";
+  savedFilter: SavedFilter = "all";
   sourceFilter: string | null = null;
   openedAt = new Map<string, number>();
   mindful: MindfulState = loadMindfulState();
@@ -458,28 +475,6 @@ export class IkApp extends IkElement {
     }
 
     if (this.pagedVisible.length === 0) {
-      if (this.scope === "journal" && this.journalEntries.length === 0) {
-        return html`
-          <div class="ik-board ik-board--empty">
-            <div class="ik-empty">
-              <span class="ik-empty__mark">[ JOURNAL ]</span>
-              <h2>No field notes yet</h2>
-              <p>
-                Open a post and choose <strong>Write to Journal</strong>. Your
-                private field log stays on this device.
-              </p>
-              <button
-                class="ik-empty__button"
-                type="button"
-                @click=${this.clearFilters}
-              >
-                Back to the board
-              </button>
-            </div>
-          </div>
-        `;
-      }
-
       return html`
         <div class="ik-board ik-board--empty">
           <div class="ik-empty">
@@ -504,6 +499,7 @@ export class IkApp extends IkElement {
       <ik-board
         .articles=${this.pagedVisible}
         .feedAvatars=${this.feedAvatars}
+        .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
@@ -514,13 +510,46 @@ export class IkApp extends IkElement {
   private renderSavedPanel(): TemplateResult {
     if (this.loading) return html``;
 
-    if (this.savedArticles.length === 0) {
+    const articles = this.savedCollection;
+    if (articles.length === 0) {
+      const copy =
+        this.savedFilter === "journal"
+          ? {
+              mark: "[ JOURNAL ]",
+              title: "No field notes yet",
+              body: "Open a post and choose Write to Journal. Your private field log stays on this device.",
+            }
+          : this.savedFilter === "starred"
+            ? {
+                mark: "[ STARRED ]",
+                title: "No starred posts yet",
+                body: "Use the star control in the reader and the post will wait here.",
+              }
+            : {
+                mark: "[ SAVED ]",
+                title: "Nothing saved or journaled yet",
+                body: "Star a post or write a private note and it will wait here.",
+              };
+
       return html`
         <div class="ik-board ik-board--empty">
           <div class="ik-empty">
-            <span class="ik-empty__mark">[ EMPTY ]</span>
-            <h2>Nothing saved yet</h2>
-            <p>Save a post from the reader and it will wait here.</p>
+            <span class="ik-empty__mark">${copy.mark}</span>
+            <h2>${copy.title}</h2>
+            <p>${copy.body}</p>
+            ${
+              this.savedFilter === "all"
+                ? nothing
+                : html`
+                    <button
+                      class="ik-empty__button"
+                      type="button"
+                      @click=${() => this.setSavedFilter("all")}
+                    >
+                      Show all saved
+                    </button>
+                  `
+            }
           </div>
         </div>
       `;
@@ -528,9 +557,10 @@ export class IkApp extends IkElement {
 
     return html`
       <ik-board
-        .articles=${this.savedArticles}
+        .articles=${articles}
         .feedAvatars=${this.feedAvatars}
-        .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
+        .journaledIds=${this.journalIds}
+        .readOnScroll=${this.readOnScroll}
         @ik-mark-read=${this.onMarkRead}
       ></ik-board>
     `;
@@ -567,8 +597,13 @@ export class IkApp extends IkElement {
   }
 
   private renderFilter(): TemplateResult {
-    const options = SCOPE_OPTIONS;
-    const sources = this.filterSources;
+    return this.section === "saved"
+      ? this.renderSavedFilter()
+      : this.renderBoardFilter();
+  }
+
+  private renderBoardFilter(): TemplateResult {
+    const sources = this.sourceSummaries;
 
     return html`
       <details class="ik-filter">
@@ -579,7 +614,7 @@ export class IkApp extends IkElement {
 
         <div class="ik-filter__menu">
           <div class="ik-filter__scope" role="group" aria-label="Post scope">
-            ${options.map(
+            ${SCOPE_OPTIONS.map(
               (option) => html`
                 <button
                   type="button"
@@ -595,29 +630,6 @@ export class IkApp extends IkElement {
                 </button>
               `,
             )}
-
-            <div class="ik-filter__journal">
-              <button
-                class="ik-filter__info"
-                type="button"
-                aria-expanded=${this.journalInfoOpen ? "true" : "false"}
-                aria-controls="ik-journal-info"
-                @click=${this.toggleJournalInfo}
-              >
-                ${infoIcon}
-                <span>About Journal</span>
-              </button>
-              ${
-                this.journalInfoOpen
-                  ? html`
-                      <p class="ik-filter__journal-note" id="ik-journal-info">
-                        Private field log. Entries stay on this device and are
-                        never posted.
-                      </p>
-                    `
-                  : nothing
-              }
-            </div>
           </div>
 
           <div
@@ -658,6 +670,63 @@ export class IkApp extends IkElement {
                 </button>
               `,
             )}
+          </div>
+        </div>
+      </details>
+    `;
+  }
+
+  private renderSavedFilter(): TemplateResult {
+    return html`
+      <details class="ik-filter">
+        <summary class="ik-filter__button">
+          <span>${this.filterLabel}</span>
+          <i class="ik-filter__chev" aria-hidden="true"></i>
+        </summary>
+
+        <div class="ik-filter__menu">
+          <div class="ik-filter__scope" role="group" aria-label="Saved filter">
+            ${SAVED_FILTER_OPTIONS.map(
+              (option) => html`
+                <button
+                  type="button"
+                  aria-pressed=${
+                    option.value === this.savedFilter ? "true" : "false"
+                  }
+                  @click=${() => this.setSavedFilter(option.value)}
+                >
+                  <span>${option.label}</span>
+                  ${
+                    option.value === this.savedFilter
+                      ? html`<span class="ik-filter__check">✓</span>`
+                      : nothing
+                  }
+                </button>
+              `,
+            )}
+
+            <div class="ik-filter__journal">
+              <button
+                class="ik-filter__info"
+                type="button"
+                aria-expanded=${this.journalInfoOpen ? "true" : "false"}
+                aria-controls="ik-journal-info"
+                @click=${this.toggleJournalInfo}
+              >
+                ${infoIcon}
+                <span>About Journals</span>
+              </button>
+              ${
+                this.journalInfoOpen
+                  ? html`
+                      <p class="ik-filter__journal-note" id="ik-journal-info">
+                        Private field log. Entries stay on this device and are
+                        never posted.
+                      </p>
+                    `
+                  : nothing
+              }
+            </div>
           </div>
         </div>
       </details>
@@ -713,13 +782,6 @@ export class IkApp extends IkElement {
     );
   }
 
-  private get sectionArticles(): Article[] {
-    if (this.section === "saved") {
-      return this.articles.filter((article) => article.starred);
-    }
-    return this.articles;
-  }
-
   private get journalIds(): ReadonlySet<string> {
     return journalArticleIds(this.journalEntries);
   }
@@ -742,19 +804,10 @@ export class IkApp extends IkElement {
     return this.visible.length > (this.limit || this.pageSize);
   }
 
-  private get savedArticles(): Article[] {
-    return filterArticles(
-      this.articles.filter((article) => article.starred),
-      this.scope,
-      this.sourceFilter,
-      this.journalIds,
-      this.graceId,
+  private get savedCollection(): Article[] {
+    return this.articles.filter((article) =>
+      matchesSavedFilter(article, this.savedFilter, this.journalIds),
     );
-  }
-
-  private get filterSources(): SourceSummary[] {
-    if (this.section === "saved") return this.summarize(this.sectionArticles);
-    return this.sourceSummaries;
   }
 
   private get sourceSummaries(): SourceSummary[] {
@@ -795,6 +848,13 @@ export class IkApp extends IkElement {
   }
 
   private get filterLabel(): string {
+    if (this.section === "saved") {
+      return (
+        SAVED_FILTER_OPTIONS.find((option) => option.value === this.savedFilter)
+          ?.label ?? "All"
+      );
+    }
+
     if (this.sourceFilter) {
       const feed = this.feeds.find((item) => item.id === this.sourceFilter);
       return (
@@ -2231,6 +2291,11 @@ export class IkApp extends IkElement {
     this.resetPagination();
   }
 
+  private setSavedFilter(value: SavedFilter): void {
+    this.savedFilter = value;
+    this.closeFilter();
+  }
+
   private setSource(value: string | null): void {
     this.sourceFilter = value;
     this.closeFilter();
@@ -2414,7 +2479,15 @@ export class IkApp extends IkElement {
 
   private closeFilter(): void {
     const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
-    if (details) details.open = false;
+    if (!details) return;
+    const hadFocus = details.contains(document.activeElement);
+    details.open = false;
+    if (!hadFocus) return;
+    void this.updateComplete.then(() => {
+      this.querySelector<HTMLElement>(
+        ".ik-filter:not([open]) > .ik-filter__button",
+      )?.focus({ preventScroll: true });
+    });
   }
 
   private onDensity = (event: Event): void => {

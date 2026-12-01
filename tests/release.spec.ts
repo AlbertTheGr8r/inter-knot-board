@@ -3011,6 +3011,12 @@ test.describe("coarse pointer post panes", () => {
       .evaluate((element) => getComputedStyle(element).paddingRight);
     expect(padding).toBe("18px");
 
+    const star = await page.locator(".ik-post__save").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { width: style.width, height: style.height };
+    });
+    expect(star).toEqual({ width: "44px", height: "44px" });
+
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.evaluate(() => {
       const content = document.querySelector(".ik-post__content");
@@ -3033,4 +3039,309 @@ test.describe("coarse pointer post panes", () => {
       });
     expect(target).toEqual({ width: "44px", height: "44px" });
   });
+});
+
+test("#50 shows a journal-only post in Saved", async ({ page }) => {
+  await openBoard(page);
+  const journalId = await page
+    .locator("ik-card")
+    .nth(1)
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!journalId) throw new Error("the second card has no article id");
+
+  await cardById(page, journalId).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.fill("#ik-journal-entry", "A private note.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await closePost(page);
+
+  const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
+  await page.locator('ui-tabs-tab[value="saved"] button').click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${journalId}"]`),
+  ).toHaveCount(1);
+});
+
+test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
+  await openBoard(page);
+  const starredId = await articleIdOf(page);
+  const journalId = await page
+    .locator("ik-card")
+    .nth(1)
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!journalId) throw new Error("the second card has no article id");
+
+  await cardById(page, starredId).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Star post" }).click();
+  await closePost(page);
+
+  await cardById(page, journalId).locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await expect(page.locator(".ik-post__rail")).toContainText("Journal");
+  await page.fill("#ik-journal-entry", "A private note.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await page.getByRole("button", { name: "Star post" }).click();
+  await closePost(page);
+
+  const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
+  await page.locator('ui-tabs-tab[value="saved"] button').click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(2);
+  await expect(
+    savedPanel.locator(
+      `.ik-card[data-article-id="${starredId}"] .ik-card__flag.is-star`,
+    ),
+  ).toHaveText("Starred");
+  await expect(
+    savedPanel.locator(
+      `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-journal`,
+    ),
+  ).toHaveText("Journal");
+  await expect(
+    savedPanel.locator(
+      `.ik-card[data-article-id="${journalId}"] .ik-card__flag.is-star`,
+    ),
+  ).toHaveText("Starred");
+
+  await page.locator(".ik-filter__button").click();
+  await expect(page.locator(".ik-filter__sources")).toHaveCount(0);
+  await page.getByRole("button", { name: "Starred", exact: true }).click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(2);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${starredId}"]`),
+  ).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${journalId}"]`),
+  ).toHaveCount(1);
+
+  await page.locator(".ik-filter__button").click();
+  await page.getByRole("button", { name: "Journals", exact: true }).click();
+  await boardUpdate(page);
+  await expect(savedPanel.locator("ik-card")).toHaveCount(1);
+  await expect(
+    savedPanel.locator(`.ik-card[data-article-id="${journalId}"]`),
+  ).toHaveCount(1);
+});
+
+test("#51 moves through the board with arrows and one tab stop", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const first = page.locator("ik-card").first();
+  await expect(first.locator(".ik-card__open")).toHaveAttribute(
+    "tabindex",
+    "0",
+  );
+  await expect(first.locator(".ik-card__open")).toHaveAttribute(
+    "aria-haspopup",
+    "dialog",
+  );
+  await expect(
+    page.locator("ik-card").nth(1).locator(".ik-card__open"),
+  ).toHaveAttribute("tabindex", "-1");
+  await expect(page.locator('ik-card[role="listitem"]')).toHaveCount(8);
+  await expect(page.locator('.ik-card[role="button"]')).toHaveCount(0);
+
+  const firstId = await articleIdOf(page);
+  await first.locator(".ik-card__open").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => focusedCardId(page)).not.toBe(firstId);
+  const rightId = await focusedCardId(page);
+
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => focusedCardId(page)).not.toBe(rightId);
+  const downId = await focusedCardId(page);
+
+  await page.keyboard.press("Tab");
+  await expect.poll(() => focusedCardId(page)).toBeNull();
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => focusedCardId(page)).toBe(downId);
+
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => focusedCardId(page)).not.toBeNull();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => focusedCardId(page)).not.toBeNull();
+  const beforeHome = await page.evaluate(() => {
+    const card = document.activeElement?.closest("ik-card");
+    return card?.getBoundingClientRect().left ?? -1;
+  });
+  await page.keyboard.press("Home");
+  const afterHome = await page.evaluate(() => {
+    const card = document.activeElement?.closest("ik-card");
+    return card?.getBoundingClientRect().left ?? -1;
+  });
+  expect(afterHome).toBe(beforeHome);
+  await page.keyboard.press("End");
+  const afterEnd = await page.evaluate(() => {
+    const card = document.activeElement?.closest("ik-card");
+    return card?.getBoundingClientRect().left ?? -1;
+  });
+  expect(afterEnd).toBe(beforeHome);
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ik-post")).toBeVisible();
+});
+
+test("#55 names the star control stably and describes card badges", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.locator("ik-card").first().locator(".ik-card__open").click();
+  const star = page.getByRole("button", { name: "Star post" });
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await expect(star).toHaveAttribute("title", "Unstar post");
+  await page.locator(".ik-post__close").click();
+  await boardUpdate(page);
+  await expect(
+    page.locator('ik-card .ik-card__open[aria-label*="Starred"]'),
+  ).toHaveCount(1);
+
+  await page.reload();
+  await page.locator('ui-tabs-tab[value="board"] button').click();
+  await expect(
+    page.locator('ik-card .ik-card__open[aria-label*="Starred"]'),
+  ).toHaveCount(1);
+});
+
+test("#55 keeps card focus when reading state changes", async ({ page }) => {
+  await openBoard(page);
+  await page.evaluate(() => {
+    (window as unknown as { focusCount: number }).focusCount = 0;
+    document.addEventListener("focusin", (event) => {
+      if ((event.target as HTMLElement).classList.contains("ik-card__open")) {
+        (window as unknown as { focusCount: number }).focusCount += 1;
+      }
+    });
+  });
+  const ids = await page.evaluate(() =>
+    Array.from(document.querySelectorAll(".ik-card")).map((card) =>
+      card.getAttribute("data-article-id"),
+    ),
+  );
+  const activeId = ids[0]!;
+  const focusedId = ids[1]!;
+  await page
+    .locator(`.ik-card[data-article-id="${focusedId}"] .ik-card__open`)
+    .focus();
+  // Make the board's active card differ from the focused one so an old-style
+  // restoration would visibly steal focus.
+  await page.evaluate((id) => {
+    (
+      document.querySelector("ik-board") as unknown as { activeId: string }
+    ).activeId = id;
+  }, activeId);
+  const beforeScroll = await page.evaluate(
+    () => document.scrollingElement?.scrollTop ?? 0,
+  );
+  await page.evaluate((articleId) => {
+    document.querySelector("ik-board")?.dispatchEvent(
+      new CustomEvent("ik-mark-read", {
+        detail: [articleId],
+        bubbles: true,
+      }),
+    );
+  }, activeId);
+  await boardUpdate(page);
+
+  expect(await focusedCardId(page)).toBe(focusedId);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { focusCount: number }).focusCount,
+    ),
+  ).toBe(1);
+  expect(
+    await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0),
+  ).toBe(beforeScroll);
+});
+
+test("#55 moves right to the vertically nearest card", async ({ page }) => {
+  await openBoard(page);
+  await settleFrames(page);
+  await page.evaluate(() => {
+    const columns = Array.from(
+      document.querySelectorAll<HTMLElement>(".ik-board__col"),
+    );
+    columns.forEach((column, index) => {
+      Array.from(column.querySelectorAll<HTMLElement>("ik-card")).forEach(
+        (card) => {
+          card.style.height = index === 0 ? "180px" : "420px";
+        },
+      );
+    });
+  });
+  await settleFrames(page);
+  const layout = await page.evaluate(() => {
+    const columns = Array.from(
+      document.querySelectorAll<HTMLElement>(".ik-board__col"),
+    );
+    const cards = (column: HTMLElement) =>
+      Array.from(column.querySelectorAll<HTMLElement>("ik-card")).map(
+        (host) => ({
+          id: host
+            .querySelector<HTMLElement>(".ik-card")
+            ?.getAttribute("data-article-id"),
+          rect: host.getBoundingClientRect(),
+        }),
+      );
+    for (let column = 0; column < columns.length - 1; column += 1) {
+      const from = cards(columns[column]!);
+      const to = cards(columns[column + 1]!);
+      for (let row = 1; row < from.length; row += 1) {
+        const source = from[row]!;
+        const byIndex = to[Math.min(row, to.length - 1)];
+        const overlap = (rect: DOMRect): number =>
+          Math.max(
+            0,
+            Math.min(source.rect.bottom, rect.bottom) -
+              Math.max(source.rect.top, rect.top),
+          );
+        const nearest = to.reduce(
+          (best, candidate) =>
+            overlap(candidate.rect) > overlap(best.rect) ? candidate : best,
+          to[0]!,
+        );
+        if (byIndex && byIndex.id !== nearest.id) {
+          return { source: source.id, expected: nearest.id };
+        }
+      }
+    }
+    return { source: undefined, expected: undefined };
+  });
+  expect(layout.source, "expected unequal-height columns").toBeTruthy();
+  const focusedSource = await page.evaluate((source) => {
+    const button = document.querySelector<HTMLElement>(
+      `.ik-card[data-article-id="${source}"] .ik-card__open`,
+    );
+    button?.focus();
+    return Boolean(button);
+  }, layout.source);
+  expect(focusedSource, "source card should still be rendered").toBe(true);
+  await page.keyboard.press("ArrowRight");
+
+  await expect.poll(() => focusedCardId(page)).toBe(layout.expected);
+});
+
+test("#55 returns focus to the filter trigger after selecting", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const details = page.locator(".ik-filter");
+  await details.locator("summary").click();
+  await details.locator('button[aria-selected="false"]').first().focus();
+  await details.locator('button[aria-selected="false"]').first().click();
+  await boardUpdate(page);
+
+  await expect(details.locator("summary")).toBeFocused();
 });

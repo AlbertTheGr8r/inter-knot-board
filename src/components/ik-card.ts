@@ -11,11 +11,15 @@ export class IkCard extends IkElement {
     article: { attribute: false },
     feedAvatar: { attribute: false },
     imageFailed: { state: true },
+    journaled: { type: Boolean },
+    tabIndex: { type: Number },
   };
 
   article: Article | null = null;
   feedAvatar?: string;
   imageFailed = false;
+  journaled = false;
+  tabIndex = 0;
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (!changed.has("article")) return;
@@ -37,19 +41,18 @@ export class IkCard extends IkElement {
 
     const tagClass =
       article.tag === "Urgent" ? "ik-tag ik-tag--urgent" : "ik-tag";
+    const badges = [
+      article.starred ? "Starred" : "",
+      this.journaled ? "Journal" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     return html`
       <article
         class="ik-card"
         data-article-id=${article.id}
         data-read=${article.unread ? "false" : "true"}
-        tabindex="0"
-        role="button"
-        aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
-          article.publishedAt,
-        )}.`}
-        @click=${this.open}
-        @keydown=${this.onKeydown}
       >
         <div
           class="ik-card__media"
@@ -89,12 +92,45 @@ export class IkCard extends IkElement {
         </div>
 
         <div class="ik-card__body">
+          ${
+            article.starred || this.journaled
+              ? html`
+                  <p class="ik-card__flags">
+                    ${
+                      article.starred
+                        ? html`<span class="ik-card__flag is-star"
+                            >Starred</span
+                          >`
+                        : nothing
+                    }
+                    ${
+                      this.journaled
+                        ? html`<span class="ik-card__flag is-journal"
+                            >Journal</span
+                          >`
+                        : nothing
+                    }
+                  </p>
+                `
+              : nothing
+          }
           <p class="ik-card__title">
             <span class=${tagClass}>[${article.tag}]</span>
             ${article.title}
           </p>
           <p class="ik-card__excerpt">${article.excerpt}</p>
         </div>
+
+        <button
+          class="ik-card__open"
+          type="button"
+          tabindex=${this.tabIndex}
+          aria-haspopup="dialog"
+          aria-label=${`Open post: ${article.title}. Posted ${relativeTime(
+            article.publishedAt,
+          )}.${badges ? ` ${badges}.` : ""}`}
+          @click=${this.open}
+        ></button>
       </article>
     `;
   }
@@ -108,12 +144,6 @@ export class IkCard extends IkElement {
         composed: true,
       }),
     );
-  };
-
-  private onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    this.open();
   };
 
   private onImageError = (): void => {

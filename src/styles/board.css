@@ -51,7 +51,7 @@ ik-card {
 
 /* Keyboard focus only: the inner card still owns the focus, so match it here
    rather than on plain :focus-within (which would also ring mouse clicks). */
-ik-card:has(.ik-card:focus-visible) {
+ik-card:has(.ik-card__open:focus-visible) {
   outline: 2px solid var(--ik-accent);
   outline-offset: 3px;
 }
@@ -127,6 +127,17 @@ ik-card:has(.ik-card:focus-visible) {
   white-space: nowrap;
 }
 
+.ik-card__open {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
 .ik-card__info {
   position: relative;
   background: #222222;
@@ -174,6 +185,35 @@ ik-card:has(.ik-card:focus-visible) {
   z-index: 2;
   padding: 2.4cqw 4.2cqw 4cqw 5.7cqw;
   background: #222222;
+}
+
+.ik-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2cqw;
+  margin: 0 0 1.2cqw;
+}
+
+.ik-card__flag {
+  padding: 0.5cqw 1.2cqw;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  color: #b3b2b3;
+  font-size: 4.6cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.ik-card__flag.is-star {
+  border-color: rgba(241, 216, 10, 0.4);
+  color: var(--ik-accent);
+}
+
+.ik-card__flag.is-journal {
+  border-color: rgba(107, 208, 255, 0.4);
+  color: #6bd0ff;
 }
 
 .ik-card__title {

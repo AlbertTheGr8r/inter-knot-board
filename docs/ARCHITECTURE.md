@@ -13,8 +13,8 @@ be added without rewriting the UI.
 v0.3.0 ships the direct feed core, the post reader, the hardening pass, and the
 CORS guidance.
 `ik-app` loads feeds, cached articles, and private journal notes from IndexedDB,
-refreshes stale feeds with the browser transport, and feeds the sections,
-Journal filter, mindful timer, and pagination. The board starts empty; there is
+refreshes stale feeds with the browser transport, and feeds the sections, Saved
+collections, mindful timer, and pagination. The board starts empty; there is
 no demo dataset.
 
 The unreleased profile and feed icon work adds feed/source avatars and a local
@@ -90,15 +90,14 @@ when shown.
 ## Sections and filters
 
 The four top-level sections are **Board**, **Saved**, **Sources**, and
-**History**. The bottom-right filter owns the view state: `All`, `Unread`,
-`Read`, or `Journal`, plus an optional source scope. `Journal` is not a read
-state; it shows posts with at least one private field note. The popover opens
+**History**. Board owns `All`, `Unread`, and `Read` plus an optional source
+scope. Saved owns `All`, `Starred`, and `Journals` without a source scope;
+`All` is the deduped union of starred and journaled posts. The popover opens
 upward; the scope group is pinned at the bottom so it stays near the pointer
 when the source list is long.
 
-The Journal controls include an info point explaining that entries are stored
-only on this device; Saved will collect starred posts and journal entries in
-v0.3.3.
+The Saved filter includes an info point explaining that journal entries are
+stored only on this device.
 
 Opening a post marks it read and adds an entry to History. Read-on-scroll, when
 enabled, marks a card read after the whole card has been visible for 1.5 seconds;
@@ -220,8 +219,9 @@ parser and normalizer do not change.
   state drives sharp top/bottom fades and conditional up/down arrows. The image
   resets to the top whenever the dialog opens.
 - **Journal.** Journal notes are private local records. The post rail shows them
-  oldest first, with add and delete. The Journal filter maps entries back to
-  article IDs; the article cache is not required to keep a note's snapshot.
+  oldest first, with add and delete. Saved → Journals maps entries back to
+  article IDs. If the article cache drops a post, the note remains in the
+  journal store but its Saved card is not shown until the post returns.
 - **Dialogs.** `@ui-sdk/web/dialog` provides the top layer, focus trap and
   `openchange` lifecycle. CSS animates `data-starting-style` /
   `data-ending-style`.

@@ -18,14 +18,18 @@ export class IkBoard extends IkElement {
   static properties = {
     articles: { attribute: false },
     feedAvatars: { attribute: false },
+    journaledIds: { attribute: false },
     readOnScroll: { type: Boolean },
     columns: { state: true },
+    activeId: { state: true },
   };
 
   articles: Article[] = [];
   feedAvatars: Record<string, string> = {};
+  journaledIds: ReadonlySet<string> = new Set();
   readOnScroll = false;
   columns: Article[][] = [];
+  activeId: string | null = null;
 
   private observer?: ResizeObserver;
   private readObserver?: IntersectionObserver;
@@ -36,6 +40,7 @@ export class IkBoard extends IkElement {
   private interacted = false;
   private frame = 0;
   private cardWidth = 0;
+  private focusWithin = false;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -70,6 +75,24 @@ export class IkBoard extends IkElement {
     ) {
       this.scheduleReadObserver();
     }
+    if (changed.has("articles") || changed.has("columns")) {
+      const ids = new Set(this.columns.flat().map((article) => article.id));
+      const activeRemoved = Boolean(this.activeId && !ids.has(this.activeId));
+      if (!this.activeId || activeRemoved) {
+        this.activeId = this.columns[0]?.[0]?.id ?? null;
+      }
+      // Reading-state updates rebuild `articles` without removing the focused
+      // card. Restore only when the update actually displaced focus: a passive
+      // update leaves the focused card mounted and must not move the reader.
+      if (this.focusWithin && this.activeId) {
+        const id = this.activeId;
+        void this.updateComplete.then(() => {
+          const active = document.activeElement as HTMLElement | null;
+          if (active && this.contains(active)) return;
+          this.focusCard(id, true);
+        });
+      }
+    }
   }
 
   render(): TemplateResult {
@@ -85,8 +108,16 @@ export class IkBoard extends IkElement {
       `;
     }
 
+    const activeId = this.activeId ?? this.columns[0]?.[0]?.id ?? null;
+
     return html`
-      <div class="ik-board" role="list">
+      <div
+        class="ik-board"
+        role="list"
+        @focusin=${this.onFocusIn}
+        @focusout=${this.onFocusOut}
+        @keydown=${this.onKeydown}
+      >
         ${this.columns.map(
           (column) => html`
             <div class="ik-board__col" role="presentation">
@@ -100,6 +131,8 @@ export class IkBoard extends IkElement {
                     role="listitem"
                     .article=${article}
                     .feedAvatar=${this.feedAvatars[article.feedId]}
+                    .journaled=${this.journaledIds.has(article.id)}
+                    .tabIndex=${article.id === activeId ? 0 : -1}
                     style=${`--ik-card-size:${estimate}px`}
                   ></ik-card>
                 `;
@@ -109,6 +142,135 @@ export class IkBoard extends IkElement {
         )}
       </div>
     `;
+  }
+
+  private onFocusIn = (event: FocusEvent): void => {
+    const host = (event.target as Element | null)?.closest?.("ik-card");
+    const id = host
+      ?.querySelector<HTMLElement>(".ik-card")
+      ?.getAttribute("data-article-id");
+    if (!id) return;
+    this.focusWithin = true;
+    if (this.activeId !== id) this.activeId = id;
+  };
+
+  private onFocusOut = (event: FocusEvent): void => {
+    const next = event.relatedTarget as Node | null;
+    if (!next || !this.contains(next)) this.focusWithin = false;
+  };
+
+  private onKeydown = (event: KeyboardEvent): void => {
+    const target = event.target as HTMLElement | null;
+    if (!target?.classList.contains("ik-card__open")) return;
+    const host = target.closest("ik-card");
+    const id = host
+      ?.querySelector<HTMLElement>(".ik-card")
+      ?.getAttribute("data-article-id");
+    if (!id) return;
+
+    const position = this.findPosition(id);
+    if (!position) return;
+
+    let next: Article | undefined;
+    switch (event.key) {
+      case "ArrowDown":
+        next = this.columns[position.column]?.[position.row + 1];
+        break;
+      case "ArrowUp":
+        next = this.columns[position.column]?.[position.row - 1];
+        break;
+      case "ArrowRight":
+        next = this.nearestInDirection(id, "right");
+        break;
+      case "ArrowLeft":
+        next = this.nearestInDirection(id, "left");
+        break;
+      case "Home":
+        next = this.columns[position.column]?.[0];
+        break;
+      case "End": {
+        const column = this.columns[position.column];
+        next = column?.[column.length - 1];
+        break;
+      }
+      default:
+        return;
+    }
+
+    if (!next || next.id === id) return;
+    event.preventDefault();
+    this.activeId = next.id;
+    const nextId = next.id;
+    void this.updateComplete.then(() => this.focusCard(nextId));
+  };
+
+  /**
+   * Masonry columns have unequal heights, so the same row index can be far
+   * away from the card beside the focused one. Pick the nearest rendered card
+   * in the requested direction, preferring vertical overlap.
+   */
+  private nearestInDirection(
+    id: string,
+    direction: "left" | "right",
+  ): Article | undefined {
+    const cards = Array.from(this.querySelectorAll<HTMLElement>("ik-card"));
+    const current = cards.find(
+      (host) =>
+        host
+          .querySelector<HTMLElement>(".ik-card")
+          ?.getAttribute("data-article-id") === id,
+    );
+    if (!current) return undefined;
+    const origin = current.getBoundingClientRect();
+
+    let best: Article | undefined;
+    let bestOverlap = -1;
+    let bestDistance = Infinity;
+    for (const host of cards) {
+      const cardId = host
+        .querySelector<HTMLElement>(".ik-card")
+        ?.getAttribute("data-article-id");
+      if (!cardId || cardId === id) continue;
+      const rect = host.getBoundingClientRect();
+      const ahead =
+        direction === "right"
+          ? rect.left >= origin.right - 1
+          : rect.right <= origin.left + 1;
+      if (!ahead) continue;
+      const overlap = Math.max(
+        0,
+        Math.min(origin.bottom, rect.bottom) - Math.max(origin.top, rect.top),
+      );
+      const distance =
+        direction === "right"
+          ? rect.left - origin.right
+          : origin.left - rect.right;
+      if (
+        overlap > bestOverlap ||
+        (overlap === bestOverlap && distance < bestDistance)
+      ) {
+        best = this.articles.find((article) => article.id === cardId);
+        bestOverlap = overlap;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  private findPosition(id: string): { column: number; row: number } | null {
+    for (let column = 0; column < this.columns.length; column += 1) {
+      const row = this.columns[column]!.findIndex(
+        (article) => article.id === id,
+      );
+      if (row >= 0) return { column, row };
+    }
+    return null;
+  }
+
+  private focusCard(id: string, preventScroll = false): void {
+    this.querySelector<HTMLElement>(
+      `.ik-card[data-article-id="${CSS.escape(id)}"] .ik-card__open`,
+    )?.focus({ preventScroll });
   }
 
   private scheduleLayout(): void {
