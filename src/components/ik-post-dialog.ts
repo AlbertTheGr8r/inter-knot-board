@@ -119,6 +119,7 @@ export class IkPostDialog extends IkElement {
   contentOverflow: boolean | null = null;
 
   private dialogEl: DialogElement | null = null;
+  private dialogOpen = false;
   private paneObserver?: ResizeObserver;
   private paneFrame = 0;
   private clampFrame = 0;
@@ -131,8 +132,7 @@ export class IkPostDialog extends IkElement {
 
   disconnectedCallback(): void {
     window.removeEventListener("resize", this.onResize);
-    this.paneObserver?.disconnect();
-    this.paneObserver = undefined;
+    this.disconnectPaneObserver();
     if (this.paneFrame) cancelAnimationFrame(this.paneFrame);
     this.paneFrame = 0;
     if (this.clampFrame) cancelAnimationFrame(this.clampFrame);
@@ -216,6 +216,7 @@ export class IkPostDialog extends IkElement {
       this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
     }
 
+    this.dialogOpen = true;
     void this.dialogEl?.api?.open();
     this.resetPaneScrolls();
   }
@@ -1141,9 +1142,14 @@ export class IkPostDialog extends IkElement {
     if (this.contentOverflow !== overflows) this.contentOverflow = overflows;
   }
 
-  private observePanes(): void {
+  private disconnectPaneObserver(): void {
     this.paneObserver?.disconnect();
-    if (typeof ResizeObserver === "undefined") return;
+    this.paneObserver = undefined;
+  }
+
+  private observePanes(): void {
+    this.disconnectPaneObserver();
+    if (!this.dialogOpen || typeof ResizeObserver === "undefined") return;
     this.paneObserver = new ResizeObserver(() => this.syncPaneState());
     for (const selector of [...PANE_SELECTORS, ...INNER_PANE_SELECTORS]) {
       const pane = this.querySelector<HTMLElement>(selector);
@@ -1300,6 +1306,8 @@ export class IkPostDialog extends IkElement {
   private onDialogChange = (event: Event): void => {
     const detail = (event as CustomEvent<{ value: boolean }>).detail;
     if (detail?.value === false) {
+      this.dialogOpen = false;
+      this.disconnectPaneObserver();
       this.discardConfirm = false;
       this.journalDraft = "";
       this.journalComposerOpen = false;

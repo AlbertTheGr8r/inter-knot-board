@@ -6,6 +6,24 @@ import { IkPostDialog } from "./ik-post-dialog";
 class TestDialog extends HTMLElement {}
 customElements.define("ui-dialog", TestDialog);
 
+const resizeObservers: Array<{
+  observe: ReturnType<typeof vi.fn>;
+  unobserve: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+}> = [];
+
+class TestResizeObserver {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+
+  constructor() {
+    resizeObservers.push(this);
+  }
+}
+
+vi.stubGlobal("ResizeObserver", TestResizeObserver);
+
 const article = (overrides: Partial<Article> = {}): Article => ({
   id: "a",
   feedId: "feed",
@@ -473,6 +491,44 @@ describe("IkPostDialog lifecycle", () => {
     await dialog.updateComplete;
     closeDialog(dialog);
     expect(closed).toHaveBeenCalledTimes(1);
+    dialog.remove();
+  });
+
+  it("disconnects the media observer when the dialog closes", async () => {
+    const baseline = resizeObservers.length;
+    const dialog = new IkPostDialog();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    await dialog.open(article());
+
+    await vi.waitFor(() => {
+      expect(resizeObservers.length).toBeGreaterThan(baseline);
+    });
+    const observer = resizeObservers.at(-1)!;
+
+    closeDialog(dialog);
+
+    expect(observer.disconnect).toHaveBeenCalled();
+    dialog.remove();
+  });
+
+  it("does not re-observe panes after a close with a dirty composer", async () => {
+    const dialog = new IkPostDialog();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    await dialog.open(article());
+    await vi.waitFor(() => {
+      expect(resizeObservers.length).toBeGreaterThan(0);
+    });
+
+    dialog.journalComposerOpen = true;
+    await dialog.updateComplete;
+    const countAtClose = resizeObservers.length;
+
+    closeDialog(dialog);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(resizeObservers.length).toBe(countAtClose);
     dialog.remove();
   });
 });
