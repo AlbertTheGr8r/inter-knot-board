@@ -119,6 +119,7 @@ describe("batch sizing", () => {
   });
 
   it("remeasures when the viewport height changes", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, "innerHeight");
     const original = window.innerHeight;
     try {
       const board = new IkBoard();
@@ -143,10 +144,9 @@ describe("batch sizing", () => {
       board.getBatchSize();
       expect(rect).toHaveBeenCalledTimes(1);
     } finally {
-      Object.defineProperty(window, "innerHeight", {
-        configurable: true,
-        value: original,
-      });
+      if (descriptor) {
+        Object.defineProperty(window, "innerHeight", descriptor);
+      }
     }
   });
 });
