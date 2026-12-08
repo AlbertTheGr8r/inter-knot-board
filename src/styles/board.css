@@ -304,18 +304,6 @@ ik-card:has(.ik-card__open:focus-visible) {
   display: inline;
 }
 
-@media (pointer: coarse) {
-  .ik-card__star {
-    width: var(--ik-target);
-    height: var(--ik-target);
-    margin-inline: -7px;
-  }
-
-  .ik-card__star[data-star-visible="true"] {
-    display: grid;
-  }
-}
-
 .ik-card__title {
   display: -webkit-box;
   overflow: hidden;

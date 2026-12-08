@@ -204,7 +204,6 @@ ui-dialog-close {
 }
 
 .ik-post__save.is-saved {
-  border-color: var(--ik-muted);
   color: var(--ik-accent);
 }
 
@@ -236,7 +235,6 @@ ui-dialog-close {
 }
 
 .ik-post__close:hover {
-  border-color: var(--ik-danger-border);
   background: var(--ik-danger-fill-hover);
   color: var(--ik-danger-content-hover);
 }

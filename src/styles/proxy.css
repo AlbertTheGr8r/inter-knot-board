@@ -508,7 +508,6 @@
 @media (pointer: coarse) {
   .ik-proxy__avatar-pencil {
     opacity: 1;
-    transform: none;
   }
 
   .ik-proxy__avatar-edit,
