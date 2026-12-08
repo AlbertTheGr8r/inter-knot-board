@@ -519,17 +519,13 @@
 }
 
 .ik-source-card__title-row strong {
-  pointer-events: auto;
-}
-
-.ik-source-card__title-row:hover strong,
-.ik-source-card__title-row:hover .ik-source-card__name-edit {
-  color: var(--ik-accent);
-}
-
-.ik-source-card__title-row strong {
   min-width: 0;
   flex: 0 1 auto;
+}
+
+.ik-source-card:hover .ik-source-card__title-row strong,
+.ik-source-card__title-row:hover .ik-source-card__name-edit {
+  color: var(--ik-accent);
 }
 
 .ik-source-card__body strong {

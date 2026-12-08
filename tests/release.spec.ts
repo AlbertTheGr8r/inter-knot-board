@@ -2904,6 +2904,32 @@ test("#47 keeps a custom feed name across reload", async ({ page }) => {
   );
 });
 
+test("#57 opens the board filtered to a source from its title", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.locator('ui-tabs-tab[value="sources"] button').click();
+
+  const title = page.locator(".ik-source-card__title-row strong").first();
+  await expect(title).toHaveText("Release Smoke Feed");
+  const box = await title.boundingBox();
+  if (!box) throw new Error("the feed title has no box");
+  // Click the rendered title position so the browser's real hit test decides
+  // which element receives the event (the title itself must not swallow it).
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+  await expect(page.locator('ui-tabs-panel[value="board"]')).toBeVisible();
+  await boardUpdate(page);
+  await expect(page.locator("ik-card")).toHaveCount(8);
+  await expect(page.locator(".ik-filter__button")).toContainText(
+    "Release Smoke Feed",
+  );
+  await page.locator(".ik-filter__button").click();
+  await expect(
+    page.locator('.ik-filter__sources button[aria-selected="true"]'),
+  ).toContainText("Release Smoke Feed");
+});
+
 test("#48 exposes the post image as a new-tab link", async ({ page }) => {
   await openBoard(page);
   await page.locator("ik-card").first().locator(".ik-card").click();
