@@ -70,12 +70,13 @@ export class IkProxy extends IkElement {
 
   private dialogEl: DialogElement | null = null;
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    void this.attachDialog();
+  }
+
   protected async firstUpdated(): Promise<void> {
-    await customElements.whenDefined("ui-dialog");
-    this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
-    this.dialogEl?.addEventListener("openchange", this.onDialogChange);
-    this.dialogEl?.addEventListener("dismissattempt", this.onDismissAttempt);
-    this.syncDismissible();
+    await this.attachDialog();
   }
 
   protected updated(): void {
@@ -86,6 +87,15 @@ export class IkProxy extends IkElement {
     this.dialogEl?.removeEventListener("openchange", this.onDialogChange);
     this.dialogEl?.removeEventListener("dismissattempt", this.onDismissAttempt);
     super.disconnectedCallback();
+  }
+
+  private async attachDialog(): Promise<void> {
+    await customElements.whenDefined("ui-dialog");
+    if (!this.isConnected) return;
+    this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
+    this.dialogEl?.addEventListener("openchange", this.onDialogChange);
+    this.dialogEl?.addEventListener("dismissattempt", this.onDismissAttempt);
+    this.syncDismissible();
   }
 
   private hasDraftName(): boolean {

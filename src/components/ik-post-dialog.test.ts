@@ -3,6 +3,27 @@ import { describe, expect, it, vi } from "vitest";
 import type { Article, JournalEntry } from "../data/types";
 import { IkPostDialog } from "./ik-post-dialog";
 
+class TestDialog extends HTMLElement {}
+customElements.define("ui-dialog", TestDialog);
+
+const resizeObservers: Array<{
+  observe: ReturnType<typeof vi.fn>;
+  unobserve: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+}> = [];
+
+class TestResizeObserver {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+
+  constructor() {
+    resizeObservers.push(this);
+  }
+}
+
+vi.stubGlobal("ResizeObserver", TestResizeObserver);
+
 const article = (overrides: Partial<Article> = {}): Article => ({
   id: "a",
   feedId: "feed",
@@ -27,6 +48,14 @@ const article = (overrides: Partial<Article> = {}): Article => ({
 const showDialog = (dialog: IkPostDialog): void => {
   dialog.querySelector("ui-dialog-content")?.removeAttribute("hidden");
   dialog.querySelector("ui-dialog-backdrop")?.removeAttribute("hidden");
+};
+
+const closeDialog = (dialog: IkPostDialog): void => {
+  dialog
+    .querySelector("ui-dialog")
+    ?.dispatchEvent(
+      new CustomEvent("openchange", { detail: { value: false } }),
+    );
 };
 
 const entry = (overrides: Partial<JournalEntry> = {}): JournalEntry => ({
@@ -421,6 +450,85 @@ describe("IkPostDialog pending operations", () => {
     expect(dialog.querySelector("ui-dialog")?.getAttribute("dismissible")).toBe(
       "false",
     );
+    dialog.remove();
+  });
+});
+
+describe("IkPostDialog lifecycle", () => {
+  it("reports closes after the element reconnects", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    const closed = vi.fn();
+    dialog.addEventListener("ik-post-closed", closed);
+
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledTimes(1);
+
+    dialog.remove();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledTimes(2);
+    dialog.remove();
+  });
+
+  it("does not attach listeners after an aborted upgrade", async () => {
+    const dialog = new IkPostDialog();
+    document.body.append(dialog);
+    dialog.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const closed = vi.fn();
+    dialog.addEventListener("ik-post-closed", closed);
+    closeDialog(dialog);
+    expect(closed).not.toHaveBeenCalled();
+
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledTimes(1);
+    dialog.remove();
+  });
+
+  it("disconnects the media observer when the dialog closes", async () => {
+    const baseline = resizeObservers.length;
+    const dialog = new IkPostDialog();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    await dialog.open(article());
+
+    await vi.waitFor(() => {
+      expect(resizeObservers.length).toBeGreaterThan(baseline);
+    });
+    const observer = resizeObservers.at(-1)!;
+
+    closeDialog(dialog);
+
+    expect(observer.disconnect).toHaveBeenCalled();
+    dialog.remove();
+  });
+
+  it("does not re-observe panes after a close with a dirty composer", async () => {
+    const dialog = new IkPostDialog();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    await dialog.open(article());
+    await vi.waitFor(() => {
+      expect(resizeObservers.length).toBeGreaterThan(0);
+    });
+
+    dialog.journalComposerOpen = true;
+    await dialog.updateComplete;
+    const countAtClose = resizeObservers.length;
+
+    closeDialog(dialog);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(resizeObservers.length).toBe(countAtClose);
     dialog.remove();
   });
 });
