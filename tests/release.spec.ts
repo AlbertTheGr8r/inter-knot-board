@@ -3438,12 +3438,28 @@ test("#56 ignores f with no card hovered or focused", async ({ page }) => {
   await page.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),
   );
+  await page.evaluate(() => {
+    window.addEventListener("keydown", (event) => {
+      (window as Window & { fPrevented?: boolean }).fPrevented =
+        event.defaultPrevented;
+    });
+  });
   await page.keyboard.press("f");
   await boardUpdate(page);
   await expect(firstCard.locator(".ik-card__star")).toHaveAttribute(
     "data-saved",
     "false",
   );
+  await expect(page.locator('.ik-card__star[data-saved="true"]')).toHaveCount(
+    0,
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as Window & { fPrevented?: boolean }).fPrevented,
+      ),
+    )
+    .toBe(false);
 });
 
 test("#56 saves the focused card with f", async ({ page }) => {
