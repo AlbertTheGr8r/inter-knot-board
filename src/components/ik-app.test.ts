@@ -415,6 +415,7 @@ describe("write failures", () => {
 describe("mindful timer ticks", () => {
   it("does nothing while the board is paused", () => {
     const app = makeApp();
+    delete (app as unknown as { pauseMindful?: unknown }).pauseMindful;
     app.mindful = createMindfulState(Date.now());
     app.section = "sources";
     const before = app.mindful;
