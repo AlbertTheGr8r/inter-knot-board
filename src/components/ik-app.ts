@@ -267,6 +267,7 @@ export class IkApp extends IkElement {
   private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
   private iconSequence = 0;
+  private mindfulPaused = true;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -285,7 +286,6 @@ export class IkApp extends IkElement {
     window.addEventListener("pointerdown", this.onActivity, { passive: true });
     window.addEventListener("wheel", this.onActivity, { passive: true });
     window.addEventListener("scroll", this.onActivity, { passive: true });
-    window.addEventListener("resize", this.onResize);
     this.classList.toggle("is-compact", this.compact);
     this.lastInteraction = Date.now();
     this.timerId = window.setInterval(this.tickMindful, MINDFUL_TICK_MS);
@@ -331,7 +331,6 @@ export class IkApp extends IkElement {
     window.removeEventListener("pointerdown", this.onActivity);
     window.removeEventListener("wheel", this.onActivity);
     window.removeEventListener("scroll", this.onActivity);
-    window.removeEventListener("resize", this.onResize);
     window.clearInterval(this.timerId);
     super.disconnectedCallback();
   }
@@ -502,6 +501,7 @@ export class IkApp extends IkElement {
         .feedAvatars=${this.feedAvatars}
         .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
+        .compact=${this.compact}
         @ik-mark-read=${this.onMarkRead}
         @ik-toggle-save=${this.onToggleSave}
       ></ik-board>
@@ -563,6 +563,7 @@ export class IkApp extends IkElement {
         .feedAvatars=${this.feedAvatars}
         .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll}
+        .compact=${this.compact}
         @ik-mark-read=${this.onMarkRead}
         @ik-toggle-save=${this.onToggleSave}
       ></ik-board>
@@ -1084,7 +1085,19 @@ export class IkApp extends IkElement {
       now - this.lastInteraction <= MINDFUL_IDLE_MS;
 
     if (!canDrain) {
-      this.pauseMindful(now);
+      if (!this.mindfulPaused) this.pauseMindful(now);
+      return;
+    }
+
+    if (this.mindful.mode === "unlimited") {
+      this.mindfulPaused = false;
+      return;
+    }
+
+    if (this.mindfulPaused) {
+      this.mindfulPaused = false;
+      this.mindful = { ...this.mindful, updatedAt: now };
+      saveMindfulState(this.mindful);
       return;
     }
 
@@ -1094,6 +1107,7 @@ export class IkApp extends IkElement {
   };
 
   private pauseMindful(now = Date.now()): void {
+    this.mindfulPaused = true;
     this.mindful = { ...this.mindful, updatedAt: now };
     saveMindfulState(this.mindful);
   }
@@ -2500,10 +2514,6 @@ export class IkApp extends IkElement {
       `ui-tabs-panel[value="${value}"] ik-board`,
     );
   }
-
-  private onResize = (): void => {
-    this.syncPageSize(false);
-  };
 
   /**
    * Close the filter menu. "menu" keeps main's focus rule (return focus only

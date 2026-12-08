@@ -14,6 +14,7 @@ import {
 } from "../lib/feed/store";
 import { saveJournal } from "../lib/journal-store";
 import { fetchFeed } from "../lib/feed/transport";
+import { createMindfulState, type MindfulState } from "../lib/mindful";
 import { IkApp } from "./ik-app";
 
 vi.mock("../lib/feed/store", async (importOriginal) => {
@@ -108,6 +109,11 @@ interface TestApp {
     entryId: string;
     operationId: string;
   }) => Promise<boolean>;
+  section: string;
+  mindful: MindfulState;
+  mindfulPaused: boolean;
+  tickMindful: () => void;
+  syncPageSize: (force?: boolean) => void;
 }
 
 const article = (
@@ -401,6 +407,49 @@ describe("write failures", () => {
     await vi.waitFor(() => {
       expect(app.writeError).toBeNull();
     });
+  });
+});
+
+describe("mindful timer ticks", () => {
+  it("does nothing while the board is paused", () => {
+    const app = makeApp();
+    delete (app as unknown as { pauseMindful?: unknown }).pauseMindful;
+    app.mindful = createMindfulState(Date.now());
+    app.section = "sources";
+    const before = app.mindful;
+
+    app.tickMindful();
+
+    expect(app.mindful).toBe(before);
+  });
+
+  it("does nothing in Unlimited mode", () => {
+    const app = makeApp();
+    app.mindful = {
+      ...createMindfulState(Date.now() - 60_000),
+      mode: "unlimited",
+    };
+    app.section = "board";
+    const before = app.mindful;
+
+    app.tickMindful();
+
+    expect(app.mindful).toBe(before);
+  });
+
+  it("resets the clock on the first active tick, then drains", () => {
+    const app = makeApp();
+    app.mindful = createMindfulState(Date.now());
+    app.section = "board";
+    const remaining = app.mindful.remainingMs;
+
+    app.tickMindful();
+    expect(app.mindful.remainingMs).toBe(remaining);
+
+    app.mindful = { ...app.mindful, updatedAt: Date.now() - 5_000 };
+    app.tickMindful();
+    expect(app.mindful.remainingMs).toBeLessThan(remaining);
+    expect(app.mindful.remainingMs).toBeGreaterThan(remaining - 6_000);
   });
 });
 

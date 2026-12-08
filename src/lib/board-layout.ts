@@ -46,9 +46,23 @@ export function columnCountForWidth(
 }
 
 /**
+ * Whether two article lists contain the same objects in the same order.
+ * Compare references, not IDs: a changed unread or starred flag replaces the
+ * article object and the board must pick up the new one.
+ */
+export function sameArticleSequence(
+  previous: readonly Article[],
+  next: readonly Article[],
+): boolean {
+  return (
+    previous.length === next.length &&
+    previous.every((article, index) => article === next[index])
+  );
+}
+
+/**
  * Whether two column assignments put the same article objects in the same
- * positions. Compare references, not IDs: a changed unread or starred flag
- * replaces the article object and the board must pick up the new one.
+ * positions.
  */
 export function sameArticleLayout(
   previous: Article[][],
@@ -56,11 +70,42 @@ export function sameArticleLayout(
 ): boolean {
   if (previous.length !== next.length) return false;
 
-  return previous.every((column, index) => {
-    const other = next[index]!;
-    return (
-      column.length === other.length &&
-      column.every((article, item) => article === other[item])
-    );
-  });
+  return previous.every((column, index) =>
+    sameArticleSequence(column, next[index]!),
+  );
+}
+
+/**
+ * The board only needs a new batch size when its usable width moves enough to
+ * change the card width. Sub-pixel churn from a resize drag is ignored.
+ */
+export function contentWidthChanged(
+  previous: number | null,
+  next: number,
+  tolerance = 0.5,
+): boolean {
+  if (previous === null) return true;
+  return Math.abs(previous - next) > tolerance;
+}
+
+export interface CardEstimateOptions {
+  compact?: boolean;
+}
+
+/**
+ * Rough card height used for masonry balancing and intrinsic sizing. Compact
+ * mode hides the excerpt, so the estimate must not reserve space for it.
+ */
+export function estimateCardHeight(
+  article: Pick<Article, "aspect" | "title">,
+  cardWidth: number,
+  { compact = false }: CardEstimateOptions = {},
+): number {
+  const mediaHeight = cardWidth / Math.max(0.6, article.aspect);
+  const infoHeight = cardWidth * 0.11;
+  const titleLines = Math.min(4, Math.ceil(article.title.length / 28));
+  const titleHeight = titleLines * cardWidth * 0.086;
+  const excerptHeight = compact ? 0 : cardWidth * 0.068;
+  const bodyPadding = cardWidth * 0.064;
+  return mediaHeight + infoHeight + titleHeight + excerptHeight + bodyPadding;
 }

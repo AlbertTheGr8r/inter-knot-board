@@ -1,6 +1,12 @@
 import { html, type TemplateResult } from "lit";
 import type { Article } from "../data/types";
-import { columnCountForWidth, sameArticleLayout } from "../lib/board-layout";
+import {
+  columnCountForWidth,
+  contentWidthChanged,
+  estimateCardHeight,
+  sameArticleLayout,
+  sameArticleSequence,
+} from "../lib/board-layout";
 import {
   computeBatchSize,
   DEFAULT_SCREENS,
@@ -21,30 +27,39 @@ export class IkBoard extends IkElement {
     feedAvatars: { attribute: false },
     journaledIds: { attribute: false },
     readOnScroll: { type: Boolean },
+    compact: { type: Boolean },
     columns: { state: true },
     activeId: { state: true },
+    cardWidth: { state: true },
   };
 
   articles: Article[] = [];
   feedAvatars: Record<string, string> = {};
   journaledIds: ReadonlySet<string> = new Set();
   readOnScroll = false;
+  compact = false;
   columns: Article[][] = [];
   activeId: string | null = null;
+  cardWidth = 0;
 
   private observer?: ResizeObserver;
   private readObserver?: IntersectionObserver;
   private starObserver?: IntersectionObserver;
   private coarsePointer?: MediaQueryList;
-  private readTimers = new Map<Element, number>();
+  private readTargets = new Map<Element, string>();
+  private readTimers = new Map<Element, { timer: number; articleId: string }>();
   private pendingRead = new Set<string>();
   private readFrame = 0;
   private readFlush = 0;
   private starFrame = 0;
   private interacted = false;
   private frame = 0;
-  private cardWidth = 0;
   private focusWithin = false;
+  private batchWidth: number | null = null;
+  private batchScreens = 0;
+  private batchHeight = 0;
+  private batchCompact = false;
+  private batchSize = 0;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -68,24 +83,33 @@ export class IkBoard extends IkElement {
     if (this.frame) cancelAnimationFrame(this.frame);
     if (this.readFrame) cancelAnimationFrame(this.readFrame);
     if (this.readFlush) window.clearTimeout(this.readFlush);
+    this.pendingRead.clear();
+    this.readFlush = 0;
     this.frame = 0;
     this.readFrame = 0;
     super.disconnectedCallback();
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("articles")) {
+    const previous = changed.get("articles") as Article[] | undefined;
+    const articlesChanged =
+      changed.has("articles") &&
+      !sameArticleSequence(previous ?? [], this.articles);
+
+    if (articlesChanged || changed.has("compact")) {
       this.scheduleLayout();
     }
     if (
-      changed.has("articles") ||
+      articlesChanged ||
       changed.has("columns") ||
       changed.has("readOnScroll")
     ) {
       this.scheduleReadObserver();
     }
-    if (changed.has("articles") || changed.has("columns")) {
+    if (articlesChanged || changed.has("columns")) {
       this.scheduleStarObserver();
+    }
+    if (changed.has("articles") || changed.has("columns")) {
       const ids = new Set(this.columns.flat().map((article) => article.id));
       const activeRemoved = Boolean(this.activeId && !ids.has(this.activeId));
       if (!this.activeId || activeRemoved) {
@@ -300,12 +324,20 @@ export class IkBoard extends IkElement {
    */
   getBatchSize(screens = DEFAULT_SCREENS): number {
     const { width, gap } = this.contentMetrics();
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    if (
+      this.batchSize > 0 &&
+      this.batchScreens === screens &&
+      this.batchCompact === this.compact &&
+      this.batchHeight === viewportHeight &&
+      !contentWidthChanged(this.batchWidth, width)
+    ) {
+      return this.batchSize;
+    }
+
     const columns = columnCountForWidth(width, gap);
     const cardWidth = (width - (columns - 1) * gap) / columns;
-    const viewport = Math.max(
-      360,
-      (window.visualViewport?.height ?? window.innerHeight) - 110,
-    );
+    const viewport = Math.max(360, viewportHeight - 110);
     const cards = [...this.querySelectorAll<HTMLElement>("ik-card")];
     const heights = cards
       .map((card) => card.getBoundingClientRect().height)
@@ -317,7 +349,7 @@ export class IkBoard extends IkElement {
           ? this.estimate(this.articles[0], cardWidth)
           : 420;
 
-    return computeBatchSize({
+    const size = computeBatchSize({
       columns,
       viewportHeight: viewport,
       averageCardHeight,
@@ -326,6 +358,13 @@ export class IkBoard extends IkElement {
       min: MIN_BATCH,
       max: MAX_BATCH,
     });
+
+    this.batchWidth = width;
+    this.batchScreens = screens;
+    this.batchHeight = viewportHeight;
+    this.batchCompact = this.compact;
+    this.batchSize = size;
+    return size;
   }
 
   private contentMetrics(): { width: number; gap: number } {
@@ -380,13 +419,7 @@ export class IkBoard extends IkElement {
   }
 
   private estimate(article: Article, cardWidth: number): number {
-    const mediaHeight = cardWidth / Math.max(0.6, article.aspect);
-    const infoHeight = cardWidth * 0.11;
-    const titleLines = Math.min(4, Math.ceil(article.title.length / 28));
-    const titleHeight = titleLines * cardWidth * 0.086;
-    const excerptHeight = cardWidth * 0.068;
-    const bodyPadding = cardWidth * 0.064;
-    return mediaHeight + infoHeight + titleHeight + excerptHeight + bodyPadding;
+    return estimateCardHeight(article, cardWidth, { compact: this.compact });
   }
 
   private onUserActivity = (): void => {
@@ -454,26 +487,57 @@ export class IkBoard extends IkElement {
   }
 
   private syncReadObserver(): void {
-    this.stopReadObserver();
-    if (!this.readOnScroll || this.articles.length === 0) return;
+    if (!this.readOnScroll || this.articles.length === 0) {
+      this.stopReadObserver();
+      return;
+    }
 
-    this.readObserver = new IntersectionObserver(this.onIntersection, {
+    this.readObserver ??= new IntersectionObserver(this.onIntersection, {
       threshold: [0, 0.5, 0.98, 1],
       rootMargin: "-84px 0px -40px 0px",
     });
 
-    for (const card of this.querySelectorAll(".ik-card")) {
-      this.readObserver.observe(card);
+    const cards = new Set(this.querySelectorAll(".ik-card"));
+
+    for (const target of [...this.readTargets.keys()]) {
+      if (cards.has(target)) continue;
+      this.readObserver.unobserve(target);
+      this.readTargets.delete(target);
+      this.clearReadTimer(target);
+    }
+
+    for (const target of cards) {
+      const id = target.getAttribute("data-article-id") ?? "";
+      const observedId = this.readTargets.get(target);
+      if (observedId === undefined) {
+        this.readObserver.observe(target);
+        this.readTargets.set(target, id);
+        continue;
+      }
+      if (observedId === id) continue;
+
+      this.clearReadTimer(target);
+      this.readObserver.unobserve(target);
+      this.readObserver.observe(target);
+      this.readTargets.set(target, id);
     }
   }
 
   private stopReadObserver(): void {
     this.readObserver?.disconnect();
     this.readObserver = undefined;
-    for (const timer of this.readTimers.values()) {
+    this.readTargets.clear();
+    for (const { timer } of this.readTimers.values()) {
       window.clearTimeout(timer);
     }
     this.readTimers.clear();
+  }
+
+  private clearReadTimer(target: Element): void {
+    const pending = this.readTimers.get(target);
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    this.readTimers.delete(target);
   }
 
   private onIntersection = (entries: IntersectionObserverEntry[]): void => {
@@ -491,9 +555,7 @@ export class IkBoard extends IkElement {
       });
 
       if (!entry.isIntersecting || !fullyVisible || !this.interacted) {
-        const timer = this.readTimers.get(card);
-        if (timer) window.clearTimeout(timer);
-        this.readTimers.delete(card);
+        this.clearReadTimer(card);
         continue;
       }
 
@@ -503,7 +565,7 @@ export class IkBoard extends IkElement {
         this.readTimers.delete(card);
         this.queueRead(id);
       }, READ_ON_SCROLL_DWELL_MS);
-      this.readTimers.set(card, timer);
+      this.readTimers.set(card, { timer, articleId: id });
     }
   };
 
