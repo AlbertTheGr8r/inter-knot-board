@@ -2,7 +2,11 @@
 import { render } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Article, Feed, JournalEntry } from "../data/types";
-import type { Scope } from "../lib/article-filter";
+import {
+  filterArticles,
+  type SavedFilter,
+  type Scope,
+} from "../lib/article-filter";
 import type { ArticleCache, ReadingState } from "../lib/feed/store";
 import {
   applyReadingState,
@@ -16,6 +20,8 @@ import { saveJournal } from "../lib/journal-store";
 import { fetchFeed } from "../lib/feed/transport";
 import { createMindfulState, type MindfulState } from "../lib/mindful";
 import { IkApp } from "./ik-app";
+import type { HistoryEntry } from "./ik-history";
+import type { SourceSummary } from "./ik-sources";
 
 vi.mock("../lib/feed/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/feed/store")>();
@@ -34,6 +40,10 @@ vi.mock("../lib/feed/transport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/feed/transport")>();
   return { ...actual, fetchFeed: vi.fn() };
 });
+vi.mock("../lib/article-filter", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/article-filter")>();
+  return { ...actual, filterArticles: vi.fn(actual.filterArticles) };
+});
 
 beforeEach(() => {
   vi.mocked(saveReadingState).mockReset().mockResolvedValue(undefined);
@@ -41,6 +51,7 @@ beforeEach(() => {
   vi.mocked(saveFeeds).mockReset().mockResolvedValue(undefined);
   vi.mocked(saveArticleCache).mockReset().mockResolvedValue(undefined);
   vi.mocked(fetchFeed).mockReset().mockRejectedValue(new Error("blocked"));
+  vi.mocked(filterArticles).mockClear();
 });
 
 Object.defineProperty(window, "matchMedia", {
@@ -68,6 +79,7 @@ interface TestApp {
   feeds: Feed[];
   reading: ReadingState;
   articles: Article[];
+  openedAt: Map<string, number>;
   setFeedAvatar: (detail: {
     id: string;
     avatar: string | null;
@@ -77,10 +89,22 @@ interface TestApp {
   graceId: string | null;
   graceClearPending: boolean;
   postOpen: boolean;
+  section: "board" | "saved" | "sources" | "history";
   scope: Scope;
+  savedFilter: SavedFilter;
   sourceFilter: string | null;
+  journalInfoOpen: boolean;
+  limit: number;
+  pageSize: number;
   visible: Article[];
+  pagedVisible: Article[];
+  hasMore: boolean;
   savedCollection: Article[];
+  journalIds: ReadonlySet<string>;
+  sourceSummaries: SourceSummary[];
+  historyEntries: HistoryEntry[];
+  unreadCount: number;
+  filterLabel: string;
   persistReading: () => void;
   pauseMindful: () => void;
   onMarkRead: (event: CustomEvent<string[]>) => void;
@@ -109,7 +133,6 @@ interface TestApp {
     entryId: string;
     operationId: string;
   }) => Promise<boolean>;
-  section: string;
   mindful: MindfulState;
   mindfulPaused: boolean;
   tickMindful: () => void;
@@ -219,6 +242,284 @@ describe("reading-state reconciliation", () => {
     app.syncArticlesFromState();
 
     expect(app.articles.map((item) => item.id)).toEqual(["a"]);
+  });
+});
+
+describe("derived-data memoization", () => {
+  const journalEntry = (id: string, articleId: string): JournalEntry => ({
+    id,
+    articleId,
+    body: "note",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    articleTitle: articleId,
+    feedTitle: "Feed",
+    articlePublishedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  it("computes the visible filter once and reuses it across unrelated state", () => {
+    const app = makeApp();
+
+    const visible = app.visible;
+    const paged = app.pagedVisible;
+    const more = app.hasMore;
+
+    app.section = "sources";
+    app.journalInfoOpen = true;
+
+    expect(app.visible).toBe(visible);
+    expect(app.pagedVisible).toBe(paged);
+    expect(app.hasMore).toBe(more);
+    expect(filterArticles).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalidates visible when a real input changes", () => {
+    const app = makeApp();
+
+    const original = app.visible;
+    expect(filterArticles).toHaveBeenCalledTimes(1);
+
+    app.articles = [...app.articles];
+    const articlesChanged = app.visible;
+    expect(articlesChanged).not.toBe(original);
+    expect(filterArticles).toHaveBeenCalledTimes(2);
+
+    app.scope = "unread";
+    const scopeChanged = app.visible;
+    expect(scopeChanged).not.toBe(articlesChanged);
+    expect(filterArticles).toHaveBeenCalledTimes(3);
+
+    app.sourceFilter = "feed";
+    const sourceChanged = app.visible;
+    expect(sourceChanged).not.toBe(scopeChanged);
+    expect(filterArticles).toHaveBeenCalledTimes(4);
+
+    app.journalEntries = [journalEntry("e1", "a")];
+    const journalChanged = app.visible;
+    expect(journalChanged).not.toBe(sourceChanged);
+    expect(filterArticles).toHaveBeenCalledTimes(5);
+
+    app.graceId = "a";
+    const graceChanged = app.visible;
+    expect(graceChanged).not.toBe(journalChanged);
+    expect(filterArticles).toHaveBeenCalledTimes(6);
+  });
+
+  it("memoizes the page and the has-more flag against visible and the limit", () => {
+    const app = makeApp();
+    app.limit = 1;
+
+    const first = app.pagedVisible;
+    expect(first.map((item) => item.id)).toEqual(["b"]);
+    expect(app.pagedVisible).toBe(first);
+    expect(app.hasMore).toBe(true);
+    expect(filterArticles).toHaveBeenCalledTimes(1);
+
+    app.limit = 2;
+    const second = app.pagedVisible;
+    expect(second.map((item) => item.id)).toEqual(["b", "a"]);
+    expect(second).not.toBe(first);
+    expect(app.hasMore).toBe(false);
+    expect(filterArticles).toHaveBeenCalledTimes(1);
+
+    app.limit = 0;
+    app.pageSize = 1;
+    const third = app.pagedVisible;
+    expect(third.map((item) => item.id)).toEqual(["b"]);
+    expect(third).not.toBe(second);
+    expect(filterArticles).toHaveBeenCalledTimes(1);
+
+    app.scope = "read";
+    expect(app.pagedVisible).not.toBe(third);
+    expect(filterArticles).toHaveBeenCalledTimes(2);
+  });
+
+  it("memoizes the saved collection through its saved inputs", () => {
+    const app = makeApp();
+
+    const empty = app.savedCollection;
+    expect(empty).toEqual([]);
+
+    app.onToggleSave(
+      new CustomEvent("ik-toggle-save", {
+        detail: { id: "a", starred: true },
+      }),
+    );
+    const saved = app.savedCollection;
+    expect(saved.map((item) => item.id)).toEqual(["a"]);
+    expect(saved).not.toBe(empty);
+
+    app.section = "sources";
+    app.journalInfoOpen = true;
+    expect(app.savedCollection).toBe(saved);
+
+    app.savedFilter = "starred";
+    const starred = app.savedCollection;
+    expect(starred.map((item) => item.id)).toEqual(["a"]);
+    expect(starred).not.toBe(saved);
+
+    app.savedFilter = "journal";
+    const journaled = app.savedCollection;
+    expect(journaled).toEqual([]);
+    expect(journaled).not.toBe(starred);
+
+    app.journalEntries = [journalEntry("e1", "a")];
+    const withJournal = app.savedCollection;
+    expect(withJournal.map((item) => item.id)).toEqual(["a"]);
+    expect(withJournal).not.toBe(journaled);
+  });
+
+  it("memoizes source summaries until feeds or articles change", () => {
+    const app = makeApp();
+    app.feeds = [
+      {
+        id: "feed",
+        url: "https://example.com/feed.xml",
+        title: "Feed",
+        color: "#fff",
+        addedAt: "2025-01-01T00:00:00.000Z",
+      },
+    ];
+    app.articles = [
+      article("a", "2025-01-01", {
+        feedId: "feed",
+        feedTitle: "Feed",
+        feedColor: "#fff",
+      }),
+    ];
+
+    const first = app.sourceSummaries;
+    expect(first).toEqual([
+      { id: "feed", title: "Feed", color: "#fff", unread: 1, total: 1 },
+    ]);
+    expect(app.sourceSummaries).toBe(first);
+
+    app.section = "saved";
+    expect(app.sourceSummaries).toBe(first);
+
+    app.articles = [...app.articles];
+    const articlesChanged = app.sourceSummaries;
+    expect(articlesChanged).not.toBe(first);
+    expect(articlesChanged).toEqual(first);
+
+    app.feeds = [...app.feeds];
+    expect(app.sourceSummaries).not.toBe(articlesChanged);
+  });
+
+  it("memoizes history and looks articles up by index", () => {
+    const app = makeApp();
+    app.openedAt = new Map([
+      ["b", 10],
+      ["a", 20],
+    ]);
+    const find = vi.spyOn(app.articles, "find");
+
+    const first = app.historyEntries;
+    expect(first.map((entry) => entry.article.id)).toEqual(["a", "b"]);
+    expect(app.historyEntries).toBe(first);
+    expect(find).not.toHaveBeenCalled();
+
+    app.section = "sources";
+    expect(app.historyEntries).toBe(first);
+
+    app.articles = [...app.articles];
+    const second = app.historyEntries;
+    expect(second).not.toBe(first);
+    expect(second.map((entry) => entry.article.id)).toEqual(["a", "b"]);
+
+    app.openedAt = new Map([["a", 30]]);
+    const third = app.historyEntries;
+    expect(third).not.toBe(second);
+    expect(third.map((entry) => entry.article.id)).toEqual(["a"]);
+
+    expect(find).not.toHaveBeenCalled();
+    find.mockRestore();
+  });
+
+  it("builds the history index once per article change", () => {
+    const a = article("a", "2025-01-01");
+    const b = article("b", "2025-01-02");
+    let reads = 0;
+    for (const item of [a, b]) {
+      const id = item.id;
+      Object.defineProperty(item, "id", {
+        get() {
+          reads += 1;
+          return id;
+        },
+      });
+    }
+
+    const app = makeApp();
+    app.articles = [a, b];
+    app.openedAt = new Map([
+      ["a", 1],
+      ["b", 2],
+    ]);
+
+    const first = app.historyEntries;
+    expect(first[0]?.article).toBe(b);
+    expect(first[1]?.article).toBe(a);
+    expect(reads).toBe(2);
+
+    app.section = "sources";
+    expect(app.historyEntries).toBe(first);
+    expect(reads).toBe(2);
+
+    app.articles = [a, b];
+    expect(app.historyEntries).not.toBe(first);
+    expect(reads).toBe(4);
+  });
+
+  it("counts unread articles once per article change", () => {
+    const tracked = article("a", "2025-01-01");
+    let reads = 0;
+    Object.defineProperty(tracked, "unread", {
+      get() {
+        reads += 1;
+        return true;
+      },
+    });
+
+    const app = makeApp();
+    app.articles = [tracked];
+
+    expect(app.unreadCount).toBe(1);
+    expect(app.unreadCount).toBe(1);
+    expect(reads).toBe(1);
+
+    app.section = "sources";
+    expect(app.unreadCount).toBe(1);
+    expect(reads).toBe(1);
+
+    app.articles = [tracked];
+    expect(app.unreadCount).toBe(1);
+    expect(reads).toBe(2);
+  });
+
+  it("memoizes journal ids and the filter label", () => {
+    const app = makeApp();
+    app.scope = "unread";
+
+    const ids = app.journalIds;
+    const label = app.filterLabel;
+    expect(label).toBe("Unread");
+
+    app.journalInfoOpen = true;
+    expect(app.journalIds).toBe(ids);
+    expect(app.filterLabel).toBe(label);
+
+    app.journalEntries = [journalEntry("e1", "a")];
+    expect(app.journalIds).not.toBe(ids);
+
+    app.scope = "read";
+    expect(app.filterLabel).not.toBe(label);
+    expect(app.filterLabel).toBe("Read");
+
+    app.section = "saved";
+    expect(app.filterLabel).toBe("All");
+
+    app.savedFilter = "journal";
+    expect(app.filterLabel).toBe("Journals");
   });
 });
 
