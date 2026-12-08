@@ -119,8 +119,6 @@ const SAVED_FILTER_OPTIONS: SavedFilterOption[] = [
   { value: "journal", label: "Journals" },
 ];
 
-const RESIZE_SETTLE_MS = 150;
-
 type WriteKind = "reading" | "state" | "journal";
 
 interface FeedAvatarUpdate {
@@ -269,8 +267,6 @@ export class IkApp extends IkElement {
   private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
   private iconSequence = 0;
-  private resizeTimer = 0;
-  private resizeFrame = 0;
   private mindfulPaused = true;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
@@ -290,7 +286,6 @@ export class IkApp extends IkElement {
     window.addEventListener("pointerdown", this.onActivity, { passive: true });
     window.addEventListener("wheel", this.onActivity, { passive: true });
     window.addEventListener("scroll", this.onActivity, { passive: true });
-    window.addEventListener("resize", this.onResize);
     this.classList.toggle("is-compact", this.compact);
     this.lastInteraction = Date.now();
     this.timerId = window.setInterval(this.tickMindful, MINDFUL_TICK_MS);
@@ -336,12 +331,7 @@ export class IkApp extends IkElement {
     window.removeEventListener("pointerdown", this.onActivity);
     window.removeEventListener("wheel", this.onActivity);
     window.removeEventListener("scroll", this.onActivity);
-    window.removeEventListener("resize", this.onResize);
     window.clearInterval(this.timerId);
-    window.clearTimeout(this.resizeTimer);
-    this.resizeTimer = 0;
-    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
-    this.resizeFrame = 0;
     super.disconnectedCallback();
   }
 
@@ -2524,19 +2514,6 @@ export class IkApp extends IkElement {
       `ui-tabs-panel[value="${value}"] ik-board`,
     );
   }
-
-  private onResize = (): void => {
-    window.clearTimeout(this.resizeTimer);
-    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
-    this.resizeFrame = 0;
-    this.resizeTimer = window.setTimeout(() => {
-      this.resizeTimer = 0;
-      this.resizeFrame = requestAnimationFrame(() => {
-        this.resizeFrame = 0;
-        this.syncPageSize(false);
-      });
-    }, RESIZE_SETTLE_MS);
-  };
 
   /**
    * Close the filter menu. "menu" keeps main's focus rule (return focus only

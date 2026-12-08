@@ -113,10 +113,7 @@ interface TestApp {
   mindful: MindfulState;
   mindfulPaused: boolean;
   tickMindful: () => void;
-  onResize: () => void;
   syncPageSize: (force?: boolean) => void;
-  resizeTimer: number;
-  resizeFrame: number;
 }
 
 const article = (
@@ -453,58 +450,6 @@ describe("mindful timer ticks", () => {
     app.tickMindful();
     expect(app.mindful.remainingMs).toBeLessThan(remaining);
     expect(app.mindful.remainingMs).toBeGreaterThan(remaining - 6_000);
-  });
-});
-
-describe("resize debounce", () => {
-  it("measures once, after resize activity settles", () => {
-    vi.useFakeTimers();
-
-    const app = new IkApp() as unknown as TestApp;
-    const measure = vi
-      .spyOn(app, "syncPageSize")
-      .mockImplementation(() => undefined);
-
-    app.onResize();
-    vi.advanceTimersByTime(100);
-    app.onResize();
-    vi.advanceTimersByTime(100);
-    app.onResize();
-
-    vi.advanceTimersByTime(149);
-    expect(measure).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(51);
-    expect(measure).toHaveBeenCalledTimes(1);
-    expect(measure).toHaveBeenCalledWith(false);
-
-    app.onResize();
-    vi.advanceTimersByTime(200);
-    expect(measure).toHaveBeenCalledTimes(2);
-
-    measure.mockRestore();
-    vi.useRealTimers();
-  });
-
-  it("drops a frame that was pending when a new resize arrives", () => {
-    vi.useFakeTimers();
-
-    const app = new IkApp() as unknown as TestApp;
-    const measure = vi
-      .spyOn(app, "syncPageSize")
-      .mockImplementation(() => undefined);
-
-    app.onResize();
-    vi.advanceTimersByTime(150);
-    app.onResize();
-    vi.advanceTimersByTime(150);
-    expect(measure).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(20);
-    expect(measure).toHaveBeenCalledTimes(1);
-
-    measure.mockRestore();
-    vi.useRealTimers();
   });
 });
 
