@@ -94,6 +94,11 @@ async function cards(board: IkBoard): Promise<Element[]> {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   FakeIntersectionObserver.instances = [];
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
@@ -145,6 +150,25 @@ describe("read-on-scroll observer", () => {
 
     expect(sync).not.toHaveBeenCalled();
     expect(FakeIntersectionObserver.instances).toHaveLength(1);
+  });
+
+  it("keeps the star observer when a re-render passes the same articles", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const articles = [article("a"), article("b")];
+    const { board } = createBoard(articles);
+    await cards(board);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const created = FakeIntersectionObserver.instances.length;
+
+    board.articles = [...articles];
+    await board.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(FakeIntersectionObserver.instances).toHaveLength(created);
   });
 
   it("observes only the new card and keeps the existing timer", async () => {

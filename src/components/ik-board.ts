@@ -106,8 +106,10 @@ export class IkBoard extends IkElement {
     ) {
       this.scheduleReadObserver();
     }
-    if (changed.has("articles") || changed.has("columns")) {
+    if (articlesChanged || changed.has("columns")) {
       this.scheduleStarObserver();
+    }
+    if (changed.has("articles") || changed.has("columns")) {
       const ids = new Set(this.columns.flat().map((article) => article.id));
       const activeRemoved = Boolean(this.activeId && !ids.has(this.activeId));
       if (!this.activeId || activeRemoved) {

@@ -45,6 +45,11 @@ async function settle(board: IkBoard): Promise<void> {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
 });
 
