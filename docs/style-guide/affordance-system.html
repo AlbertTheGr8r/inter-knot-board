@@ -464,6 +464,27 @@
       }
 
       /* Silhouettes */
+      .card-star {
+        display: inline-grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        color: var(--ink);
+      }
+
+      .card-star svg {
+        width: 28px;
+        height: 28px;
+      }
+
+      .card-star svg path {
+        stroke-width: 2.2px;
+      }
+
+      .card-star.is-saved {
+        color: var(--accent);
+      }
+
       .ctl.circle {
         width: 40px;
         height: 40px;
@@ -589,11 +610,9 @@
         height: 18px;
       }
       .tag {
-        font-size: 10px;
         font-weight: 900;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.01em;
         line-height: 1.45;
-        text-transform: uppercase;
         color: var(--ink);
       }
       .tag.is-urgent {
@@ -1176,8 +1195,8 @@
             <h3>One badge scale</h3>
             <p class="card-body">
               The Journal label is 15px Archivo Black. Other badge labels are
-              12px/900 uppercase. Metadata is 10–11px/800. Pill actions are
-              16px/800 italic.
+              12px/900; tags inherit their surrounding type. Metadata is
+              10–11px/800. Pill actions are 16px/800 italic.
             </p>
           </article>
 
@@ -1255,7 +1274,10 @@
               <span class="tag is-urgent">[Urgent]</span>
               <span class="stage-note">text only</span>
             </div>
-            <p class="card-body">Text only; urgent is the only red tag.</p>
+            <p class="card-body">
+              Inherits the surrounding type; brackets carry the meaning. Urgent
+              is the only red tag.
+            </p>
           </article>
 
           <article class="card">
@@ -1317,81 +1339,62 @@
             <div class="tray is-flat">
               <div class="state-strip">
                 <div class="state">
-                  <span class="ctl circle">
-                    <svg
+                  <span class="card-star"
+                    ><svg
                       class="glyph-filled"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
                       <path
                         d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
-                      />
-                    </svg>
-                  </span>
-                  <span class="micro">Default</span>
+                      /></svg
+                  ></span>
+                  <span class="micro">Card · visible</span>
                 </div>
                 <div class="state">
-                  <span class="ctl circle is-hover">
-                    <svg
+                  <span class="card-star is-saved"
+                    ><svg
                       class="glyph-filled"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
                       <path
                         d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
-                      />
-                    </svg>
-                  </span>
-                  <span class="micro">Hover</span>
+                      /></svg
+                  ></span>
+                  <span class="micro">Card · saved</span>
                 </div>
                 <div class="state">
-                  <span class="ctl circle is-focus">
-                    <svg
+                  <span class="ctl circle"
+                    ><svg
                       class="glyph-filled"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
                       <path
                         d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
-                      />
-                    </svg>
-                  </span>
-                  <span class="micro">Focus</span>
+                      /></svg
+                  ></span>
+                  <span class="micro">Post · default</span>
                 </div>
                 <div class="state">
-                  <span class="ctl circle is-saved">
-                    <svg
+                  <span class="ctl circle is-saved"
+                    ><svg
                       class="glyph-filled"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
                       <path
                         d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
-                      />
-                    </svg>
-                  </span>
-                  <span class="micro">Saved</span>
-                </div>
-                <div class="state">
-                  <span class="ctl circle is-disabled">
-                    <svg
-                      class="glyph-filled"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m8 1.8 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.3l-3.7 2 .8-4.2L2 6.2l4.2-.5L8 1.8Z"
-                      />
-                    </svg>
-                  </span>
-                  <span class="micro">Disabled</span>
+                      /></svg
+                  ></span>
+                  <span class="micro">Post · saved</span>
                 </div>
               </div>
             </div>
             <p class="card-body">
-              Icon-only version of the pill base; default white; hover/focus
-              accent both star and border; saved keeps a yellow star on a muted
-              border; disabled 42%; the circle never fills.
+              Card star is chromeless: white with a thick black outline, yellow
+              when saved. Post-reader save remains the circular control.
             </p>
           </article>
 
@@ -1403,7 +1406,7 @@
               <span class="tag is-urgent">[Urgent]</span>
               <span class="stage-note">text only</span>
             </div>
-            <p class="card-body">Same scale as card tag.</p>
+            <p class="card-body">Same inherited treatment as the card tag.</p>
           </article>
 
           <article class="card">
@@ -2480,13 +2483,25 @@
                 <td class="dim">—</td>
               </tr>
               <tr>
-                <td class="control">Star</td>
+                <td class="control">Post save</td>
                 <td class="shape">pill-base circle</td>
-                <td>40px dark dotted, 2px grey border, muted star</td>
+                <td>40px dark dotted, 2px grey border, white star</td>
                 <td>accent border + star</td>
                 <td>2px accent ring, 3px offset</td>
                 <td>star turns yellow, border stays muted until hover</td>
                 <td>Disabled: 42% opacity</td>
+              </tr>
+              <tr>
+                <td class="control">Card star</td>
+                <td class="shape">glyph</td>
+                <td>
+                  White star, 2.2px black outline, no chrome; hidden until card
+                  hover/focus
+                </td>
+                <td>Visible; stays white</td>
+                <td>Accent glow on the glyph</td>
+                <td>Star turns yellow; no border or background</td>
+                <td class="dim">—</td>
               </tr>
               <tr>
                 <td class="control">Source refresh</td>
@@ -2609,9 +2624,8 @@
           <article class="decision">
             <h3><span class="check" aria-hidden="true">✓</span>Star</h3>
             <p>
-              Pill base in a 40px circle; star follows border colour; saved
-              keeps the star yellow and accents only the border; circle never
-              fills.
+              Card star is a chromeless white/yellow glyph with a thick black
+              outline. Post-reader save remains the circular pill-base control.
             </p>
           </article>
 
