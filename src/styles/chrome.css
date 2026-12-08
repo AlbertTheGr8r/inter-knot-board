@@ -38,33 +38,28 @@
   width: 46px;
   height: 46px;
   padding: 0;
-  border: 1.5px solid rgba(255, 90, 40, 0.75);
+  border: 2px solid var(--ik-muted);
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(255, 74, 43, 0.14),
-    rgba(12, 12, 13, 0.92)
-  );
-  color: #ff6a4d;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  box-shadow: var(--ik-control-shadow);
+  color: #fff;
   cursor: pointer;
-  box-shadow:
-    0 0 18px rgba(255, 74, 43, 0.22),
-    inset 0 0 12px rgba(255, 74, 43, 0.08);
   transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .ik-refresh svg {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
 }
 
 .ik-refresh:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow:
-    0 0 26px rgba(255, 74, 43, 0.42),
-    inset 0 0 12px rgba(255, 74, 43, 0.12);
+  border-color: var(--ik-accent);
+  color: var(--ik-accent);
 }
 
 .ik-refresh:disabled {
@@ -186,7 +181,7 @@
 
 .ik-profile__cap strong {
   color: var(--ik-text);
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;

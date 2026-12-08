@@ -258,27 +258,19 @@
   transition: filter 0.15s ease;
 }
 
-.ik-proxy__avatar-edit:hover .ik-avatar,
-.ik-proxy__avatar-edit:focus-visible .ik-avatar,
-.ik-proxy__avatar-edit[aria-expanded="true"] .ik-avatar {
-  filter: brightness(0.5);
-}
-
 .ik-proxy__avatar-pencil {
   position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 100%;
+  height: 100%;
+  border: 0;
   border-radius: 50%;
-  background: #0b0b0c;
+  background: rgba(0, 0, 0, 0.62);
   color: var(--ik-accent);
-  box-shadow: 0 0 0 2px var(--ik-accent);
   opacity: 0;
-  transform: scale(0.8);
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+  transition: opacity 0.15s ease;
   pointer-events: none;
 }
 
@@ -286,12 +278,11 @@
 .ik-proxy__avatar-edit:focus-visible .ik-proxy__avatar-pencil,
 .ik-proxy__avatar-edit[aria-expanded="true"] .ik-proxy__avatar-pencil {
   opacity: 1;
-  transform: none;
 }
 
 .ik-proxy__avatar-pencil svg {
-  width: 13px;
-  height: 13px;
+  width: 22px;
+  height: 22px;
 }
 
 .ik-proxy__title {
@@ -330,7 +321,6 @@
   border-radius: 50%;
   background: transparent;
   color: var(--ik-muted);
-  opacity: 0;
   cursor: pointer;
   transition:
     opacity 0.15s ease,
@@ -345,8 +335,6 @@
 .ik-proxy__name-line:hover .ik-proxy__name-edit,
 .ik-proxy__name-line:focus-within .ik-proxy__name-edit {
   color: var(--ik-accent);
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .ik-proxy__name-edit:focus-visible {
@@ -358,8 +346,8 @@
 }
 
 .ik-proxy__name-edit svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 .ik-proxy__name-editor {
@@ -518,13 +506,8 @@
 }
 
 @media (pointer: coarse) {
-  .ik-proxy__name-edit,
   .ik-proxy__avatar-pencil {
     opacity: 1;
-  }
-
-  .ik-proxy__avatar-pencil {
-    transform: none;
   }
 
   .ik-proxy__avatar-edit,

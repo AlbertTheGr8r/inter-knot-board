@@ -127,8 +127,10 @@ In progress; not shipped. The work is still landing on a branch.
 - Board keyboard navigation: one tab stop, spatial arrow keys, and a native card
   control.
 
-## v0.3.4 — cleanup
+## v0.3.4 — button system and cleanup
 
+- Standardize action pills, circular icon buttons, danger states, inline edits,
+  and the card Journal/star affordances.
 - In-app post image viewer.
 - Remaining accessibility and structure issues from the 0.3.x sequence.
 

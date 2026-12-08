@@ -3,26 +3,20 @@ import { render, type TemplateResult } from "lit";
 import { describe, expect, it } from "vitest";
 import * as icons from "./icons";
 
-const outlineIcons = [
-  "clockIcon",
-  "refreshIcon",
-  "gearIcon",
-  "chevronDownIcon",
-  "chevronUpIcon",
-  "penIcon",
-  "lockIcon",
-  "trashIcon",
-  "closeIcon",
-  "externalIcon",
-  "infoIcon",
-  "expandIcon",
-] as const;
+const outlineIcons = ["trashIcon", "closeIcon", "externalIcon"] as const;
 
 const filledIcons = [
+  "clockIcon",
+  "refreshIcon",
   "triangleDownIcon",
   "triangleUpIcon",
+  "penIcon",
+  "journalIcon",
+  "lockIcon",
   "heartIcon",
   "starIcon",
+  "gearIcon",
+  "infoIcon",
 ] as const;
 
 function draw(icon: TemplateResult): HTMLElement {
@@ -41,7 +35,7 @@ describe("icons", () => {
     }
   });
 
-  it("keeps filled icons free of the stroke class", () => {
+  it("keeps filled icons free of the shared stroke class", () => {
     for (const name of filledIcons) {
       const host = draw(icons[name]);
       expect(host.querySelector("svg")?.classList.contains("ik-icon")).toBe(
@@ -50,14 +44,14 @@ describe("icons", () => {
     }
   });
 
-  it("keeps the badge clock at its intentional heavy weight", () => {
-    const host = draw(icons.badgeClockIcon);
-    expect(host.querySelector("svg")?.classList.contains("ik-icon")).toBe(
-      false,
-    );
-    expect(host.querySelector("circle")?.getAttribute("stroke-width")).toBe(
-      "5.6",
-    );
+  it("gives every filled glyph a black outline except the refresh arrow", () => {
+    for (const name of filledIcons) {
+      if (name === "refreshIcon") continue;
+      const host = draw(icons[name]);
+      const svg = host.querySelector("svg");
+      expect(svg?.getAttribute("stroke"), name).toBe("#000");
+      expect(svg?.getAttribute("stroke-width"), name).toBe("1.4");
+    }
   });
 
   it("draws the pencil as one simplified silhouette", () => {

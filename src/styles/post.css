@@ -143,21 +143,21 @@ ui-dialog-close {
   align-self: flex-start;
   align-items: center;
   gap: 5px;
-  padding: 1px 12px 2px;
-  border-radius: 999px;
-  background: #333232;
-  color: #9b9a9a;
+  color: #fff;
   font-family: var(--ik-post-font);
-  font-size: var(--ik-post-date-size);
+  font-size: 16px;
+  font-style: italic;
   font-weight: 800;
-  letter-spacing: var(--ik-post-header-tracking);
+  letter-spacing: 0.03em;
   line-height: 1.05;
   text-transform: uppercase;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
 }
 
 .ik-post__date svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
 }
 
 .ik-post__actions {
@@ -171,58 +171,62 @@ ui-dialog-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid #313131;
+  border: 2px solid var(--ik-muted);
   border-radius: 50%;
-  background: #161617;
-  color: #b3b2b3;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  box-shadow: var(--ik-control-shadow);
+  color: #fff;
   cursor: pointer;
   transition:
     color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color 0.15s ease;
 }
 
 .ik-post__save svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 .ik-post__save:focus-visible {
   outline: 2px solid var(--ik-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .ik-post__save:hover {
-  border-color: rgba(241, 216, 10, 0.4);
+  border-color: var(--ik-accent);
   color: var(--ik-accent);
 }
 
 .ik-post__save.is-saved {
-  border-color: rgba(241, 216, 10, 0.5);
-  background: rgba(241, 216, 10, 0.12);
   color: var(--ik-accent);
+}
+
+.ik-post__save.is-saved:hover {
+  border-color: var(--ik-accent);
 }
 
 .ik-post__close {
   display: grid;
   place-items: center;
-  width: 88px;
+  width: 58px;
   height: 58px;
   padding: 0;
-  border: 0;
-  border-radius: 15px;
-  background: var(--ik-red);
-  color: #120604;
+  border: 3px solid var(--ik-danger-border);
+  border-radius: 50%;
+  background: var(--ik-danger-fill);
+  color: var(--ik-danger-content);
   cursor: pointer;
-  box-shadow:
-    0 0 0 2px rgba(255, 90, 43, 0.22),
-    0 0 22px rgba(255, 74, 43, 0.35);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
   transition:
     background 0.15s ease,
-    transform 0.15s ease;
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .ik-post__close svg {
@@ -231,8 +235,8 @@ ui-dialog-close {
 }
 
 .ik-post__close:hover {
-  background: #e23a1c;
-  transform: translateY(-1px);
+  background: var(--ik-danger-fill-hover);
+  color: var(--ik-danger-content-hover);
 }
 
 .ik-post__note {
@@ -379,21 +383,25 @@ ui-dialog-close {
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 27px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid #3a3a3a;
-  border-radius: 999px;
-  background: rgba(10, 10, 10, 0.84);
-  color: #d4d4d4;
+  border: 2px solid var(--ik-muted);
+  border-radius: 50%;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  box-shadow: var(--ik-control-shadow);
+  color: #fff;
   cursor: pointer;
   transform: translateX(-50%);
 }
 
 .ik-post__media-arrow svg,
 .ik-post__scroll-arrow svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
 }
 
 .ik-post__media-arrow.is-up,
@@ -408,8 +416,8 @@ ui-dialog-close {
 
 .ik-post__media-arrow:hover,
 .ik-post__scroll-arrow:hover {
-  border-color: #5a5a5a;
-  color: #fff;
+  border-color: var(--ik-accent);
+  color: var(--ik-accent);
 }
 
 .ik-post__media-arrow[hidden],
@@ -457,39 +465,41 @@ ui-dialog-close {
   z-index: 4;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #1c1c1b;
-  border-radius: 8px;
-  background: rgba(8, 8, 9, 0.88);
-  color: #d4d4d4;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--ik-muted);
+  border-radius: 50%;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  box-shadow: var(--ik-control-shadow);
+  color: #fff;
   text-decoration: none;
   transition:
     color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color 0.15s ease;
 }
 
 .ik-post__media-open:hover {
-  border-color: #3a3a3a;
-  background: #111;
+  border-color: var(--ik-accent);
   color: var(--ik-accent);
 }
 
 .ik-post__media-open:focus-visible {
   outline: 2px solid var(--ik-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .ik-post__media-open svg {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 
 @media (pointer: coarse) {
   .ik-post__media-open {
-    width: 44px;
-    height: 44px;
+    width: var(--ik-target);
+    height: var(--ik-target);
   }
 }
 
@@ -771,8 +781,8 @@ ui-dialog-close {
 }
 
 .ik-post__expand svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
 }
 
@@ -852,7 +862,7 @@ ui-dialog-close {
 }
 
 .ik-post__tags .ik-chip {
-  font-size: 13px;
+  font-size: 11px;
   letter-spacing: 0.04em;
 }
 
@@ -873,21 +883,13 @@ ui-dialog-close {
   width: 100%;
   min-height: var(--ik-post-button-height);
   padding: 7px 22px;
-  border: 2px solid #6b6b6b;
+  border: 2px solid var(--ik-button-border);
   border-radius: 999px;
-  background-color: #0b0b0b;
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.11) 0 1px,
-      transparent 1px 4px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.08) 0 1px,
-      transparent 1px 4px
-    );
-  color: #fff;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  color: var(--ik-button-content);
   font-family: var(--ik-post-font);
   font-size: var(--ik-post-button-size);
   font-style: italic;
@@ -899,21 +901,19 @@ ui-dialog-close {
   text-shadow:
     0 2px 3px rgba(0, 0, 0, 0.9),
     0 1px 0 rgba(0, 0, 0, 0.7);
-  box-shadow:
-    inset 0 0 10px rgba(0, 0, 0, 0.75),
-    0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: var(--ik-control-shadow);
   cursor: pointer;
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,
-    transform 0.15s ease;
+    color 0.15s ease;
 }
 
 .ik-post__original:hover,
 .ik-post__journal:hover {
-  border-color: #9a9a9a;
-  background-color: #151515;
-  transform: translateY(-1px);
+  border-color: var(--ik-accent);
+  background-color: var(--ik-button-fill-hover);
+  color: var(--ik-accent);
 }
 
 .ik-post__original.is-disabled {
@@ -999,17 +999,20 @@ ui-dialog-close {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #605f5f;
+  padding: 5px 9px;
+  border: 1px solid var(--ik-line-strong);
+  border-radius: 999px;
+  color: var(--ik-muted);
   font-family: var(--ik-post-font);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .ik-post__private svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 
 .ik-post__rail-tabs {
@@ -1038,8 +1041,8 @@ ui-dialog-close {
 }
 
 .ik-post__rail-tabs button svg {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 .ik-post__rail-tabs button span {
@@ -1129,8 +1132,8 @@ ui-dialog-close {
 }
 
 .ik-post__floor svg {
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
 }
 
 .ik-post__rail-body p {
@@ -1167,8 +1170,8 @@ ui-dialog-close {
 }
 
 .ik-post__likes svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 
 .ik-post__delete {
@@ -1419,8 +1422,8 @@ ui-dialog-close {
   }
 
   .ik-post__close {
-    width: 62px;
-    height: 44px;
+    width: var(--ik-target);
+    height: var(--ik-target);
   }
 
   .ik-post__body {
@@ -1551,20 +1554,20 @@ ui-dialog-close {
 
 @media (pointer: coarse) {
   .ik-post__save {
-    width: 44px;
-    height: 44px;
+    width: var(--ik-target);
+    height: var(--ik-target);
   }
 
   .ik-post__scroll-arrow {
-    width: 44px;
-    height: 44px;
+    width: var(--ik-target);
+    height: var(--ik-target);
   }
 
   .ik-post__content-pane .ik-post__scroll-arrow,
   .ik-post__rail-pane .ik-post__scroll-arrow {
     right: 4px;
-    width: 44px;
-    height: 44px;
+    width: var(--ik-target);
+    height: var(--ik-target);
   }
 }
 

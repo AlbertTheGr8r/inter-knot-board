@@ -187,33 +187,121 @@ ik-card:has(.ik-card__open:focus-visible) {
   background: #222222;
 }
 
-.ik-card__flags {
+.ik-card__stack {
+  position: absolute;
+  top: 3.4cqw;
+  right: 3.6cqw;
+  z-index: 6;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 1.2cqw;
-  margin: 0 0 1.2cqw;
+  align-items: center;
 }
 
-.ik-card__flag {
-  padding: 0.5cqw 1.2cqw;
-  border: 1px solid #3a3a3a;
-  border-radius: 999px;
-  color: #b3b2b3;
-  font-size: 4.6cqw;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-transform: uppercase;
+.ik-card__star {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-inline: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  cursor: pointer;
+  transition: color 0.15s ease;
 }
 
-.ik-card__flag.is-star {
-  border-color: rgba(241, 216, 10, 0.4);
+.ik-card:hover .ik-card__star,
+.ik-card:focus-within .ik-card__star,
+.ik-card__star[data-saved="true"] {
+  display: grid;
+}
+
+.ik-card__star svg {
+  width: 28px;
+  height: 28px;
+}
+
+.ik-card__star svg path {
+  stroke-width: 2.2px;
+}
+
+.ik-card__star[data-saved="true"] {
   color: var(--ik-accent);
 }
 
-.ik-card__flag.is-journal {
-  border-color: rgba(107, 208, 255, 0.4);
-  color: #6bd0ff;
+.ik-card__star:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 2px var(--ik-accent))
+    drop-shadow(0 0 5px var(--ik-accent));
+}
+
+@media (pointer: coarse) {
+  .ik-card__star {
+    width: var(--ik-target);
+    height: var(--ik-target);
+    margin-inline: -7px;
+  }
+
+  .ik-card__star[data-star-visible="true"] {
+    display: grid;
+  }
+}
+
+.ik-card__journal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  max-width: 30px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(
+    to top,
+    var(--ik-journal-bottom),
+    var(--ik-journal-top)
+  );
+  color: #fff;
+  font-family: "Archivo Black", "Arial Black", sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    max-width 0.16s ease,
+    padding 0.16s ease,
+    border-radius 0.16s ease;
+}
+
+.ik-card__journal svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.ik-card__journal span {
+  display: none;
+  margin-right: 8px;
+  -webkit-text-stroke: 1px var(--ik-journal-text-stroke);
+}
+
+.ik-card__journal:hover {
+  width: auto;
+  max-width: 200px;
+  padding: 0 5px 0 12px;
+  justify-content: flex-end;
+  border-radius: 999px;
+}
+
+.ik-card__journal:hover span {
+  display: inline;
 }
 
 .ik-card__title {
@@ -268,31 +356,33 @@ ik-card:has(.ik-card__open:focus-visible) {
 .ik-board-foot__button {
   min-width: 190px;
   padding: 13px 22px;
-  border: 1px solid rgba(241, 216, 10, 0.45);
+  border: 2px solid var(--ik-button-border);
   border-radius: 999px;
-  background: rgba(241, 216, 10, 0.1);
-  color: var(--ik-accent);
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  color: var(--ik-button-content);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+  box-shadow: var(--ik-control-shadow);
   transition:
-    background 0.15s ease,
+    background-color 0.15s ease,
     border-color 0.15s ease,
     color 0.15s ease;
 }
 
 .ik-board-foot__button:hover:not(:disabled) {
   border-color: var(--ik-accent);
-  background: var(--ik-accent);
-  color: var(--ik-accent-ink);
+  background-color: var(--ik-button-fill-hover);
+  color: var(--ik-accent);
 }
 
 .ik-board-foot__button:disabled {
-  border-color: var(--ik-line);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--ik-dim);
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -388,21 +478,13 @@ ik-app.is-syncing .ik-board {
   gap: 14px;
   width: 100%;
   padding: clamp(11px, 0.95vw, 16px) clamp(18px, 1.4vw, 26px);
-  border: 2px solid #000;
+  border: 2px solid var(--ik-button-border);
   border-radius: 999px;
-  background-color: #0e0e0e;
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.06) 0 1px,
-      transparent 1px 4px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.035) 0 1px,
-      transparent 1px 4px
-    );
-  color: #fff;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  color: var(--ik-button-content);
   font-size: clamp(19px, 1.4vw, 27px);
   font-style: italic;
   font-weight: 800;
@@ -420,6 +502,7 @@ ik-app.is-syncing .ik-board {
 
 .ik-filter__button:hover {
   border-color: var(--ik-accent);
+  color: var(--ik-accent);
 }
 
 .ik-filter__button > span {
@@ -436,9 +519,9 @@ ik-app.is-syncing .ik-board {
   flex: 0 0 auto;
   width: 0;
   height: 0;
-  border-right: clamp(7px, 0.55vw, 10px) solid transparent;
-  border-left: clamp(7px, 0.55vw, 10px) solid transparent;
-  border-top: clamp(8px, 0.65vw, 12px) solid #fff;
+  border-right: clamp(9px, 0.65vw, 12px) solid transparent;
+  border-left: clamp(9px, 0.65vw, 12px) solid transparent;
+  border-top: clamp(10px, 0.78vw, 15px) solid currentColor;
   transition: transform 0.18s ease;
 }
 
@@ -537,12 +620,26 @@ ik-app.is-syncing .ik-board {
 }
 
 .ik-filter__source-count {
+  display: inline-flex;
   flex: 0 0 auto;
-  color: inherit;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid rgba(241, 216, 10, 0.45);
+  border-radius: 999px;
+  background: rgba(241, 216, 10, 0.1);
+  color: var(--ik-accent);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
-  opacity: 0.65;
+}
+
+.ik-filter__menu button[aria-selected="true"] .ik-filter__source-count {
+  border-color: var(--ik-accent-ink);
+  background: transparent;
+  color: var(--ik-accent-ink);
 }
 
 .ik-filter__check {
@@ -587,24 +684,30 @@ ik-app.is-syncing .ik-board {
 
 .ik-empty__button {
   margin-top: 18px;
-  padding: 10px 16px;
-  border: 1px solid rgba(241, 216, 10, 0.32);
-  border-radius: 8px;
-  background: rgba(241, 216, 10, 0.06);
-  color: var(--ik-accent);
+  padding: 10px 18px;
+  border: 2px solid var(--ik-button-border);
+  border-radius: 999px;
+  background-color: var(--ik-button-fill);
+  background-image: var(--ik-dot-image);
+  background-position: var(--ik-dot-position);
+  background-size: var(--ik-dot-size);
+  color: var(--ik-button-content);
   font: inherit;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   cursor: pointer;
+  box-shadow: var(--ik-control-shadow);
   transition:
     border-color 0.15s ease,
-    background 0.15s ease;
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .ik-empty__button:hover {
   border-color: var(--ik-accent);
-  background: rgba(241, 216, 10, 0.12);
+  background-color: var(--ik-button-fill-hover);
+  color: var(--ik-accent);
 }
 
 .ik-filter__journal {

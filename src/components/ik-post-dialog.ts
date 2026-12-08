@@ -301,6 +301,7 @@ export class IkPostDialog extends IkElement {
             type="button"
             aria-pressed=${this.saved ? "true" : "false"}
             aria-label="Star post"
+            aria-keyshortcuts="F"
             title=${this.saved ? "Unstar post" : "Star post"}
             @click=${this.toggleSave}
           >
@@ -487,11 +488,6 @@ export class IkPostDialog extends IkElement {
                 .replace(/[^a-z0-9]+/g, "-")
                 .replace(/^-|-$/g, "")}</span
             >
-            ${
-              article.picked
-                ? html`<span class="ik-chip ik-chip--blue">starred</span>`
-                : nothing
-            }
           </div>
 
           <div class="ik-post__content-actions">
@@ -1072,7 +1068,7 @@ export class IkPostDialog extends IkElement {
     });
   };
 
-  private toggleSave = (): void => {
+  toggleSave = (): void => {
     if (!this.article) return;
 
     this.saved = !this.saved;
