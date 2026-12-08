@@ -2,6 +2,8 @@ import { html, type TemplateResult } from "lit";
 import type { Article } from "../data/types";
 import {
   columnCountForWidth,
+  contentWidthChanged,
+  estimateCardHeight,
   sameArticleLayout,
   sameArticleSequence,
 } from "../lib/board-layout";
@@ -25,16 +27,20 @@ export class IkBoard extends IkElement {
     feedAvatars: { attribute: false },
     journaledIds: { attribute: false },
     readOnScroll: { type: Boolean },
+    compact: { type: Boolean },
     columns: { state: true },
     activeId: { state: true },
+    cardWidth: { state: true },
   };
 
   articles: Article[] = [];
   feedAvatars: Record<string, string> = {};
   journaledIds: ReadonlySet<string> = new Set();
   readOnScroll = false;
+  compact = false;
   columns: Article[][] = [];
   activeId: string | null = null;
+  cardWidth = 0;
 
   private observer?: ResizeObserver;
   private readObserver?: IntersectionObserver;
@@ -48,8 +54,10 @@ export class IkBoard extends IkElement {
   private starFrame = 0;
   private interacted = false;
   private frame = 0;
-  private cardWidth = 0;
   private focusWithin = false;
+  private batchWidth: number | null = null;
+  private batchScreens = 0;
+  private batchSize = 0;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -84,7 +92,7 @@ export class IkBoard extends IkElement {
       changed.has("articles") &&
       !sameArticleSequence(previous ?? [], this.articles);
 
-    if (articlesChanged) {
+    if (articlesChanged || changed.has("compact")) {
       this.scheduleLayout();
     }
     if (
@@ -310,6 +318,14 @@ export class IkBoard extends IkElement {
    */
   getBatchSize(screens = DEFAULT_SCREENS): number {
     const { width, gap } = this.contentMetrics();
+    if (
+      this.batchSize > 0 &&
+      this.batchScreens === screens &&
+      !contentWidthChanged(this.batchWidth, width)
+    ) {
+      return this.batchSize;
+    }
+
     const columns = columnCountForWidth(width, gap);
     const cardWidth = (width - (columns - 1) * gap) / columns;
     const viewport = Math.max(
@@ -327,7 +343,7 @@ export class IkBoard extends IkElement {
           ? this.estimate(this.articles[0], cardWidth)
           : 420;
 
-    return computeBatchSize({
+    const size = computeBatchSize({
       columns,
       viewportHeight: viewport,
       averageCardHeight,
@@ -336,6 +352,11 @@ export class IkBoard extends IkElement {
       min: MIN_BATCH,
       max: MAX_BATCH,
     });
+
+    this.batchWidth = width;
+    this.batchScreens = screens;
+    this.batchSize = size;
+    return size;
   }
 
   private contentMetrics(): { width: number; gap: number } {
@@ -390,13 +411,7 @@ export class IkBoard extends IkElement {
   }
 
   private estimate(article: Article, cardWidth: number): number {
-    const mediaHeight = cardWidth / Math.max(0.6, article.aspect);
-    const infoHeight = cardWidth * 0.11;
-    const titleLines = Math.min(4, Math.ceil(article.title.length / 28));
-    const titleHeight = titleLines * cardWidth * 0.086;
-    const excerptHeight = cardWidth * 0.068;
-    const bodyPadding = cardWidth * 0.064;
-    return mediaHeight + infoHeight + titleHeight + excerptHeight + bodyPadding;
+    return estimateCardHeight(article, cardWidth, { compact: this.compact });
   }
 
   private onUserActivity = (): void => {

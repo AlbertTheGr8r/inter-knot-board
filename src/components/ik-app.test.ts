@@ -113,6 +113,9 @@ interface TestApp {
   mindful: MindfulState;
   mindfulPaused: boolean;
   tickMindful: () => void;
+  onResize: () => void;
+  syncPageSize: (force?: boolean) => void;
+  resizeFrame: number;
 }
 
 const article = (
@@ -448,6 +451,34 @@ describe("mindful timer ticks", () => {
     app.tickMindful();
     expect(app.mindful.remainingMs).toBeLessThan(remaining);
     expect(app.mindful.remainingMs).toBeGreaterThan(remaining - 6_000);
+  });
+});
+
+describe("resize coalescing", () => {
+  it("runs the resize measurement once per frame", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+
+    const app = new IkApp() as unknown as TestApp;
+    const measure = vi
+      .spyOn(app, "syncPageSize")
+      .mockImplementation(() => undefined);
+
+    app.onResize();
+    app.onResize();
+    app.onResize();
+
+    expect(frames).toHaveLength(1);
+    frames[0]!(0);
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(measure).toHaveBeenCalledWith(false);
+
+    measure.mockRestore();
+    vi.unstubAllGlobals();
   });
 });
 

@@ -267,6 +267,7 @@ export class IkApp extends IkElement {
   private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
   private iconSequence = 0;
+  private resizeFrame = 0;
   private mindfulPaused = true;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
@@ -334,6 +335,8 @@ export class IkApp extends IkElement {
     window.removeEventListener("scroll", this.onActivity);
     window.removeEventListener("resize", this.onResize);
     window.clearInterval(this.timerId);
+    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+    this.resizeFrame = 0;
     super.disconnectedCallback();
   }
 
@@ -503,6 +506,7 @@ export class IkApp extends IkElement {
         .feedAvatars=${this.feedAvatars}
         .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll && this.scope !== "unread"}
+        .compact=${this.compact}
         @ik-mark-read=${this.onMarkRead}
         @ik-toggle-save=${this.onToggleSave}
       ></ik-board>
@@ -564,6 +568,7 @@ export class IkApp extends IkElement {
         .feedAvatars=${this.feedAvatars}
         .journaledIds=${this.journalIds}
         .readOnScroll=${this.readOnScroll}
+        .compact=${this.compact}
         @ik-mark-read=${this.onMarkRead}
         @ik-toggle-save=${this.onToggleSave}
       ></ik-board>
@@ -2516,7 +2521,11 @@ export class IkApp extends IkElement {
   }
 
   private onResize = (): void => {
-    this.syncPageSize(false);
+    if (this.resizeFrame) return;
+    this.resizeFrame = requestAnimationFrame(() => {
+      this.resizeFrame = 0;
+      this.syncPageSize(false);
+    });
   };
 
   /**

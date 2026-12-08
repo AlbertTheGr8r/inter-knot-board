@@ -74,3 +74,38 @@ export function sameArticleLayout(
     sameArticleSequence(column, next[index]!),
   );
 }
+
+/**
+ * The board only needs a new batch size when its usable width moves enough to
+ * change the card width. Sub-pixel churn from a resize drag is ignored.
+ */
+export function contentWidthChanged(
+  previous: number | null,
+  next: number,
+  tolerance = 0.5,
+): boolean {
+  if (previous === null) return true;
+  return Math.abs(previous - next) > tolerance;
+}
+
+export interface CardEstimateOptions {
+  compact?: boolean;
+}
+
+/**
+ * Rough card height used for masonry balancing and intrinsic sizing. Compact
+ * mode hides the excerpt, so the estimate must not reserve space for it.
+ */
+export function estimateCardHeight(
+  article: Pick<Article, "aspect" | "title">,
+  cardWidth: number,
+  { compact = false }: CardEstimateOptions = {},
+): number {
+  const mediaHeight = cardWidth / Math.max(0.6, article.aspect);
+  const infoHeight = cardWidth * 0.11;
+  const titleLines = Math.min(4, Math.ceil(article.title.length / 28));
+  const titleHeight = titleLines * cardWidth * 0.086;
+  const excerptHeight = compact ? 0 : cardWidth * 0.068;
+  const bodyPadding = cardWidth * 0.064;
+  return mediaHeight + infoHeight + titleHeight + excerptHeight + bodyPadding;
+}
