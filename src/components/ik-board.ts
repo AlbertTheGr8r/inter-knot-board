@@ -395,7 +395,8 @@ export class IkBoard extends IkElement {
 
   keyboardTargetId(): string | null {
     const hovered = this.querySelector<HTMLElement>(".ik-card:hover");
-    return hovered?.dataset.articleId ?? this.activeId;
+    if (hovered) return hovered.dataset.articleId ?? null;
+    return this.focusWithin ? this.activeId : null;
   }
 
   private onPointerChange = (event: MediaQueryListEvent): void => {

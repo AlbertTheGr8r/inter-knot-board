@@ -3430,6 +3430,41 @@ test("#56 card star and journal affordances", async ({ page }) => {
   await expect(journal.locator("span")).toBeVisible();
 });
 
+test("#56 ignores f with no card hovered or focused", async ({ page }) => {
+  await openBoard(page);
+  const firstId = await articleIdOf(page);
+  const firstCard = cardById(page, firstId);
+  await page.mouse.move(0, 0);
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+  await page.keyboard.press("f");
+  await boardUpdate(page);
+  await expect(firstCard.locator(".ik-card__star")).toHaveAttribute(
+    "data-saved",
+    "false",
+  );
+});
+
+test("#56 saves the focused card with f", async ({ page }) => {
+  await openBoard(page);
+  const secondId = await page
+    .locator("ik-card")
+    .nth(1)
+    .locator(".ik-card")
+    .getAttribute("data-article-id");
+  if (!secondId) throw new Error("the second card has no article id");
+  const secondCard = cardById(page, secondId);
+  await page.mouse.move(0, 0);
+  await secondCard.locator(".ik-card__open").focus();
+  await page.keyboard.press("f");
+  await boardUpdate(page);
+  await expect(secondCard.locator(".ik-card__star")).toHaveAttribute(
+    "data-saved",
+    "true",
+  );
+});
+
 test("#56 aligns the card star and journal stack", async ({ page }) => {
   await openBoard(page);
   const id = await articleIdOf(page);
