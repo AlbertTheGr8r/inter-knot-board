@@ -1,6 +1,10 @@
 import { html, type TemplateResult } from "lit";
 import type { Article } from "../data/types";
-import { columnCountForWidth, sameArticleLayout } from "../lib/board-layout";
+import {
+  columnCountForWidth,
+  sameArticleLayout,
+  sameArticleSequence,
+} from "../lib/board-layout";
 import {
   computeBatchSize,
   DEFAULT_SCREENS,
@@ -36,7 +40,8 @@ export class IkBoard extends IkElement {
   private readObserver?: IntersectionObserver;
   private starObserver?: IntersectionObserver;
   private coarsePointer?: MediaQueryList;
-  private readTimers = new Map<Element, number>();
+  private readTargets = new Set<Element>();
+  private readTimers = new Map<Element, { timer: number; articleId: string }>();
   private pendingRead = new Set<string>();
   private readFrame = 0;
   private readFlush = 0;
@@ -74,11 +79,16 @@ export class IkBoard extends IkElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("articles")) {
+    const previous = changed.get("articles") as Article[] | undefined;
+    const articlesChanged =
+      changed.has("articles") &&
+      !sameArticleSequence(previous ?? [], this.articles);
+
+    if (articlesChanged) {
       this.scheduleLayout();
     }
     if (
-      changed.has("articles") ||
+      articlesChanged ||
       changed.has("columns") ||
       changed.has("readOnScroll")
     ) {
@@ -454,26 +464,56 @@ export class IkBoard extends IkElement {
   }
 
   private syncReadObserver(): void {
-    this.stopReadObserver();
-    if (!this.readOnScroll || this.articles.length === 0) return;
+    if (!this.readOnScroll || this.articles.length === 0) {
+      this.stopReadObserver();
+      return;
+    }
 
-    this.readObserver = new IntersectionObserver(this.onIntersection, {
+    this.readObserver ??= new IntersectionObserver(this.onIntersection, {
       threshold: [0, 0.5, 0.98, 1],
       rootMargin: "-84px 0px -40px 0px",
     });
 
-    for (const card of this.querySelectorAll(".ik-card")) {
-      this.readObserver.observe(card);
+    const cards = new Set(this.querySelectorAll(".ik-card"));
+
+    for (const target of [...this.readTargets]) {
+      if (cards.has(target)) continue;
+      this.readObserver.unobserve(target);
+      this.readTargets.delete(target);
+      this.clearReadTimer(target);
+    }
+
+    for (const target of cards) {
+      if (this.readTargets.has(target)) {
+        const pending = this.readTimers.get(target);
+        if (
+          pending &&
+          pending.articleId !== target.getAttribute("data-article-id")
+        ) {
+          this.clearReadTimer(target);
+        }
+        continue;
+      }
+      this.readObserver.observe(target);
+      this.readTargets.add(target);
     }
   }
 
   private stopReadObserver(): void {
     this.readObserver?.disconnect();
     this.readObserver = undefined;
-    for (const timer of this.readTimers.values()) {
+    this.readTargets.clear();
+    for (const { timer } of this.readTimers.values()) {
       window.clearTimeout(timer);
     }
     this.readTimers.clear();
+  }
+
+  private clearReadTimer(target: Element): void {
+    const pending = this.readTimers.get(target);
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    this.readTimers.delete(target);
   }
 
   private onIntersection = (entries: IntersectionObserverEntry[]): void => {
@@ -491,9 +531,7 @@ export class IkBoard extends IkElement {
       });
 
       if (!entry.isIntersecting || !fullyVisible || !this.interacted) {
-        const timer = this.readTimers.get(card);
-        if (timer) window.clearTimeout(timer);
-        this.readTimers.delete(card);
+        this.clearReadTimer(card);
         continue;
       }
 
@@ -503,7 +541,7 @@ export class IkBoard extends IkElement {
         this.readTimers.delete(card);
         this.queueRead(id);
       }, READ_ON_SCROLL_DWELL_MS);
-      this.readTimers.set(card, timer);
+      this.readTimers.set(card, { timer, articleId: id });
     }
   };
 

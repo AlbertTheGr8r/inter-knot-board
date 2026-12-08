@@ -267,6 +267,7 @@ export class IkApp extends IkElement {
   private feedInstances = new Map<string, number>();
   private iconSeq = new Map<string, number>();
   private iconSequence = 0;
+  private mindfulPaused = true;
   private lastInteraction = Date.now();
   private hiddenAt = 0;
   private postOpen = false;
@@ -1084,7 +1085,19 @@ export class IkApp extends IkElement {
       now - this.lastInteraction <= MINDFUL_IDLE_MS;
 
     if (!canDrain) {
-      this.pauseMindful(now);
+      if (!this.mindfulPaused) this.pauseMindful(now);
+      return;
+    }
+
+    if (this.mindful.mode === "unlimited") {
+      this.mindfulPaused = false;
+      return;
+    }
+
+    if (this.mindfulPaused) {
+      this.mindfulPaused = false;
+      this.mindful = { ...this.mindful, updatedAt: now };
+      saveMindfulState(this.mindful);
       return;
     }
 
@@ -1094,6 +1107,7 @@ export class IkApp extends IkElement {
   };
 
   private pauseMindful(now = Date.now()): void {
+    this.mindfulPaused = true;
     this.mindful = { ...this.mindful, updatedAt: now };
     saveMindfulState(this.mindful);
   }

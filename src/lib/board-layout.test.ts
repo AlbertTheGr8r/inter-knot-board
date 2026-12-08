@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Article } from "../data/types";
-import { columnCountForWidth, sameArticleLayout } from "./board-layout";
+import {
+  columnCountForWidth,
+  sameArticleLayout,
+  sameArticleSequence,
+} from "./board-layout";
 
 describe("columnCountForWidth", () => {
   it("uses five columns at a 1920px board with the tuned gap", () => {
@@ -70,5 +74,29 @@ describe("sameArticleLayout", () => {
     const a = article("a");
 
     expect(sameArticleLayout([[a]], [[a], []])).toBe(false);
+  });
+});
+
+describe("sameArticleSequence", () => {
+  const article = (id: string): Article => ({ id }) as Article;
+
+  it("is true for a fresh array with the same objects", () => {
+    const a = article("a");
+    const b = article("b");
+
+    expect(sameArticleSequence([a, b], [a, b])).toBe(true);
+  });
+
+  it("is false when an object moves", () => {
+    const a = article("a");
+    const b = article("b");
+
+    expect(sameArticleSequence([a, b], [b, a])).toBe(false);
+  });
+
+  it("is false when a same-id object is replaced", () => {
+    const a = article("a");
+
+    expect(sameArticleSequence([a], [{ ...a }])).toBe(false);
   });
 });

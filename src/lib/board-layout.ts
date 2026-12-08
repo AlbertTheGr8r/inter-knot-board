@@ -46,9 +46,23 @@ export function columnCountForWidth(
 }
 
 /**
+ * Whether two article lists contain the same objects in the same order.
+ * Compare references, not IDs: a changed unread or starred flag replaces the
+ * article object and the board must pick up the new one.
+ */
+export function sameArticleSequence(
+  previous: readonly Article[],
+  next: readonly Article[],
+): boolean {
+  return (
+    previous.length === next.length &&
+    previous.every((article, index) => article === next[index])
+  );
+}
+
+/**
  * Whether two column assignments put the same article objects in the same
- * positions. Compare references, not IDs: a changed unread or starred flag
- * replaces the article object and the board must pick up the new one.
+ * positions.
  */
 export function sameArticleLayout(
   previous: Article[][],
@@ -56,11 +70,7 @@ export function sameArticleLayout(
 ): boolean {
   if (previous.length !== next.length) return false;
 
-  return previous.every((column, index) => {
-    const other = next[index]!;
-    return (
-      column.length === other.length &&
-      column.every((article, item) => article === other[item])
-    );
-  });
+  return previous.every((column, index) =>
+    sameArticleSequence(column, next[index]!),
+  );
 }
