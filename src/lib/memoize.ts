@@ -20,9 +20,10 @@ export function memoizeOne<Args extends unknown[], Result>(
       return lastResult;
     }
 
+    const result = compute(...args);
     lastArgs = args;
-    lastResult = compute(...args);
+    lastResult = result;
     cached = true;
-    return lastResult;
+    return result;
   };
 }

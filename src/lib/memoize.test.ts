@@ -37,4 +37,18 @@ describe("memoizeOne", () => {
 
     expect(compute).toHaveBeenCalledTimes(2);
   });
+
+  it("does not reuse a result after a compute throws for the same arguments", () => {
+    const compute = vi.fn((value: number) => {
+      if (value < 0) throw new Error("negative");
+      return value * 2;
+    });
+    const memo = memoizeOne(compute);
+
+    expect(memo(1)).toBe(2);
+    expect(() => memo(-1)).toThrow("negative");
+    expect(() => memo(-1)).toThrow("negative");
+    expect(memo(1)).toBe(2);
+    expect(compute).toHaveBeenCalledTimes(3);
+  });
 });
