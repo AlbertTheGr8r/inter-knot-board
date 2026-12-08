@@ -1,5 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import type { UiDialogElement } from "@ui-sdk/web/dialog";
 import type { Article, JournalEntry } from "../data/types";
 import { compactNumber, relativeTime } from "../lib/format";
 import { JOURNAL_MAX_LENGTH, journalForArticle } from "../lib/journal-store";
@@ -25,14 +27,6 @@ import {
   triangleUpIcon,
 } from "../ui/icons";
 import "./ik-poster";
-
-interface DialogElement extends HTMLElement {
-  open?: boolean;
-  api?: {
-    open: (options?: unknown) => Promise<unknown>;
-    close: (options?: unknown) => Promise<unknown>;
-  };
-}
 
 type Rail = "comments" | "journal";
 
@@ -118,7 +112,7 @@ export class IkPostDialog extends IkElement {
   /** null until the clamped content has been measured. */
   contentOverflow: boolean | null = null;
 
-  private dialogEl: DialogElement | null = null;
+  private dialogEl: UiDialogElement | null = null;
   private dialogOpen = false;
   private paneObserver?: ResizeObserver;
   private paneFrame = 0;
@@ -152,7 +146,7 @@ export class IkPostDialog extends IkElement {
   private async attachDialog(): Promise<void> {
     await customElements.whenDefined("ui-dialog");
     if (!this.isConnected) return;
-    this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
+    this.dialogEl = this.querySelector<UiDialogElement>("ui-dialog");
     this.dialogEl?.addEventListener("openchange", this.onDialogChange);
     this.dialogEl?.addEventListener(
       "openchangecomplete",
@@ -213,7 +207,7 @@ export class IkPostDialog extends IkElement {
 
     if (!this.dialogEl) {
       await customElements.whenDefined("ui-dialog");
-      this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
+      this.dialogEl = this.querySelector<UiDialogElement>("ui-dialog");
     }
 
     this.dialogOpen = true;
@@ -438,10 +432,12 @@ export class IkPostDialog extends IkElement {
             </h2>
           </ui-dialog-title>
 
-          <p class="ik-post__meta">
-            <strong>${article.feedTitle}</strong>
-            <span>·</span> ${article.minutes} min read
-          </p>
+          <ui-dialog-description as-child>
+            <p class="ik-post__meta">
+              <strong>${article.feedTitle}</strong>
+              <span>·</span> ${article.minutes} min read
+            </p>
+          </ui-dialog-description>
 
           <div class=${`ik-post__clamp${clamped ? " is-clamped" : ""}`}>
             <div class=${`ik-post__content${clamped ? " is-clamped" : ""}`}>
@@ -581,6 +577,87 @@ export class IkPostDialog extends IkElement {
   ): TemplateResult {
     const rail: Rail =
       this.rail === "journal" && !hasJournal ? "comments" : this.rail;
+    const tabbed = hasComments && hasJournal;
+
+    const header = hasJournal
+      ? html`
+          <header class="ik-post__rail-head">
+            ${
+              tabbed
+                ? html`
+                    <ui-tabs-list
+                      class="ik-post__rail-tabs"
+                      aria-label="Comments and journal"
+                    >
+                      <ui-tabs-tab value="comments">
+                        <button type="button">
+                          Comments <span>${comments.length}</span>
+                        </button>
+                      </ui-tabs-tab>
+                      <ui-tabs-tab value="journal">
+                        <button type="button">
+                          ${lockIcon} Journal <span>${entries.length}</span>
+                        </button>
+                      </ui-tabs-tab>
+                    </ui-tabs-list>
+                  `
+                : html`
+                    <h3>Journal</h3>
+                    <span class="ik-post__private">
+                      ${lockIcon} Private field log
+                    </span>
+                  `
+            }
+          </header>
+        `
+      : nothing;
+
+    const pane = html`
+      <div class="ik-post__rail-pane">
+        <div
+          class="ik-post__rail-scroll"
+          tabindex=${
+            this.railCanScrollUp || this.railCanScrollDown ? "0" : "-1"
+          }
+          role="region"
+          aria-label=${
+            this.railCanScrollUp || this.railCanScrollDown
+              ? "Comments and journal. Scroll for more."
+              : "Comments and journal."
+          }
+          @scroll=${this.onPaneScroll}
+        >
+          ${
+            tabbed
+              ? html`
+                  <ui-tabs-panel
+                    class="ik-post__rail-panel"
+                    value="comments"
+                    keep-mounted
+                  >
+                    ${this.renderComments(comments, entries)}
+                  </ui-tabs-panel>
+                  <ui-tabs-panel
+                    class="ik-post__rail-panel"
+                    value="journal"
+                    keep-mounted
+                  >
+                    ${this.renderJournalEntries(entries)}
+                  </ui-tabs-panel>
+                `
+              : rail === "journal"
+                ? this.renderJournalEntries(entries)
+                : this.renderComments(comments, entries)
+          }
+        </div>
+        ${this.renderScrollControls(
+          "rail",
+          rail === "journal" ? "journal" : "comments",
+          this.railCanScrollUp,
+          this.railCanScrollDown,
+        )}
+      </div>
+    `;
 
     return html`
       <aside
@@ -589,79 +666,18 @@ export class IkPostDialog extends IkElement {
         aria-label="Post discussion and journal"
       >
         ${
-          hasJournal
+          tabbed
             ? html`
-                <header class="ik-post__rail-head">
-                  ${
-                    hasComments
-                      ? html`
-                          <div
-                            class="ik-post__rail-tabs"
-                            role="tablist"
-                            aria-label="Comments and journal"
-                          >
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-selected=${
-                                rail === "comments" ? "true" : "false"
-                              }
-                              @click=${() => this.setRail("comments")}
-                            >
-                              Comments <span>${comments.length}</span>
-                            </button>
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-selected=${
-                                rail === "journal" ? "true" : "false"
-                              }
-                              @click=${() => this.setRail("journal")}
-                            >
-                              ${lockIcon} Journal <span>${entries.length}</span>
-                            </button>
-                          </div>
-                        `
-                      : html`
-                          <h3>Journal</h3>
-                          <span class="ik-post__private">
-                            ${lockIcon} Private field log
-                          </span>
-                        `
-                  }
-                </header>
+                <ui-tabs
+                  class="ik-post__rail-tabs-root"
+                  .value=${rail}
+                  @valuechange=${this.onRailChange}
+                >
+                  ${header} ${pane}
+                </ui-tabs>
               `
-            : nothing
+            : html`${header} ${pane}`
         }
-
-        <div class="ik-post__rail-pane">
-          <div
-            class="ik-post__rail-scroll"
-            tabindex=${
-              this.railCanScrollUp || this.railCanScrollDown ? "0" : "-1"
-            }
-            role="region"
-            aria-label=${
-              this.railCanScrollUp || this.railCanScrollDown
-                ? "Comments and journal. Scroll for more."
-                : "Comments and journal."
-            }
-            @scroll=${this.onPaneScroll}
-          >
-            ${
-              rail === "journal"
-                ? this.renderJournalEntries(entries)
-                : this.renderComments(comments, entries)
-            }
-          </div>
-          ${this.renderScrollControls(
-            "rail",
-            rail === "journal" ? "journal" : "comments",
-            this.railCanScrollUp,
-            this.railCanScrollDown,
-          )}
-        </div>
-
         ${
           rail === "journal" && this.journalComposerOpen
             ? this.renderComposer()
@@ -681,7 +697,9 @@ export class IkPostDialog extends IkElement {
 
     return html`
       <div class="ik-post__rail-list">
-        ${comments.map(
+        ${repeat(
+          comments,
+          (comment) => comment.id,
           (comment, index) => html`
             <article class="ik-post__rail-item">
               ${avatar({
@@ -749,7 +767,9 @@ export class IkPostDialog extends IkElement {
             `
           : html`
               <div class="ik-post__rail-list">
-                ${entries.map(
+                ${repeat(
+                  entries,
+                  (entry) => entry.id,
                   (entry) => html`
                     <article class="ik-post__rail-item">
                       ${avatar({
@@ -913,14 +933,17 @@ export class IkPostDialog extends IkElement {
     `;
   }
 
-  private setRail(rail: Rail): void {
-    this.rail = rail;
+  private onRailChange = (event: Event): void => {
+    const value = (event as CustomEvent<{ value: Rail | null }>).detail?.value;
+    if (value !== "comments" && value !== "journal") return;
+    if (value === this.rail) return;
+    this.rail = value;
     void this.updateComplete.then(() => {
       const scroller = this.querySelector<HTMLElement>(".ik-post__rail-scroll");
       if (scroller) scroller.scrollTop = 0;
       this.schedulePaneState();
     });
-  }
+  };
 
   private openJournal = (): void => {
     this.rail = "journal";

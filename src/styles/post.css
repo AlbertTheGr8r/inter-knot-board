@@ -67,12 +67,12 @@
   opacity: 0;
 }
 
-ui-dialog-title,
-ui-dialog-close {
+[data-slot="dialog-title"],
+[data-slot="dialog-close"] {
   display: block;
 }
 
-ui-dialog-close {
+[data-slot="dialog-close"] {
   display: contents;
 }
 
@@ -724,8 +724,8 @@ ui-dialog-close {
   overflow: hidden;
 }
 
-.ik-post__content-scroll.is-collapsed > ui-dialog-title,
-.ik-post__content-scroll.is-collapsed > .ik-post__meta,
+.ik-post__content-scroll.is-collapsed [data-slot="dialog-title"],
+.ik-post__content-scroll.is-collapsed [data-slot="dialog-description"],
 .ik-post__content-scroll.is-collapsed > .ik-post__tags,
 .ik-post__content-scroll.is-collapsed > .ik-post__content-actions,
 .ik-post__content-scroll.is-collapsed > .ik-quote {
@@ -1050,6 +1050,18 @@ ui-dialog-close {
   color: #7f8080;
 }
 
+.ik-post__rail-tabs-root {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ik-post__rail-panel {
+  display: block;
+}
+
+.ik-post__rail-tabs button[data-selected],
 .ik-post__rail-tabs button[aria-selected="true"] {
   border-color: #313131;
   background: #1a1b1b;

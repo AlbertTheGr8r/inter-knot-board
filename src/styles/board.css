@@ -553,6 +553,43 @@ ik-app.is-syncing .ik-board {
   padding: 6px;
 }
 
+.ik-filter__listbox {
+  display: block;
+}
+
+.ik-filter__sources ui-listbox-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ik-text-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ik-filter__sources ui-listbox-item:hover,
+.ik-filter__sources ui-listbox-item[data-highlighted] {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.ik-filter__sources ui-listbox-item[data-selected] {
+  background: var(--ik-accent);
+  color: var(--ik-accent-ink);
+}
+
+.ik-filter__sources ui-listbox-item-indicator {
+  display: flex;
+  margin-left: auto;
+}
+
 .ik-filter__scope {
   order: 2;
   display: flex;
@@ -596,7 +633,6 @@ ik-app.is-syncing .ik-board {
   color: #fff;
 }
 
-.ik-filter__menu button[aria-selected="true"],
 .ik-filter__scope button[aria-pressed="true"] {
   background: var(--ik-accent);
   color: var(--ik-accent-ink);
@@ -636,7 +672,7 @@ ik-app.is-syncing .ik-board {
   font-variant-numeric: tabular-nums;
 }
 
-.ik-filter__menu button[aria-selected="true"] .ik-filter__source-count {
+.ik-filter__sources ui-listbox-item[data-selected] .ik-filter__source-count {
   border-color: var(--ik-accent-ink);
   background: transparent;
   color: var(--ik-accent-ink);

@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import type { UiDialogElement } from "@ui-sdk/web/dialog";
 import {
   avatarUrlError,
   normalizeAvatarUrl,
@@ -29,10 +30,6 @@ import {
 import { avatar } from "../ui/avatar";
 import { IkElement } from "../ui/base";
 import { closeIcon, penIcon } from "../ui/icons";
-
-interface DialogElement extends HTMLElement {
-  api?: { open: (options?: unknown) => Promise<unknown> };
-}
 
 export class IkProxy extends IkElement {
   static properties = {
@@ -68,7 +65,7 @@ export class IkProxy extends IkElement {
   /** Invalidates in-flight photo work when the editor changes or closes. */
   private photoOp = 0;
 
-  private dialogEl: DialogElement | null = null;
+  private dialogEl: UiDialogElement | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -92,7 +89,7 @@ export class IkProxy extends IkElement {
   private async attachDialog(): Promise<void> {
     await customElements.whenDefined("ui-dialog");
     if (!this.isConnected) return;
-    this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
+    this.dialogEl = this.querySelector<UiDialogElement>("ui-dialog");
     this.dialogEl?.addEventListener("openchange", this.onDialogChange);
     this.dialogEl?.addEventListener("dismissattempt", this.onDismissAttempt);
     this.syncDismissible();
@@ -125,7 +122,7 @@ export class IkProxy extends IkElement {
 
     if (!this.dialogEl) {
       await customElements.whenDefined("ui-dialog");
-      this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
+      this.dialogEl = this.querySelector<UiDialogElement>("ui-dialog");
     }
 
     void this.dialogEl?.api?.open();
@@ -242,7 +239,9 @@ export class IkProxy extends IkElement {
                         </div>
                       `
                 }
-                <p>Local profile · mindful reading</p>
+                <ui-dialog-description as-child>
+                  <p>Local profile · mindful reading</p>
+                </ui-dialog-description>
                 ${
                   this.nameError
                     ? html`<p
