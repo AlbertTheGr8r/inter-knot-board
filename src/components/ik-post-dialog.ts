@@ -1068,12 +1068,7 @@ export class IkPostDialog extends IkElement {
     });
   };
 
-  toggleSaveFromKeyboard(): void {
-    if (!this.article) return;
-    this.toggleSave();
-  }
-
-  private toggleSave = (): void => {
+  toggleSave = (): void => {
     if (!this.article) return;
 
     this.saved = !this.saved;

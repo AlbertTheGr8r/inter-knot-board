@@ -2543,7 +2543,7 @@ export class IkApp extends IkElement {
       const dialog = this.querySelector<IkPostDialog>("ik-post-dialog");
       if (!dialog) return;
       event.preventDefault();
-      dialog.toggleSaveFromKeyboard();
+      dialog.toggleSave();
       return;
     }
 
