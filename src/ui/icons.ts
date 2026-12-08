@@ -100,9 +100,3 @@ export const infoIcon = svg`
     <rect x="8.9" y="8.6" width="2.2" height="5.2" rx="1.1" fill="#000" stroke="none"></rect>
   </svg>
 `;
-
-export const eyeIcon = svg`
-  <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" stroke="#000" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke" fill-rule="evenodd">
-    <path d="M1.4 8S3.6 3.8 8 3.8 14.6 8 14.6 8 12.4 12.2 8 12.2 1.4 8 1.4 8Zm6.6 2.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"></path>
-  </svg>
-`;

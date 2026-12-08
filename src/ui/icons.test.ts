@@ -17,7 +17,6 @@ const filledIcons = [
   "starIcon",
   "gearIcon",
   "infoIcon",
-  "eyeIcon",
 ] as const;
 
 function draw(icon: TemplateResult): HTMLElement {
