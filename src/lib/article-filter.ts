@@ -1,6 +1,6 @@
 import type { Article } from "../data/types";
 
-export type Scope = "all" | "unread" | "read" | "journal";
+export type Scope = "all" | "unread" | "read";
 export type SavedFilter = "all" | "starred" | "journal";
 
 export function matchesScope(
@@ -10,7 +10,6 @@ export function matchesScope(
 ): boolean {
   if (scope === "unread") return article.unread;
   if (scope === "read") return !article.unread;
-  if (scope === "journal") return journalIds?.has(article.id) ?? false;
   return true;
 }
 
