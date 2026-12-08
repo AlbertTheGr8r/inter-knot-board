@@ -54,6 +54,7 @@ import {
   removeJournalEntry,
   saveJournal,
 } from "../lib/journal-store";
+import { memoizeOne } from "../lib/memoize";
 import {
   MINDFUL_IDLE_MS,
   MINDFUL_TICK_MS,
@@ -276,6 +277,132 @@ export class IkApp extends IkElement {
   private graceId: string | null = null;
   /** Clear the grace card after the dialog finishes closing, not mid-close. */
   private graceClearPending = false;
+
+  private readonly journalIdsMemo = memoizeOne(
+    (entries: JournalEntry[]): ReadonlySet<string> =>
+      journalArticleIds(entries),
+  );
+
+  private readonly visibleMemo = memoizeOne(
+    (
+      articles: Article[],
+      scope: Scope,
+      sourceFilter: string | null,
+      journalIds: ReadonlySet<string>,
+      graceId: string | null,
+    ): Article[] =>
+      filterArticles(articles, scope, sourceFilter, journalIds, graceId),
+  );
+
+  private readonly pagedVisibleMemo = memoizeOne(
+    (visible: Article[], limit: number, pageSize: number): Article[] =>
+      visible.slice(0, limit || pageSize),
+  );
+
+  private readonly hasMoreMemo = memoizeOne(
+    (visible: Article[], limit: number, pageSize: number): boolean =>
+      visible.length > (limit || pageSize),
+  );
+
+  private readonly savedCollectionMemo = memoizeOne(
+    (
+      articles: Article[],
+      savedFilter: SavedFilter,
+      journalIds: ReadonlySet<string>,
+    ): Article[] =>
+      articles.filter((article) =>
+        matchesSavedFilter(article, savedFilter, journalIds),
+      ),
+  );
+
+  private readonly sourceSummariesMemo = memoizeOne(
+    (feeds: Feed[], articles: Article[]): SourceSummary[] => {
+      const sources = new Map<string, SourceSummary>();
+
+      for (const feed of feeds) {
+        sources.set(feed.id, {
+          id: feed.id,
+          title: feedDisplayTitle(feed),
+          color: feed.color,
+          unread: 0,
+          total: 0,
+        });
+      }
+
+      for (const article of articles) {
+        const source = sources.get(article.feedId);
+        if (!source) continue;
+        source.total += 1;
+        if (article.unread) source.unread += 1;
+      }
+
+      return [...sources.values()].sort((a, b) =>
+        a.title.localeCompare(b.title),
+      );
+    },
+  );
+
+  private readonly historyIndexMemo = memoizeOne(
+    (articles: Article[]): Map<string, Article> => {
+      const index = new Map<string, Article>();
+      for (const article of articles) {
+        const id = article.id;
+        if (!index.has(id)) index.set(id, article);
+      }
+      return index;
+    },
+  );
+
+  private readonly historyEntriesMemo = memoizeOne(
+    (openedAt: Map<string, number>, index: Map<string, Article>) =>
+      [...openedAt.entries()]
+        .map(([id, opened]) => {
+          const article = index.get(id);
+          return article ? { article, openedAt: opened } : null;
+        })
+        .filter((entry): entry is HistoryEntry => entry !== null)
+        .sort((a, b) => b.openedAt - a.openedAt),
+  );
+
+  private readonly unreadCountMemo = memoizeOne(
+    (articles: Article[]): number =>
+      articles.filter((article) => article.unread).length,
+  );
+
+  private readonly filterLabelMemo = memoizeOne(
+    (
+      section: Section,
+      savedFilter: SavedFilter,
+      sourceFilter: string | null,
+      feeds: Feed[],
+      articles: Article[],
+      scope: Scope,
+    ): string => {
+      if (section === "saved") {
+        return (
+          SAVED_FILTER_OPTIONS.find((option) => option.value === savedFilter)
+            ?.label ?? "All"
+        );
+      }
+
+      if (sourceFilter) {
+        const feed = feeds.find((item) => item.id === sourceFilter);
+        return (
+          (feed ? feedDisplayTitle(feed) : undefined) ??
+          articles.find((article) => article.feedId === sourceFilter)
+            ?.feedTitle ??
+          "Source"
+        );
+      }
+
+      if (scope === "all") return "All Feeds";
+
+      return (
+        SCOPE_OPTIONS.find((option) => option.value === scope)?.label ??
+        "All Feeds"
+      );
+    },
+  );
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -788,11 +915,11 @@ export class IkApp extends IkElement {
   }
 
   private get journalIds(): ReadonlySet<string> {
-    return journalArticleIds(this.journalEntries);
+    return this.journalIdsMemo(this.journalEntries);
   }
 
   private get visible(): Article[] {
-    return filterArticles(
+    return this.visibleMemo(
       this.articles,
       this.scope,
       this.sourceFilter,
@@ -802,79 +929,45 @@ export class IkApp extends IkElement {
   }
 
   private get pagedVisible(): Article[] {
-    return this.visible.slice(0, this.limit || this.pageSize);
+    return this.pagedVisibleMemo(this.visible, this.limit, this.pageSize);
   }
 
   private get hasMore(): boolean {
-    return this.visible.length > (this.limit || this.pageSize);
+    return this.hasMoreMemo(this.visible, this.limit, this.pageSize);
   }
 
   private get savedCollection(): Article[] {
-    return this.articles.filter((article) =>
-      matchesSavedFilter(article, this.savedFilter, this.journalIds),
+    return this.savedCollectionMemo(
+      this.articles,
+      this.savedFilter,
+      this.journalIds,
     );
   }
 
   private get sourceSummaries(): SourceSummary[] {
-    const sources = new Map<string, SourceSummary>();
-
-    for (const feed of this.feeds) {
-      sources.set(feed.id, {
-        id: feed.id,
-        title: feedDisplayTitle(feed),
-        color: feed.color,
-        unread: 0,
-        total: 0,
-      });
-    }
-
-    for (const article of this.articles) {
-      const source = sources.get(article.feedId);
-      if (!source) continue;
-      source.total += 1;
-      if (article.unread) source.unread += 1;
-    }
-
-    return [...sources.values()].sort((a, b) => a.title.localeCompare(b.title));
+    return this.sourceSummariesMemo(this.feeds, this.articles);
   }
 
   private get historyEntries(): HistoryEntry[] {
-    return [...this.openedAt.entries()]
-      .map(([id, openedAt]) => {
-        const article = this.articles.find((item) => item.id === id);
-        return article ? { article, openedAt } : null;
-      })
-      .filter((entry): entry is HistoryEntry => entry !== null)
-      .sort((a, b) => b.openedAt - a.openedAt);
+    return this.historyEntriesMemo(this.openedAt, this.historyIndex);
+  }
+
+  private get historyIndex(): Map<string, Article> {
+    return this.historyIndexMemo(this.articles);
   }
 
   private get unreadCount(): number {
-    return this.articles.filter((article) => article.unread).length;
+    return this.unreadCountMemo(this.articles);
   }
 
   private get filterLabel(): string {
-    if (this.section === "saved") {
-      return (
-        SAVED_FILTER_OPTIONS.find((option) => option.value === this.savedFilter)
-          ?.label ?? "All"
-      );
-    }
-
-    if (this.sourceFilter) {
-      const feed = this.feeds.find((item) => item.id === this.sourceFilter);
-      return (
-        (feed ? feedDisplayTitle(feed) : undefined) ??
-        this.articles.find((article) => article.feedId === this.sourceFilter)
-          ?.feedTitle ??
-        "Source"
-      );
-    }
-
-    if (this.scope === "all") return "All Feeds";
-
-    return (
-      SCOPE_OPTIONS.find((option) => option.value === this.scope)?.label ??
-      "All Feeds"
+    return this.filterLabelMemo(
+      this.section,
+      this.savedFilter,
+      this.sourceFilter,
+      this.feeds,
+      this.articles,
+      this.scope,
     );
   }
 
