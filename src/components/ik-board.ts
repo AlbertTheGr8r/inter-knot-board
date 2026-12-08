@@ -57,6 +57,8 @@ export class IkBoard extends IkElement {
   private focusWithin = false;
   private batchWidth: number | null = null;
   private batchScreens = 0;
+  private batchHeight = 0;
+  private batchCompact = false;
   private batchSize = 0;
 
   connectedCallback(): void {
@@ -320,9 +322,12 @@ export class IkBoard extends IkElement {
    */
   getBatchSize(screens = DEFAULT_SCREENS): number {
     const { width, gap } = this.contentMetrics();
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
     if (
       this.batchSize > 0 &&
       this.batchScreens === screens &&
+      this.batchCompact === this.compact &&
+      this.batchHeight === viewportHeight &&
       !contentWidthChanged(this.batchWidth, width)
     ) {
       return this.batchSize;
@@ -330,10 +335,7 @@ export class IkBoard extends IkElement {
 
     const columns = columnCountForWidth(width, gap);
     const cardWidth = (width - (columns - 1) * gap) / columns;
-    const viewport = Math.max(
-      360,
-      (window.visualViewport?.height ?? window.innerHeight) - 110,
-    );
+    const viewport = Math.max(360, viewportHeight - 110);
     const cards = [...this.querySelectorAll<HTMLElement>("ik-card")];
     const heights = cards
       .map((card) => card.getBoundingClientRect().height)
@@ -357,6 +359,8 @@ export class IkBoard extends IkElement {
 
     this.batchWidth = width;
     this.batchScreens = screens;
+    this.batchHeight = viewportHeight;
+    this.batchCompact = this.compact;
     this.batchSize = size;
     return size;
   }

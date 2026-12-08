@@ -96,4 +96,57 @@ describe("batch sizing", () => {
     board.getBatchSize();
     expect(rect).toHaveBeenCalledTimes(1);
   });
+
+  it("remeasures when compact toggles", () => {
+    const board = new IkBoard();
+    (board as unknown as { contentMetrics: () => unknown }).contentMetrics =
+      () => ({ width: 900, gap: 20 });
+
+    const host = document.createElement("ik-card");
+    const rect = vi
+      .spyOn(host, "getBoundingClientRect")
+      .mockReturnValue({ height: 400 } as DOMRect);
+    board.append(host);
+
+    board.getBatchSize();
+    rect.mockClear();
+    board.getBatchSize();
+    expect(rect).not.toHaveBeenCalled();
+
+    board.compact = true;
+    board.getBatchSize();
+    expect(rect).toHaveBeenCalledTimes(1);
+  });
+
+  it("remeasures when the viewport height changes", () => {
+    const original = window.innerHeight;
+    try {
+      const board = new IkBoard();
+      (board as unknown as { contentMetrics: () => unknown }).contentMetrics =
+        () => ({ width: 900, gap: 20 });
+
+      const host = document.createElement("ik-card");
+      const rect = vi
+        .spyOn(host, "getBoundingClientRect")
+        .mockReturnValue({ height: 400 } as DOMRect);
+      board.append(host);
+
+      board.getBatchSize();
+      rect.mockClear();
+      board.getBatchSize();
+      expect(rect).not.toHaveBeenCalled();
+
+      Object.defineProperty(window, "innerHeight", {
+        configurable: true,
+        value: original + 200,
+      });
+      board.getBatchSize();
+      expect(rect).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "innerHeight", {
+        configurable: true,
+        value: original,
+      });
+    }
+  });
 });
