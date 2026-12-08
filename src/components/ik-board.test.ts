@@ -29,7 +29,7 @@ interface BoardInternals {
   layout(): void;
   syncReadObserver(): void;
   onIntersection(entries: IntersectionObserverEntry[]): void;
-  readTargets: Set<Element>;
+  readTargets: Map<Element, string>;
   readTimers: Map<Element, { timer: number; articleId: string }>;
   interacted: boolean;
 }
@@ -132,6 +132,21 @@ describe("read-on-scroll observer", () => {
     expect(internals.readTimers.get(rendered[0]!)).toBe(pending);
   });
 
+  it("skips observer sync when a re-render passes the same articles", async () => {
+    const articles = [article("a"), article("b")];
+    const { board, internals } = createBoard(articles);
+    await cards(board);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const sync = vi.spyOn(internals, "syncReadObserver");
+
+    board.articles = [...articles];
+    await board.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(sync).not.toHaveBeenCalled();
+    expect(FakeIntersectionObserver.instances).toHaveLength(1);
+  });
+
   it("observes only the new card and keeps the existing timer", async () => {
     const first = article("a");
     const { board, internals } = createBoard([first]);
@@ -184,11 +199,18 @@ describe("read-on-scroll observer", () => {
     internals.onIntersection([entryFor(rendered[0]!)]);
     expect(internals.readTimers.has(rendered[0]!)).toBe(true);
 
+    const observer = FakeIntersectionObserver.instances[0]!;
     board.articles = [{ ...first, id: "z" }];
     await cards(board);
     internals.syncReadObserver();
 
     expect(internals.readTimers.size).toBe(0);
+    expect(observer.unobserve).toHaveBeenCalledWith(rendered[0]!);
+    expect(observer.observe).toHaveBeenLastCalledWith(rendered[0]!);
+    expect(internals.readTargets.get(rendered[0]!)).toBe("z");
+
+    internals.onIntersection([entryFor(rendered[0]!)]);
+    expect(internals.readTimers.has(rendered[0]!)).toBe(true);
   });
 
   it("disconnects and clears timers when read-on-scroll turns off", async () => {

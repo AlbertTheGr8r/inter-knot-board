@@ -46,7 +46,7 @@ export class IkBoard extends IkElement {
   private readObserver?: IntersectionObserver;
   private starObserver?: IntersectionObserver;
   private coarsePointer?: MediaQueryList;
-  private readTargets = new Set<Element>();
+  private readTargets = new Map<Element, string>();
   private readTimers = new Map<Element, { timer: number; articleId: string }>();
   private pendingRead = new Set<string>();
   private readFrame = 0;
@@ -81,6 +81,8 @@ export class IkBoard extends IkElement {
     if (this.frame) cancelAnimationFrame(this.frame);
     if (this.readFrame) cancelAnimationFrame(this.readFrame);
     if (this.readFlush) window.clearTimeout(this.readFlush);
+    this.pendingRead.clear();
+    this.readFlush = 0;
     this.frame = 0;
     this.readFrame = 0;
     super.disconnectedCallback();
@@ -491,7 +493,7 @@ export class IkBoard extends IkElement {
 
     const cards = new Set(this.querySelectorAll(".ik-card"));
 
-    for (const target of [...this.readTargets]) {
+    for (const target of [...this.readTargets.keys()]) {
       if (cards.has(target)) continue;
       this.readObserver.unobserve(target);
       this.readTargets.delete(target);
@@ -499,18 +501,19 @@ export class IkBoard extends IkElement {
     }
 
     for (const target of cards) {
-      if (this.readTargets.has(target)) {
-        const pending = this.readTimers.get(target);
-        if (
-          pending &&
-          pending.articleId !== target.getAttribute("data-article-id")
-        ) {
-          this.clearReadTimer(target);
-        }
+      const id = target.getAttribute("data-article-id") ?? "";
+      const observedId = this.readTargets.get(target);
+      if (observedId === undefined) {
+        this.readObserver.observe(target);
+        this.readTargets.set(target, id);
         continue;
       }
+      if (observedId === id) continue;
+
+      this.clearReadTimer(target);
+      this.readObserver.unobserve(target);
       this.readObserver.observe(target);
-      this.readTargets.add(target);
+      this.readTargets.set(target, id);
     }
   }
 
