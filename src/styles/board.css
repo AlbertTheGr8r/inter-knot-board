@@ -195,11 +195,11 @@ ik-card:has(.ik-card__open:focus-visible) {
   display: flex;
   flex-direction: column;
   gap: 1.2cqw;
-  align-items: flex-end;
+  align-items: center;
 }
 
 .ik-card__star {
-  display: grid;
+  display: none;
   place-items: center;
   width: 40px;
   height: 40px;
@@ -209,21 +209,14 @@ ik-card:has(.ik-card__open:focus-visible) {
   background: none;
   box-shadow: none;
   color: #fff;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
   cursor: pointer;
-  transition:
-    color 0.15s ease,
-    opacity 0.15s ease;
+  transition: color 0.15s ease;
 }
 
 .ik-card:hover .ik-card__star,
 .ik-card:focus-within .ik-card__star,
 .ik-card__star[data-saved="true"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+  display: grid;
 }
 
 .ik-card__star svg {
@@ -252,9 +245,7 @@ ik-card:has(.ik-card__open:focus-visible) {
   }
 
   .ik-card__star[data-star-visible="true"] {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
+    display: grid;
   }
 }
 
@@ -267,17 +258,12 @@ ik-card:has(.ik-card__open:focus-visible) {
   max-width: 30px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid transparent;
   border-radius: 50%;
-  background:
-    linear-gradient(to top, var(--ik-journal-bottom), var(--ik-journal-top))
-      padding-box,
-    linear-gradient(
-        to top,
-        var(--ik-journal-border-bottom),
-        var(--ik-journal-border-top)
-      )
-      border-box;
+  background: linear-gradient(
+    to top,
+    var(--ik-journal-bottom),
+    var(--ik-journal-top)
+  );
   color: #fff;
   font-family: "Archivo Black", "Arial Black", sans-serif;
   font-size: 15px;
@@ -323,9 +309,7 @@ ik-card:has(.ik-card__open:focus-visible) {
   }
 
   .ik-card__star[data-star-visible="true"] {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
+    display: grid;
   }
 }
 

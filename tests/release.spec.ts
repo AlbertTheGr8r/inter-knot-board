@@ -3404,6 +3404,56 @@ test("#56 card star and journal affordances", async ({ page }) => {
   await expect(journal.locator("span")).toBeVisible();
 });
 
+test("#56 aligns the card star and journal stack", async ({ page }) => {
+  await openBoard(page);
+  const id = await articleIdOf(page);
+  const card = cardById(page, id);
+
+  await card.locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await page.getByRole("button", { name: "Write to Journal" }).click();
+  await page.fill("#ik-journal-entry", "Stack note.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator("#ik-journal-entry")).toBeHidden();
+  await closePost(page);
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+  await page.mouse.move(0, 0);
+
+  const journal = card.locator(".ik-card__journal");
+  const star = card.locator(".ik-card__star");
+  await expect(journal).toBeVisible();
+  await expect(star).toBeHidden();
+
+  await card.locator(".ik-card").hover();
+  await expect(star).toBeVisible();
+  const starBox = await star.boundingBox();
+  const journalBox = await journal.boundingBox();
+  if (!starBox || !journalBox) throw new Error("missing stack boxes");
+  expect(starBox.y + starBox.height).toBeLessThanOrEqual(journalBox.y + 1);
+  expect(starBox.x + starBox.width / 2).toBeCloseTo(
+    journalBox.x + journalBox.width / 2,
+    0,
+  );
+
+  await star.click();
+  await boardUpdate(page);
+  await expect(star).toHaveAttribute("data-saved", "true");
+  const savedStarBox = await star.boundingBox();
+  const savedJournalBox = await journal.boundingBox();
+  if (!savedStarBox || !savedJournalBox) {
+    throw new Error("missing saved stack boxes");
+  }
+  expect(savedStarBox.y + savedStarBox.height).toBeLessThanOrEqual(
+    savedJournalBox.y + 1,
+  );
+  expect(savedStarBox.x + savedStarBox.width / 2).toBeCloseTo(
+    savedJournalBox.x + savedJournalBox.width / 2,
+    0,
+  );
+});
+
 test.describe("coarse pointer card affordances", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
