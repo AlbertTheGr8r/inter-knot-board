@@ -35,6 +35,7 @@ export class IkBoard extends IkElement {
   private observer?: ResizeObserver;
   private readObserver?: IntersectionObserver;
   private starObserver?: IntersectionObserver;
+  private coarsePointer?: MediaQueryList;
   private readTimers = new Map<Element, number>();
   private pendingRead = new Set<string>();
   private readFrame = 0;
@@ -49,6 +50,8 @@ export class IkBoard extends IkElement {
     super.connectedCallback();
     this.observer = new ResizeObserver(() => this.scheduleLayout());
     this.observer.observe(this);
+    this.coarsePointer = window.matchMedia("(pointer: coarse)");
+    this.coarsePointer.addEventListener("change", this.onPointerChange);
     window.addEventListener("scroll", this.onUserActivity, { passive: true });
     window.addEventListener("keydown", this.onUserActivity);
   }
@@ -57,10 +60,9 @@ export class IkBoard extends IkElement {
     this.observer?.disconnect();
     this.observer = undefined;
     this.stopReadObserver();
-    this.starObserver?.disconnect();
-    this.starObserver = undefined;
-    if (this.starFrame) cancelAnimationFrame(this.starFrame);
-    this.starFrame = 0;
+    this.stopStarObserver();
+    this.coarsePointer?.removeEventListener("change", this.onPointerChange);
+    this.coarsePointer = undefined;
     window.removeEventListener("scroll", this.onUserActivity);
     window.removeEventListener("keydown", this.onUserActivity);
     if (this.frame) cancelAnimationFrame(this.frame);
@@ -396,8 +398,16 @@ export class IkBoard extends IkElement {
     return hovered?.dataset.articleId ?? this.activeId;
   }
 
+  private onPointerChange = (event: MediaQueryListEvent): void => {
+    if (!event.matches) {
+      this.stopStarObserver();
+      return;
+    }
+    this.scheduleStarObserver();
+  };
+
   private scheduleStarObserver(): void {
-    if (this.starFrame) return;
+    if (this.starFrame || !this.coarsePointer?.matches) return;
     this.starFrame = requestAnimationFrame(() => {
       this.starFrame = 0;
       this.syncStarObserver();
@@ -405,6 +415,7 @@ export class IkBoard extends IkElement {
   }
 
   private syncStarObserver(): void {
+    if (!this.coarsePointer?.matches) return;
     this.starObserver?.disconnect();
     this.starObserver = new IntersectionObserver(this.onStarIntersection, {
       threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.98, 1],
@@ -413,6 +424,13 @@ export class IkBoard extends IkElement {
     for (const card of this.querySelectorAll("ik-card")) {
       this.starObserver.observe(card);
     }
+  }
+
+  private stopStarObserver(): void {
+    this.starObserver?.disconnect();
+    this.starObserver = undefined;
+    if (this.starFrame) cancelAnimationFrame(this.starFrame);
+    this.starFrame = 0;
   }
 
   private onStarIntersection = (entries: IntersectionObserverEntry[]): void => {
