@@ -304,7 +304,7 @@ describe("derived-data memoization", () => {
     expect(filterArticles).toHaveBeenCalledTimes(6);
   });
 
-  it("memoizes the page and the has-more flag against visible and the limit", () => {
+  it("memoizes the page against visible and the limit", () => {
     const app = makeApp();
     app.limit = 1;
 
@@ -496,23 +496,20 @@ describe("derived-data memoization", () => {
     expect(reads).toBe(2);
   });
 
-  it("memoizes journal ids and the filter label", () => {
+  it("memoizes journal ids and keeps the filter label in step with its inputs", () => {
     const app = makeApp();
     app.scope = "unread";
 
     const ids = app.journalIds;
-    const label = app.filterLabel;
-    expect(label).toBe("Unread");
+    expect(app.filterLabel).toBe("Unread");
 
     app.journalInfoOpen = true;
     expect(app.journalIds).toBe(ids);
-    expect(app.filterLabel).toBe(label);
 
     app.journalEntries = [journalEntry("e1", "a")];
     expect(app.journalIds).not.toBe(ids);
 
     app.scope = "read";
-    expect(app.filterLabel).not.toBe(label);
     expect(app.filterLabel).toBe("Read");
 
     app.section = "saved";

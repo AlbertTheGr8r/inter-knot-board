@@ -299,11 +299,6 @@ export class IkApp extends IkElement {
       visible.slice(0, limit || pageSize),
   );
 
-  private readonly hasMoreMemo = memoizeOne(
-    (visible: Article[], limit: number, pageSize: number): boolean =>
-      visible.length > (limit || pageSize),
-  );
-
   private readonly savedCollectionMemo = memoizeOne(
     (
       articles: Article[],
@@ -367,41 +362,6 @@ export class IkApp extends IkElement {
   private readonly unreadCountMemo = memoizeOne(
     (articles: Article[]): number =>
       articles.filter((article) => article.unread).length,
-  );
-
-  private readonly filterLabelMemo = memoizeOne(
-    (
-      section: Section,
-      savedFilter: SavedFilter,
-      sourceFilter: string | null,
-      feeds: Feed[],
-      articles: Article[],
-      scope: Scope,
-    ): string => {
-      if (section === "saved") {
-        return (
-          SAVED_FILTER_OPTIONS.find((option) => option.value === savedFilter)
-            ?.label ?? "All"
-        );
-      }
-
-      if (sourceFilter) {
-        const feed = feeds.find((item) => item.id === sourceFilter);
-        return (
-          (feed ? feedDisplayTitle(feed) : undefined) ??
-          articles.find((article) => article.feedId === sourceFilter)
-            ?.feedTitle ??
-          "Source"
-        );
-      }
-
-      if (scope === "all") return "All Feeds";
-
-      return (
-        SCOPE_OPTIONS.find((option) => option.value === scope)?.label ??
-        "All Feeds"
-      );
-    },
   );
 
   connectedCallback(): void {
@@ -933,7 +893,7 @@ export class IkApp extends IkElement {
   }
 
   private get hasMore(): boolean {
-    return this.hasMoreMemo(this.visible, this.limit, this.pageSize);
+    return this.visible.length > (this.limit || this.pageSize);
   }
 
   private get savedCollection(): Article[] {
@@ -961,13 +921,28 @@ export class IkApp extends IkElement {
   }
 
   private get filterLabel(): string {
-    return this.filterLabelMemo(
-      this.section,
-      this.savedFilter,
-      this.sourceFilter,
-      this.feeds,
-      this.articles,
-      this.scope,
+    if (this.section === "saved") {
+      return (
+        SAVED_FILTER_OPTIONS.find((option) => option.value === this.savedFilter)
+          ?.label ?? "All"
+      );
+    }
+
+    if (this.sourceFilter) {
+      const feed = this.feeds.find((item) => item.id === this.sourceFilter);
+      return (
+        (feed ? feedDisplayTitle(feed) : undefined) ??
+        this.articles.find((article) => article.feedId === this.sourceFilter)
+          ?.feedTitle ??
+        "Source"
+      );
+    }
+
+    if (this.scope === "all") return "All Feeds";
+
+    return (
+      SCOPE_OPTIONS.find((option) => option.value === this.scope)?.label ??
+      "All Feeds"
     );
   }
 
