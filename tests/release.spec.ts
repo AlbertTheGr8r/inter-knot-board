@@ -3425,6 +3425,8 @@ test("#56 aligns the card star and journal stack", async ({ page }) => {
   const star = card.locator(".ik-card__star");
   await expect(journal).toBeVisible();
   await expect(star).toBeHidden();
+  const journalTop = await journal.boundingBox();
+  if (!journalTop) throw new Error("missing journal box");
 
   await card.locator(".ik-card").hover();
   await expect(star).toBeVisible();
@@ -3436,6 +3438,7 @@ test("#56 aligns the card star and journal stack", async ({ page }) => {
     journalBox.x + journalBox.width / 2,
     0,
   );
+  expect(journalBox.x).toBeCloseTo(journalTop.x, 0);
 
   await star.click();
   await boardUpdate(page);

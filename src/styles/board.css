@@ -203,6 +203,7 @@ ik-card:has(.ik-card__open:focus-visible) {
   place-items: center;
   width: 40px;
   height: 40px;
+  margin-inline: -5px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -242,6 +243,7 @@ ik-card:has(.ik-card__open:focus-visible) {
   .ik-card__star {
     width: var(--ik-target);
     height: var(--ik-target);
+    margin-inline: -7px;
   }
 
   .ik-card__star[data-star-visible="true"] {
@@ -306,6 +308,7 @@ ik-card:has(.ik-card__open:focus-visible) {
   .ik-card__star {
     width: var(--ik-target);
     height: var(--ik-target);
+    margin-inline: -7px;
   }
 
   .ik-card__star[data-star-visible="true"] {
