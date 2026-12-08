@@ -115,6 +115,7 @@ interface TestApp {
   tickMindful: () => void;
   onResize: () => void;
   syncPageSize: (force?: boolean) => void;
+  resizeTimer: number;
   resizeFrame: number;
 }
 
@@ -455,14 +456,9 @@ describe("mindful timer ticks", () => {
   });
 });
 
-describe("resize coalescing", () => {
-  it("runs the resize measurement once per frame", () => {
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    vi.stubGlobal("cancelAnimationFrame", () => {});
+describe("resize debounce", () => {
+  it("measures once, after resize activity settles", () => {
+    vi.useFakeTimers();
 
     const app = new IkApp() as unknown as TestApp;
     const measure = vi
@@ -470,16 +466,24 @@ describe("resize coalescing", () => {
       .mockImplementation(() => undefined);
 
     app.onResize();
+    vi.advanceTimersByTime(100);
     app.onResize();
+    vi.advanceTimersByTime(100);
     app.onResize();
 
-    expect(frames).toHaveLength(1);
-    frames[0]!(0);
+    vi.advanceTimersByTime(149);
+    expect(measure).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(51);
     expect(measure).toHaveBeenCalledTimes(1);
     expect(measure).toHaveBeenCalledWith(false);
 
+    app.onResize();
+    vi.advanceTimersByTime(200);
+    expect(measure).toHaveBeenCalledTimes(2);
+
     measure.mockRestore();
-    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });
 
