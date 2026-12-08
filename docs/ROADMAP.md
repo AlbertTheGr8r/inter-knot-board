@@ -129,7 +129,6 @@ In progress; not shipped. The work is still landing on a branch.
 
 ## v0.3.4 — button system and cleanup
 
-- Committed button and token style guides under `docs/style-guide/`.
 - Standardize action pills, circular icon buttons, danger states, inline edits,
   and the card Journal/star affordances.
 - In-app post image viewer.
