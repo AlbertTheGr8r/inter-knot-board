@@ -2527,6 +2527,8 @@ export class IkApp extends IkElement {
 
   private onResize = (): void => {
     window.clearTimeout(this.resizeTimer);
+    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+    this.resizeFrame = 0;
     this.resizeTimer = window.setTimeout(() => {
       this.resizeTimer = 0;
       this.resizeFrame = requestAnimationFrame(() => {

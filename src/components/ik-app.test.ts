@@ -485,6 +485,27 @@ describe("resize debounce", () => {
     measure.mockRestore();
     vi.useRealTimers();
   });
+
+  it("drops a frame that was pending when a new resize arrives", () => {
+    vi.useFakeTimers();
+
+    const app = new IkApp() as unknown as TestApp;
+    const measure = vi
+      .spyOn(app, "syncPageSize")
+      .mockImplementation(() => undefined);
+
+    app.onResize();
+    vi.advanceTimersByTime(150);
+    app.onResize();
+    vi.advanceTimersByTime(150);
+    expect(measure).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(20);
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    measure.mockRestore();
+    vi.useRealTimers();
+  });
 });
 
 describe("write flushing", () => {
