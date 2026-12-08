@@ -13,6 +13,20 @@ const closeDialog = (proxy: IkProxy): void => {
     );
 };
 
+describe("IkProxy description", () => {
+  it("uses the identity subtitle as the dialog description", async () => {
+    const proxy = new IkProxy();
+    document.body.append(proxy);
+    await proxy.updateComplete;
+
+    const description = proxy.querySelector("ui-dialog-description");
+    expect(description).not.toBeNull();
+    expect(description?.textContent).toContain("Local profile");
+
+    proxy.remove();
+  });
+});
+
 describe("IkProxy lifecycle", () => {
   it("reports closes after the element reconnects", async () => {
     const proxy = new IkProxy();

@@ -3598,3 +3598,170 @@ test("danger hover keeps its red border instead of the accent", async ({
   await page.waitForTimeout(400);
   await expect(remove).toHaveCSS("border-top-color", dangerBorder);
 });
+
+test("#27 uses SDK tabs for the Comments and Journal rail", async ({
+  page,
+}) => {
+  await openBoard(page);
+
+  await page.evaluate(async () => {
+    const dialog = document.querySelector("ik-post-dialog") as unknown as {
+      journalEntries: unknown[];
+      rail: string;
+      updateComplete: Promise<unknown>;
+      open: (article: unknown) => Promise<void>;
+    };
+    if (!dialog) throw new Error("the post dialog is missing");
+    const now = new Date().toISOString();
+    dialog.journalEntries = [
+      {
+        id: "tabs-note",
+        articleId: "tabs-article",
+        body: "A private note",
+        createdAt: now,
+        articleTitle: "Tabs and focus",
+        feedTitle: "Release Smoke Feed",
+        articlePublishedAt: now,
+      },
+    ];
+    await dialog.open({
+      id: "tabs-article",
+      feedId: "feed",
+      feedTitle: "Release Smoke Feed",
+      feedColor: "#f1d80a",
+      author: "Author",
+      authorColor: "#f1d80a",
+      title: "Tabs and focus",
+      excerpt: "Testing the rail.",
+      content: ["The rail uses the SDK tabs now."],
+      tag: "Notice",
+      publishedAt: now,
+      unread: false,
+      starred: false,
+      aspect: 1.2,
+      minutes: 1,
+      comments: [
+        {
+          id: "tabs-comment-1",
+          author: "Mika",
+          color: "#f1d80a",
+          text: "First comment",
+          likes: 3,
+        },
+        {
+          id: "tabs-comment-2",
+          author: "Ren",
+          color: "#7dd3fc",
+          text: "Second comment",
+          likes: 1,
+        },
+      ],
+    });
+    // The board opens a post that already has notes on the journal rail.
+    dialog.rail = "comments";
+    await dialog.updateComplete;
+  });
+
+  await expect(page.locator(".ik-post")).toBeVisible();
+  await expect(page.locator(".ik-post")).toHaveAttribute(
+    "data-layout",
+    "three",
+  );
+  await expect(page.locator(".ik-post__rail-panel").first()).toBeVisible();
+
+  const comments = page.getByRole("tab", { name: /Comments/ });
+  const journal = page.getByRole("tab", { name: /Journal/ });
+  await expect(comments).toHaveAttribute("aria-selected", "true");
+  await expect(journal).toHaveAttribute("aria-selected", "false");
+
+  const commentsPanelId = await comments.getAttribute("aria-controls");
+  const journalPanelId = await journal.getAttribute("aria-controls");
+  expect(commentsPanelId).toBeTruthy();
+  expect(journalPanelId).toBeTruthy();
+
+  const commentsPanel = page.locator(`[id="${commentsPanelId}"]`);
+  const journalPanel = page.locator(`[id="${journalPanelId}"]`);
+  await expect(commentsPanel).toHaveAttribute(
+    "aria-labelledby",
+    (await comments.getAttribute("id")) ?? "",
+  );
+  await expect(journalPanel).toHaveAttribute(
+    "aria-labelledby",
+    (await journal.getAttribute("id")) ?? "",
+  );
+  await expect(commentsPanel).toBeVisible();
+  await expect(journalPanel).toBeHidden();
+
+  await comments.focus();
+  await comments.press("ArrowRight");
+  await expect(journal).toBeFocused();
+  await expect(journal).toHaveAttribute("aria-selected", "true");
+  await expect(journalPanel).toBeVisible();
+  await expect(commentsPanel).toBeHidden();
+
+  await journal.press("Home");
+  await expect(comments).toBeFocused();
+  await expect(comments).toHaveAttribute("aria-selected", "true");
+
+  await comments.press("End");
+  await expect(journal).toBeFocused();
+  await expect(journal).toHaveAttribute("aria-selected", "true");
+
+  await closePost(page);
+});
+
+test("#29 dialogs expose descriptions and declare the SDK layer", async ({
+  page,
+}) => {
+  await openBoard(page);
+
+  await page.locator("ik-card").first().locator(".ik-card").click();
+  await expect(page.locator(".ik-post")).toBeVisible();
+
+  const postContent = page.locator("ik-post-dialog ui-dialog-content");
+  const postDescriptionId = await postContent.getAttribute("aria-describedby");
+  expect(postDescriptionId).toBeTruthy();
+  const postDescription = page.locator(`[id="${postDescriptionId}"]`);
+  await expect(postDescription).toBeVisible();
+  await expect(postDescription).toContainText("min read");
+  const postTitleId = await postContent.getAttribute("aria-labelledby");
+  expect(postTitleId).toBeTruthy();
+  await expect(page.locator(`[id="${postTitleId}"]`)).toContainText(
+    /Release smoke|Tabs and focus/,
+  );
+  await closePost(page);
+
+  await page.locator(".ik-profile").click();
+  await expect(page.locator(".ik-proxy")).toBeVisible();
+
+  const proxyContent = page.locator("ik-proxy ui-dialog-content");
+  const proxyDescriptionId =
+    await proxyContent.getAttribute("aria-describedby");
+  expect(proxyDescriptionId).toBeTruthy();
+  const proxyDescription = page.locator(`[id="${proxyDescriptionId}"]`);
+  await expect(proxyDescription).toBeVisible();
+  await expect(proxyDescription).toContainText("Local profile");
+  await page.getByRole("button", { name: "Close Proxy menu" }).click();
+  await expect(page.locator(".ik-proxy")).toBeHidden();
+
+  const hasLayer = await page.evaluate(() => {
+    for (const sheet of document.styleSheets) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of rules) {
+        if (
+          rule instanceof CSSLayerStatementRule &&
+          Array.from(rule.nameList).includes("ui-sdk")
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  });
+  expect(hasLayer).toBe(true);
+});

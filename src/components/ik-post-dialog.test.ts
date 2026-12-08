@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import "@ui-sdk/web/tabs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Article, JournalEntry } from "../data/types";
 import { IkPostDialog } from "./ik-post-dialog";
+
+beforeAll(() => {
+  if (!Element.prototype.getAnimations) {
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      configurable: true,
+      value: () => [],
+    });
+  }
+});
 
 class TestDialog extends HTMLElement {}
 customElements.define("ui-dialog", TestDialog);
@@ -67,6 +77,90 @@ const entry = (overrides: Partial<JournalEntry> = {}): JournalEntry => ({
   feedTitle: "Feed",
   articlePublishedAt: "2026-01-01T00:00:00.000Z",
   ...overrides,
+});
+
+describe("IkPostDialog description", () => {
+  it("uses the meta line as the dialog description", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    const description = dialog.querySelector("ui-dialog-description");
+    expect(description).not.toBeNull();
+    expect(description?.querySelector(".ik-post__meta")?.textContent).toContain(
+      "min read",
+    );
+    dialog.remove();
+  });
+});
+
+describe("IkPostDialog rail tabs", () => {
+  const comment = {
+    id: "c1",
+    author: "Mika",
+    color: "#f1d80a",
+    text: "First note",
+    likes: 3,
+  };
+
+  const renderTabs = async (): Promise<IkPostDialog> => {
+    const dialog = new IkPostDialog();
+    dialog.article = article({ comments: [comment] });
+    dialog.journalEntries = [entry()];
+    dialog.rail = "comments";
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    await customElements.whenDefined("ui-tabs");
+    await vi.waitFor(() => {
+      expect(
+        dialog
+          .querySelector('ui-tabs-tab[value="comments"] button')
+          ?.getAttribute("aria-controls"),
+      ).toBeTruthy();
+    });
+    return dialog;
+  };
+
+  it("wires each tab to a labelled panel", async () => {
+    const dialog = await renderTabs();
+
+    const commentsTab = dialog.querySelector<HTMLButtonElement>(
+      'ui-tabs-tab[value="comments"] button',
+    );
+    const journalTab = dialog.querySelector<HTMLButtonElement>(
+      'ui-tabs-tab[value="journal"] button',
+    );
+    const commentsPanel = dialog.querySelector(
+      'ui-tabs-panel[value="comments"]',
+    );
+    const journalPanel = dialog.querySelector('ui-tabs-panel[value="journal"]');
+
+    expect(commentsTab?.getAttribute("aria-controls")).toBe(commentsPanel?.id);
+    expect(journalTab?.getAttribute("aria-controls")).toBe(journalPanel?.id);
+    expect(commentsPanel?.getAttribute("aria-labelledby")).toBe(
+      commentsTab?.id,
+    );
+    expect(journalPanel?.getAttribute("aria-labelledby")).toBe(journalTab?.id);
+    expect(commentsPanel?.hasAttribute("hidden")).toBe(false);
+    expect(journalPanel?.hasAttribute("hidden")).toBe(true);
+
+    dialog.remove();
+  });
+
+  it("switches rails on a tabs valuechange", async () => {
+    const dialog = await renderTabs();
+
+    dialog
+      .querySelector("ui-tabs")
+      ?.dispatchEvent(
+        new CustomEvent("valuechange", { detail: { value: "journal" } }),
+      );
+    await dialog.updateComplete;
+
+    expect(dialog.rail).toBe("journal");
+    dialog.remove();
+  });
 });
 
 describe("IkPostDialog journal deletion", () => {

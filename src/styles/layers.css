@@ -1,0 +1,3 @@
+/* Declare the SDK cascade layer before any other stylesheet loads, so ui-sdk's
+   injected styles stay below the project's unlayered rules. */
+@layer ui-sdk;
