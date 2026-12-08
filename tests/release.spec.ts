@@ -3523,3 +3523,26 @@ test("#56 does not toggle cards behind the Proxy", async ({ page }) => {
     "false",
   );
 });
+
+test("danger hover keeps its red border instead of the accent", async ({
+  page,
+}) => {
+  await addSingleFeed(page, FEED_URL);
+
+  // Resolve the token through a probe so the assertion tracks the CSS variable.
+  const dangerBorder = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.borderColor = "var(--ik-danger-border)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    return color;
+  });
+
+  const remove = page.locator(".ik-source-card__action--remove");
+  await expect(remove).toHaveCount(1);
+  await remove.hover();
+  // Let the 0.15s border-color transition settle before sampling.
+  await page.waitForTimeout(400);
+  await expect(remove).toHaveCSS("border-top-color", dangerBorder);
+});
