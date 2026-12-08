@@ -126,6 +126,7 @@ export class IkPostDialog extends IkElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("resize", this.onResize);
+    void this.attachDialog();
   }
 
   disconnectedCallback(): void {
@@ -145,7 +146,12 @@ export class IkPostDialog extends IkElement {
   }
 
   protected async firstUpdated(): Promise<void> {
+    await this.attachDialog();
+  }
+
+  private async attachDialog(): Promise<void> {
     await customElements.whenDefined("ui-dialog");
+    if (!this.isConnected) return;
     this.dialogEl = this.querySelector<DialogElement>("ui-dialog");
     this.dialogEl?.addEventListener("openchange", this.onDialogChange);
     this.dialogEl?.addEventListener(

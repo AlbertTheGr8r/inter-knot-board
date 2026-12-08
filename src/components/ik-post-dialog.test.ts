@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Article, JournalEntry } from "../data/types";
 import { IkPostDialog } from "./ik-post-dialog";
 
+class TestDialog extends HTMLElement {}
+customElements.define("ui-dialog", TestDialog);
+
 const article = (overrides: Partial<Article> = {}): Article => ({
   id: "a",
   feedId: "feed",
@@ -27,6 +30,14 @@ const article = (overrides: Partial<Article> = {}): Article => ({
 const showDialog = (dialog: IkPostDialog): void => {
   dialog.querySelector("ui-dialog-content")?.removeAttribute("hidden");
   dialog.querySelector("ui-dialog-backdrop")?.removeAttribute("hidden");
+};
+
+const closeDialog = (dialog: IkPostDialog): void => {
+  dialog
+    .querySelector("ui-dialog")
+    ?.dispatchEvent(
+      new CustomEvent("openchange", { detail: { value: false } }),
+    );
 };
 
 const entry = (overrides: Partial<JournalEntry> = {}): JournalEntry => ({
@@ -421,6 +432,47 @@ describe("IkPostDialog pending operations", () => {
     expect(dialog.querySelector("ui-dialog")?.getAttribute("dismissible")).toBe(
       "false",
     );
+    dialog.remove();
+  });
+});
+
+describe("IkPostDialog lifecycle", () => {
+  it("reports closes after the element reconnects", async () => {
+    const dialog = new IkPostDialog();
+    dialog.article = article();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    const closed = vi.fn();
+    dialog.addEventListener("ik-post-closed", closed);
+
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledTimes(1);
+
+    dialog.remove();
+    document.body.append(dialog);
+    await dialog.updateComplete;
+
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledTimes(2);
+    dialog.remove();
+  });
+
+  it("does not attach listeners after an aborted upgrade", async () => {
+    const dialog = new IkPostDialog();
+    document.body.append(dialog);
+    dialog.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const closed = vi.fn();
+    dialog.addEventListener("ik-post-closed", closed);
+    closeDialog(dialog);
+    expect(closed).not.toHaveBeenCalled();
+
+    document.body.append(dialog);
+    await dialog.updateComplete;
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledTimes(1);
     dialog.remove();
   });
 });
