@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { Article, Feed, JournalEntry } from "../data/types";
 import {
   filterArticles,
@@ -634,44 +635,43 @@ export class IkApp extends IkElement {
             )}
           </div>
 
-          <div
-            class="ik-filter__sources"
-            role="listbox"
-            aria-label="Filter by source"
-          >
+          <div class="ik-filter__sources">
             <span class="ik-filter__label">Sources</span>
-            <button
-              type="button"
-              role="option"
-              aria-selected=${this.sourceFilter === null ? "true" : "false"}
-              @click=${() => this.setSource(null)}
+            <ui-listbox
+              class="ik-filter__listbox"
+              aria-label="Filter by source"
+              activation="manual"
+              .value=${this.sourceFilter ?? "all"}
+              @valuechange=${this.onSourceChange}
+              @click=${this.onSourcePress}
+              @keydown=${this.onSourcePress}
             >
-              <span class="ik-filter__source-name">All Feeds</span>
-              ${
-                this.sourceFilter === null
-                  ? html`<span class="ik-filter__check">✓</span>`
-                  : nothing
-              }
-            </button>
-            ${sources.map(
-              (source) => html`
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected=${
-                    this.sourceFilter === source.id ? "true" : "false"
-                  }
-                  @click=${() => this.setSource(source.id)}
-                >
-                  <span
-                    class="ik-filter__source-dot"
-                    style=${`--ik-source:${source.color}`}
-                  ></span>
-                  <span class="ik-filter__source-name">${source.title}</span>
-                  <span class="ik-filter__source-count">${source.unread}</span>
-                </button>
-              `,
-            )}
+              <ui-listbox-item value="all">
+                <span class="ik-filter__source-name">All Feeds</span>
+                <ui-listbox-item-indicator>
+                  <span class="ik-filter__check">✓</span>
+                </ui-listbox-item-indicator>
+              </ui-listbox-item>
+              ${repeat(
+                sources,
+                (source) => source.id,
+                (source) => html`
+                  <ui-listbox-item value=${source.id}>
+                    <span
+                      class="ik-filter__source-dot"
+                      style=${`--ik-source:${source.color}`}
+                    ></span>
+                    <span class="ik-filter__source-name">${source.title}</span>
+                    <span class="ik-filter__source-count"
+                      >${source.unread}</span
+                    >
+                    <ui-listbox-item-indicator>
+                      <span class="ik-filter__check">✓</span>
+                    </ui-listbox-item-indicator>
+                  </ui-listbox-item>
+                `,
+              )}
+            </ui-listbox>
           </div>
         </div>
       </details>
@@ -712,7 +712,9 @@ export class IkApp extends IkElement {
                 class="ik-filter__info"
                 type="button"
                 aria-expanded=${this.journalInfoOpen ? "true" : "false"}
-                aria-controls="ik-journal-info"
+                aria-controls=${
+                  this.journalInfoOpen ? "ik-journal-info" : nothing
+                }
                 @click=${this.toggleJournalInfo}
               >
                 ${infoIcon}
@@ -2300,9 +2302,26 @@ export class IkApp extends IkElement {
 
   private setSource(value: string | null): void {
     this.sourceFilter = value;
-    this.closeFilter();
+    this.closeFilter("always");
     this.resetPagination();
   }
+
+  private onSourceChange = (event: Event): void => {
+    const value = (event as CustomEvent<{ value: string | null }>).detail
+      ?.value;
+    this.setSource(value && value !== "all" ? value : null);
+  };
+
+  private onSourcePress = (event: Event): void => {
+    if (event.type === "keydown") {
+      const key = (event as KeyboardEvent).key;
+      if (key !== "Enter" && key !== " ") return;
+    }
+    const target = event.target;
+    if (target instanceof Element && target.closest("ui-listbox-item")) {
+      this.closeFilter("always");
+    }
+  };
 
   private clearFilters(): void {
     this.scope = "all";
@@ -2486,12 +2505,18 @@ export class IkApp extends IkElement {
     this.syncPageSize(false);
   };
 
-  private closeFilter(): void {
+  /**
+   * Close the filter menu. "menu" keeps main's focus rule (return focus only
+   * when it was inside the menu), "always" is for a selection (whose option
+   * disappears when the menu closes), and "never" is for an outside press.
+   */
+  private closeFilter(returnFocus: "menu" | "always" | "never" = "menu"): void {
     const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
-    if (!details) return;
+    if (!details?.open) return;
     const hadFocus = details.contains(document.activeElement);
     details.open = false;
-    if (!hadFocus) return;
+    if (returnFocus === "never") return;
+    if (returnFocus === "menu" && !hadFocus) return;
     void this.updateComplete.then(() => {
       this.querySelector<HTMLElement>(
         ".ik-filter:not([open]) > .ik-filter__button",
@@ -2510,7 +2535,7 @@ export class IkApp extends IkElement {
     const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
     if (!details?.open) return;
     if (event.target instanceof Node && details.contains(event.target)) return;
-    details.open = false;
+    this.closeFilter("never");
   };
 
   private onDocumentKeydown = (event: KeyboardEvent): void => {
@@ -2518,7 +2543,7 @@ export class IkApp extends IkElement {
       const details = this.querySelector<HTMLDetailsElement>(".ik-filter");
       if (details?.open) {
         event.preventDefault();
-        details.open = false;
+        this.closeFilter();
       }
       return;
     }

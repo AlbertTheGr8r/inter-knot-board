@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { render } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Article, Feed, JournalEntry } from "../data/types";
 import type { Scope } from "../lib/article-filter";
@@ -2018,5 +2019,63 @@ describe("feed display names", () => {
     });
 
     expect(app.feeds[0]?.customTitle).toBeUndefined();
+  });
+});
+
+describe("source filter listbox", () => {
+  const feed = (id: string, title: string): Feed => ({
+    id,
+    url: `https://example.com/${id}.xml`,
+    title,
+    color: "#f1d80a",
+    addedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  const renderFilter = async () => {
+    const app = makeApp() as TestApp & {
+      feeds: Feed[];
+      loading: boolean;
+      renderFilter: () => unknown;
+    };
+    app.feeds = [feed("feed", "Release Smoke Feed"), feed("other", "Other")];
+    app.loading = false;
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    render(app.renderFilter(), container);
+
+    return { app, container };
+  };
+
+  it("keeps the label outside the listbox and keys options by source id", async () => {
+    const { container } = await renderFilter();
+    const listbox = container.querySelector("ui-listbox");
+
+    expect(listbox?.getAttribute("aria-label")).toBe("Filter by source");
+    expect(listbox?.querySelector(".ik-filter__label")).toBeNull();
+    expect(
+      [...container.querySelectorAll("ui-listbox-item")].map((item) =>
+        item.getAttribute("value"),
+      ),
+    ).toEqual(["all", "other", "feed"]);
+
+    container.remove();
+  });
+
+  it("applies a source selection and All Feeds", async () => {
+    const { app, container } = await renderFilter();
+    const listbox = container.querySelector("ui-listbox")!;
+
+    listbox.dispatchEvent(
+      new CustomEvent("valuechange", { detail: { value: "feed" } }),
+    );
+    expect(app.sourceFilter).toBe("feed");
+
+    listbox.dispatchEvent(
+      new CustomEvent("valuechange", { detail: { value: "all" } }),
+    );
+    expect(app.sourceFilter).toBeNull();
+
+    container.remove();
   });
 });

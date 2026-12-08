@@ -2926,7 +2926,7 @@ test("#57 opens the board filtered to a source from its title", async ({
   );
   await page.locator(".ik-filter__button").click();
   await expect(
-    page.locator('.ik-filter__sources button[aria-selected="true"]'),
+    page.locator('.ik-filter__sources ui-listbox-item[aria-selected="true"]'),
   ).toContainText("Release Smoke Feed");
 });
 
@@ -3366,8 +3366,14 @@ test("#55 returns focus to the filter trigger after selecting", async ({
   await openBoard(page);
   const details = page.locator(".ik-filter");
   await details.locator("summary").click();
-  await details.locator('button[aria-selected="false"]').first().focus();
-  await details.locator('button[aria-selected="false"]').first().click();
+  await details
+    .locator('ui-listbox-item[aria-selected="false"]')
+    .first()
+    .focus();
+  await details
+    .locator('ui-listbox-item[aria-selected="false"]')
+    .first()
+    .click();
   await boardUpdate(page);
 
   await expect(details.locator("summary")).toBeFocused();
@@ -3764,4 +3770,73 @@ test("#29 dialogs expose descriptions and declare the SDK layer", async ({
     return false;
   });
   expect(hasLayer).toBe(true);
+});
+
+test("#28 source filter uses the SDK listbox keyboard model", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await page.locator(".ik-filter__button").click();
+
+  const listbox = page.locator(".ik-filter__sources ui-listbox");
+  await expect(listbox).toHaveAttribute("role", "listbox");
+  await expect(listbox).toHaveAttribute("aria-label", "Filter by source");
+  await expect(listbox.locator(".ik-filter__label")).toHaveCount(0);
+
+  const all = page.getByRole("option", { name: "All Feeds" });
+  const source = page.getByRole("option", { name: /Release Smoke Feed/ });
+  await all.focus();
+  await expect(all).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ik-filter")).not.toHaveAttribute("open", "");
+  await expect(page.locator(".ik-filter__button")).toBeFocused();
+  await page.locator(".ik-filter__button").click();
+  await all.focus();
+  await expect(all).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(source).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(all).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(source).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("r");
+  await expect(source).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ik-filter")).not.toHaveAttribute("open", "");
+  await expect(page.locator(".ik-filter__button")).toBeFocused();
+  await expect(page.locator(".ik-filter__button")).toContainText(
+    "Release Smoke Feed",
+  );
+  await boardUpdate(page);
+
+  await page.locator(".ik-filter__button").click();
+  await source.click();
+  await expect(page.locator(".ik-filter")).not.toHaveAttribute("open", "");
+  await expect(page.locator(".ik-filter__button")).toBeFocused();
+
+  await page.locator(".ik-filter__button").click();
+  const unread = page
+    .locator(".ik-filter__scope button")
+    .filter({ hasText: "Unread" })
+    .first();
+  await unread.click();
+  await expect(unread).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".ik-filter")).not.toHaveAttribute("open", "");
+
+  // The journal note lives in the Saved filter on the current board.
+  await page.locator('ui-tabs-tab[value="saved"] button').click();
+  await page.locator(".ik-filter__button").click();
+  const info = page.getByRole("button", { name: /About Journal/ });
+  await expect(info).not.toHaveAttribute("aria-controls");
+  await info.click();
+  await expect(info).toHaveAttribute("aria-expanded", "true");
+  await expect(info).toHaveAttribute("aria-controls", "ik-journal-info");
+  await expect(page.locator("#ik-journal-info")).toBeVisible();
+  await info.click();
+  await expect(info).toHaveAttribute("aria-expanded", "false");
+  await expect(info).not.toHaveAttribute("aria-controls");
+  await expect(page.locator("#ik-journal-info")).toHaveCount(0);
 });
