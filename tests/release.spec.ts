@@ -3106,7 +3106,7 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
 
   await cardById(page, starredId).locator(".ik-card").click();
   await expect(page.locator(".ik-post")).toBeVisible();
-  await page.getByRole("button", { name: /Save post/ }).click();
+  await page.getByRole("button", { name: /Star post/ }).click();
   await closePost(page);
 
   await cardById(page, journalId).locator(".ik-card").click();
@@ -3116,7 +3116,7 @@ test("#50 collects starred and journaled posts in Saved", async ({ page }) => {
   await page.fill("#ik-journal-entry", "A private note.");
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.locator("#ik-journal-entry")).toBeHidden();
-  await page.getByRole("button", { name: /Save post/ }).click();
+  await page.getByRole("button", { name: /Star post/ }).click();
   await closePost(page);
 
   const savedPanel = page.locator('ui-tabs-panel[value="saved"]');
@@ -3371,6 +3371,7 @@ test("#55 returns focus to the filter trigger after selecting", async ({
   await boardUpdate(page);
 
   await expect(details.locator("summary")).toBeFocused();
+});
 
 test("#56 card star and journal affordances", async ({ page }) => {
   await openBoard(page);
